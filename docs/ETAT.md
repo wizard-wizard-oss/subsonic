@@ -27,9 +27,10 @@ parcours jsdom passent**, dont la vraie page avec quatre rangées de douze artis
 des comptes, les envois seuls et les réponses tardives. Aucune migration modifiée. L’attente du test de migration
 de l’historique vise la dernière version disponible au lieu de rester fixée à 32.
 La PR et la publication sont autorisées le 28/11/2026, relecture détaillée différée par l’utilisateur.
-Premier passage complet : 1 120 tests Python verts ; deux parcours existants ont nécessité une correction de
-leur montage (composant Playlists manquant et attente de sauvegarde du thème). Ces deux parcours passent après
-correction. La suite complète Docker est relancée avant la PR ; sauvegarde et contrôles de publication préparés.
+**Suite complète Docker verte avant la PR : 1 120 tests Python et 27 parcours jsdom.** Le premier passage avait
+révélé deux montages de tests à corriger : chargement du composant Playlists et attente de la sauvegarde du thème.
+Ces corrections sont limitées aux tests ; le second passage complet réussit. Sauvegarde code/configuration/SQLite
+intègre et image de retour arrière prêtes. Publication et contrôles finaux en cours.
 Détails : `docs/features/accueil-personnel.md`.
 
 ## Interface 1.29 publiée et vérifiée (28/11/2026)

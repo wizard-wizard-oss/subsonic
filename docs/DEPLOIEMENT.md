@@ -9,7 +9,8 @@ historique produit quatre rangées de douze albums en 2,51 s, sans doublon.
 Sauvegarde cohérente code/configuration/SQLite : `../pimedia-backups/pre-1.30-20261128T194406Z/`, schéma 33,
 39 tables, intégrité et clés étrangères valides. Image de retour arrière :
 `pimedia-web:pre-1.30-20261128T194406Z`. Le retour arrière peut conserver la base courante puisque son schéma
-reste inchangé. Suite complète Docker et publication en cours ; contrôles finaux à consigner après bascule.
+reste inchangé. La suite complète Docker passe : 1 120 tests Python et 27 parcours jsdom, après correction de
+deux anciens montages de tests. Publication en cours ; contrôles finaux à consigner après bascule.
 
 Publication 1.29 le 28/11/2026 : presse en cartes avec images des flux, agrandissement et défilement des playlists,
 couleur `#220022`, sous-marin décoratif et point d'interrogation Help. Commit applicatif `8caaa57`,

@@ -127,20 +127,21 @@ droit `stream`, la session et l’en-tête CSRF habituel. Les requêtes ne perme
 - `e2e_desktop_breakpoint.js`, `e2e_library_shortcuts.js` et `e2e_song_actions.js` couvrent le choix tactile/bureau,
   Compilations dans les filtres et le bouton de lecture visible avant le numéro.
 
-Validation locale du 28/11/2026 : 1046 tests Python et 19 parcours jsdom complets réussis avant les derniers ajustements
+Validation historique de la préparation 1.25, le 28/11/2026 : 1046 tests Python et 19 parcours jsdom complets réussis avant les derniers ajustements
 de présentation. Ces ajustements ont ensuite été vérifiés par les parcours ciblés et dans le navigateur local.
 Les suites complètes ne sont pas relancées à la demande de l’utilisateur. Docker n’est pas démarré ; la commande
 Compose n’a pas pu démarrer les tests. Aucun déploiement effectué.
 
 ## Limites actuelles
 
-Validation ciblée de la 1.30 : 86 tests Python et quatre parcours jsdom passent. Tests de la fonctionnalité et
-parcours vus en échec avant le code. Après autorisation explicite de l’utilisateur, le calcul candidat a été
+Validation de la 1.30 : 86 tests Python ciblés et quatre parcours jsdom, puis la suite complète Docker
+(1 120 tests Python et 27 parcours jsdom) passent. Deux anciens montages jsdom ont été corrigés avant le second
+passage complet, lui-même vert. Tests de la fonctionnalité et parcours vus en échec avant le code. Après autorisation explicite de l’utilisateur, le calcul candidat a été
 exécuté dans un processus temporaire sur les données réelles d’un compte sans historique : quatre rangées de
 douze albums, sans doublon entre rangées et sans artiste répété dans une rangée, en 2,51 s. Les favoris et les
 envois suffisent à déterminer les familles hip-hop et soul/funk/R&B ; la file fournit aussi un point de départ.
 SQLite ouvert en lecture seule et appels Subsonic limités aux lectures. Aucun état du compte ni code de production
-modifié. Pas de suite complète ni de déploiement pour cette modification.
+modifié. Publication autorisée ; les contrôles après déploiement restent à consigner.
 
 L’historique commence à l’installation. Il n’importe pas les anciennes écoutes de Subsonic ni celles des applications
 mobiles. Ces dernières peuvent contribuer au point de reprise lorsqu’elles utilisent `savePlayQueue`.
