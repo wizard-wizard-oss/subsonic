@@ -32,17 +32,23 @@ class ArtistProfile {
     setTimeout(() => { if (!this.route.stale && text.scrollHeight <= text.clientHeight + 2) more.hidden = true; }, 0);
   }
 
-  async loadImage() {
+  async loadImage(refresh = false) {
     const generation = ++this.imageGeneration;
+    const owner = App.user && App.user.id;
+    const current = () => !this.route.stale && generation === this.imageGeneration && App.user && App.user.id === owner;
     this.portrait.hidden = true;
     try {
-      const data = await App.api.get("/api/artist/image", {id: this.data.id});
-      if (this.route.stale || generation !== this.imageGeneration) return;
+      const data = await ArtistImages.get(this.data.id, refresh);
+      if (!current()) return;
       App.clear(this.portrait);
       this.portrait.hidden = !data.imageUrl;
       if (!data.imageUrl) return;
       const image = App.el("img", {src: data.imageUrl, alt: this.data.name, loading: "lazy", referrerPolicy: "no-referrer",
-        onerror: () => { if (generation === this.imageGeneration) this.portrait.hidden = true; }});
+        onerror: () => {
+          if (!current()) return;
+          this.portrait.hidden = true;
+          ArtistImages.forget(this.data.id, data.imageUrl);
+        }});
       const name = App.t("artist.image_sources." + data.source);
       const source = data.sourceUrl ? App.el("a", {href: data.sourceUrl, target: "_blank", rel: "noopener noreferrer", text: name}) : name;
       App.append(this.portrait, [image, App.el("figcaption", {}, source)]);

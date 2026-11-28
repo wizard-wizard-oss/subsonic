@@ -1,5 +1,18 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Portraits persistants 1.31 préparés (28/11/2026)
+
+Retour utilisateur : retrouver les portraits à chaque visite des favoris est trop lent ; aucune expiration
+programmée souhaitée. Le navigateur conserve les adresses par compte et identifiant d’artiste, sans limite
+de temps, avec réutilisation sur les favoris et les fiches. Stockage local existant réutilisé, recherches
+simultanées réunies, invalidation après changement Discogs ou erreur d’image. Les réponses anciennes ne
+remplacent pas les actualisations et ne sont pas mémorisées après changement de compte. Les fichiers images
+restent gérés par le cache HTTP du navigateur, sans copie binaire permanente.
+Tests du cache et parcours Favoris écrits et vus en échec avant le code. Aucun fournisseur ni schéma ajouté.
+Validation ciblée : 51 tests Python et trois parcours jsdom passent. Suite complète Docker verte avant PR :
+1 120 tests Python et 28 parcours jsdom, dont le remplacement du portrait après changement Discogs.
+Création de PR autorisée le 28/11/2026. Aucun favori, fichier musical ni historique réel modifié.
+
 ## Suggestions 1.30 publiée et vérifiée (28/11/2026)
 
 Quatre rangées, avec les cartes et le défilement existants : deux points de départ issus de familles musicales

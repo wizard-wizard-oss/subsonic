@@ -277,7 +277,7 @@ const Views = (() => {
         App.clear(main);
         const heart = heartButton(data, 24, () => toggleFavorite("folder", data, heart));
         const profile = new ArtistProfile(data, route, heart);
-        this.discogs = new ArtistDiscography(data, route, () => profile.loadImage());
+        this.discogs = new ArtistDiscography(data, route, () => profile.loadImage(true));
         const popular = el("section.popular"), similar = el("section.similar"),
               press = el("section.press");
         const albums = PageSections.section("artist-albums");
