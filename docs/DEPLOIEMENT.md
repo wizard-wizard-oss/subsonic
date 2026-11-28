@@ -1,6 +1,6 @@
 # Déployer le projet
 
-Publication 1.30 autorisée le 28/11/2026 : quatre sélections de l’accueil personnel, deux albums de départ
+Publication 1.30 vérifiée le 28/11/2026 : quatre sélections de l’accueil personnel, deux albums de départ
 appartenant à des familles différentes et deux grands styles. Cartes et défilement existants, replis explicites
 sur favoris/envois/file, un artiste par rangée et aucun album répété entre les sélections.
 Aucune migration, dépendance ou configuration nouvelle. Contrôle avant bascule : les 348 fichiers applicatifs
@@ -10,7 +10,12 @@ Sauvegarde cohérente code/configuration/SQLite : `../pimedia-backups/pre-1.30-2
 39 tables, intégrité et clés étrangères valides. Image de retour arrière :
 `pimedia-web:pre-1.30-20261128T194406Z`. Le retour arrière peut conserver la base courante puisque son schéma
 reste inchangé. La suite complète Docker passe : 1 120 tests Python et 27 parcours jsdom, après correction de
-deux anciens montages de tests. Publication en cours ; contrôles finaux à consigner après bascule.
+deux anciens montages de tests. PR 12 fusionnée (`f1b2d07`), commit applicatif `986a9e0`, image `ffc73b3cc99f`.
+Quinze fichiers applicatifs copiés depuis l’instantané testé ; aucune suppression, configuration et volumes conservés.
+Après bascule : conteneur sain, HTTPS 1.30, schéma 33 intègre et clés étrangères valides ; 352 fichiers applicatifs
+et 90 scripts/styles publics conformes à l’instantané. Le service publié a été vérifié en lecture seule : quatre
+rangées de 12/12/12/12 albums sans historique, et 11/12/12/12 pour le compte dont Ulcerate est la dernière écoute.
+Les doublons d’albums entre rangées et d’artistes dans une rangée sont absents. Aucun état musical réel modifié.
 
 Publication 1.29 le 28/11/2026 : presse en cartes avec images des flux, agrandissement et défilement des playlists,
 couleur `#220022`, sous-marin décoratif et point d'interrogation Help. Commit applicatif `8caaa57`,

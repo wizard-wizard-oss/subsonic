@@ -1,6 +1,6 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
-## Suggestions 1.30 · publication autorisée (28/11/2026)
+## Suggestions 1.30 publiée et vérifiée (28/11/2026)
 
 Quatre rangées, avec les cartes et le défilement existants : deux points de départ issus de familles musicales
 différentes, puis deux grands styles personnels. Les artistes proches passent par la lecture Last.fm/Subsonic
@@ -30,7 +30,15 @@ La PR et la publication sont autorisées le 28/11/2026, relecture détaillée di
 **Suite complète Docker verte avant la PR : 1 120 tests Python et 27 parcours jsdom.** Le premier passage avait
 révélé deux montages de tests à corriger : chargement du composant Playlists et attente de la sauvegarde du thème.
 Ces corrections sont limitées aux tests ; le second passage complet réussit. Sauvegarde code/configuration/SQLite
-intègre et image de retour arrière prêtes. Publication et contrôles finaux en cours.
+intègre et image de retour arrière conservées. PR 12 fusionnée (`f1b2d07`), commit applicatif `986a9e0`,
+image publiée `ffc73b3cc99f`. Publication limitée aux quinze fichiers applicatifs modifiés ou ajoutés.
+Production vérifiée : HTTPS 1.30, conteneur sain, schéma 33 intègre, clés étrangères valides, 352 fichiers
+applicatifs et 90 scripts/styles publics conformes à l’instantané testé ; configuration inchangée.
+Le service réellement publié produit quatre rangées pour les deux comptes contrôlés : 12/12/12/12 sans historique
+(file/favoris/hip-hop/soul), et 11/12/12/12 avec Ulcerate, Rakel Traxx, metal et punk. Aucun album répété entre les
+rangées, aucun artiste répété dans une rangée ; contrôles de données effectués en lecture seule.
+Sauvegarde `../pimedia-backups/pre-1.30-20261128T194406Z/`, image de retour arrière
+`pimedia-web:pre-1.30-20261128T194406Z`. Aucun favori, envoi ou historique réel modifié par les vérifications.
 Détails : `docs/features/accueil-personnel.md`.
 
 ## Interface 1.29 publiée et vérifiée (28/11/2026)

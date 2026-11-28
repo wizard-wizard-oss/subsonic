@@ -141,7 +141,11 @@ exécuté dans un processus temporaire sur les données réelles d’un compte s
 douze albums, sans doublon entre rangées et sans artiste répété dans une rangée, en 2,51 s. Les favoris et les
 envois suffisent à déterminer les familles hip-hop et soul/funk/R&B ; la file fournit aussi un point de départ.
 SQLite ouvert en lecture seule et appels Subsonic limités aux lectures. Aucun état du compte ni code de production
-modifié. Publication autorisée ; les contrôles après déploiement restent à consigner.
+modifié pendant cet essai. La 1.30 est ensuite publiée par la PR 12 (`f1b2d07`), image `ffc73b3cc99f`.
+Vérification après publication : service sain, HTTPS 1.30, 352 fichiers applicatifs et 90 scripts/styles conformes,
+schéma 33 intègre. Le service réel donne quatre rangées de douze albums au compte sans historique et onze
+propositions autour d’Ulcerate, plus trois rangées de douze albums, au compte avec historique. Pas de doublon
+entre sélections ni d’artiste répété dans une rangée. Ces contrôles n’écrivent ni écoute, ni favori, ni envoi.
 
 L’historique commence à l’installation. Il n’importe pas les anciennes écoutes de Subsonic ni celles des applications
 mobiles. Ces dernières peuvent contribuer au point de reprise lorsqu’elles utilisent `savePlayQueue`.
