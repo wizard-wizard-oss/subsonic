@@ -13,6 +13,28 @@ Validation ciblée : 51 tests Python et trois parcours jsdom passent. Suite comp
 1 120 tests Python et 28 parcours jsdom, dont le remplacement du portrait après changement Discogs.
 Création de PR autorisée le 28/11/2026. Aucun favori, fichier musical ni historique réel modifié.
 
+## Sauvegardes limitées à quatre et nettoyage Docker (28/11/2026)
+
+Décision utilisateur : quatre sauvegardes maximum, sans historique hebdomadaire supplémentaire.
+Le dossier central conserve la copie fraîche compressée et les sauvegardes avant 1.30, 1.29, 1.28.1.
+Ces quatre copies ont passé les contrôles d'intégrité et de clés étrangères ; 45 dossiers anciens supprimés.
+Rotation dans `deploy/pc/prune_backups.py`, appelée par `push.sh` après reconstruction réussie et par une
+tâche horaire installée en production à la minute 17. Lancer aussi la rotation après toute sauvegarde manuelle.
+Sept tests ciblés écrits et vus en échec avant le code, puis verts ; syntaxe du script de déploiement vérifiée.
+Aucun changement applicatif. Les anciens chemins cités plus bas sont historiques et peuvent avoir été purgés.
+
+Les sept volumes Koel et Roon non rattachés ont été supprimés sur demande explicite. Immich est conservé,
+y compris ses conteneurs serveur et apprentissage déjà arrêtés depuis quatre semaines.
+Après confirmation ciblée de l'utilisateur, les 75 images sans conteneur associé ont été supprimées,
+en conservant les neuf images des conteneurs existants et les trois images de retour arrière.
+Les sept anciennes copies SQLite dispersées et le doublon de la copie compressée centralisée ont été retirés ;
+le cache de construction ancien a été purgé. Les autres volumes non rattachés, non identifiés, sont conservés.
+Bilan depuis l'inventaire initial : environ 8,1 Go récupérés ; 16,3 Gio libres sur /home, utilisé à 52 %.
+Le dossier central contient quatre sauvegardes (160 Mio), le volume du site 53 Mio ; santé du site vérifiée.
+Le premier nettoyage groupé avait été refusé par le contrôle automatique ; le périmètre a ensuite été confirmé.
+Ne pas utiliser de purge globale des volumes, qui contiennent aussi les données d'autres services.
+Détails : `docs/DEPLOIEMENT.md` et `docs/features/exploitation.md`.
+
 ## Suggestions 1.30 publiée et vérifiée (28/11/2026)
 
 Quatre rangées, avec les cartes et le défilement existants : deux points de départ issus de familles musicales

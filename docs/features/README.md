@@ -10,6 +10,9 @@ Dans une fiche, « Pas vérifié » veut dire : non essayé sur le vrai matérie
 faux Subsonic, mpv et jsdom).
 
 ## Site web (édition PC)
+
+Exploitation : [sauvegardes et place disque](exploitation.md) — quatre instantanés, rotation et nettoyage ciblé Docker.
+
 | Fiche | Résumé | Interface | Vérifié en vrai |
 |---|---|---|---|
 | [notifications](notifications.md) | messages privés de l’administration, pastille et lecture persistante | oui | oui (production, message à Mnu ; Chrome PC/mobile) |
