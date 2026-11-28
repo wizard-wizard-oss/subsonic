@@ -1,5 +1,45 @@
 # Déployer le projet
 
+## Conservation des sauvegardes (28/11/2026)
+
+Décision utilisateur : **quatre instantanés SQLite maximum au total**, sauvegardes manuelles comprises,
+sans conservation hebdomadaire supplémentaire. Centraliser les instantanés dans `../pimedia-backups/` :
+`pre-<version>-<date UTC>/webapp.db` (ou `data/webapp.db`) et
+`manual-webapp-<date UTC>/webapp.db.gz`. La date utilise `YYYYMMDDTHHMMSSZ`, avec microsecondes facultatives.
+Les copies ponctuelles dans le volume de données ne doivent pas devenir un second historique.
+
+`deploy/pc/prune_backups.py` définit la limite à un seul endroit, trie par date et ne traite que ces dossiers.
+Il vérifie la présence, l'en-tête SQLite et la taille en pages des quatre copies conservées, ainsi que le CRC
+des archives gzip. Une copie récente incomplète ou un lien vers une autre base bloque la purge ; les dossiers
+inconnus et les liens de dossiers sont ignorés. Ce contrôle ne remplace pas `integrity_check`
+et `foreign_key_check` lors de la création d'une sauvegarde. Les purges simultanées utilisent le même verrou.
+
+```bash
+python3 deploy/pc/prune_backups.py ../pimedia-backups          # simulation
+python3 deploy/pc/prune_backups.py ../pimedia-backups --apply  # rotation
+```
+
+Lancer la rotation après une sauvegarde achevée et validée, y compris pour une publication manuelle.
+`push.sh` l'appelle après la reconstruction réussie. Une tâche cron du compte de déploiement l'exécute aussi
+à la minute 17 de chaque heure en production. Elle ne crée aucune sauvegarde et peut laisser plus de
+quatre dossiers pendant l'heure si une publication manuelle omet la rotation.
+
+Premier nettoyage : la sauvegarde fraîche compressée et les points avant 1.30, 1.29 et 1.28.1 ont passé
+les contrôles d'intégrité SQLite et de clés étrangères, puis les 45 dossiers plus anciens ont été supprimés.
+Les anciens chemins mentionnés dans l'historique ci-dessous ne garantissent donc plus une copie disponible.
+Les images de retour arrière doivent suivre les instantanés conservés ; les volumes d'un service Docker
+arrêté ne sont pas des fichiers de construction jetables. Koel et Roon ont été abandonnés explicitement
+par l'utilisateur : leurs sept volumes non rattachés ont été supprimés. Immich reste conservé.
+
+Nettoyage complémentaire confirmé : 75 anciennes images sans conteneur associé supprimées ; les images
+utilisées par les neuf conteneurs et les trois images de retour arrière sont conservées. Les sept anciennes
+copies SQLite dispersées et le doublon compressé ont été supprimés après validation des quatre instantanés.
+Le cache de construction ancien a été purgé. Gain global mesuré : environ 8,1 Go ; 16,3 Gio libres sur `/home`
+(utilisation 52 %). Les autres volumes non identifiés restent conservés. Le site répond sainement après nettoyage.
+
+Tests : `python3 -m unittest tests.test_backup_retention` (sept tests).
+Fiche : [exploitation et sauvegardes](features/exploitation.md). Aucun changement du site ou de sa version.
+
 Publication 1.30 vérifiée le 28/11/2026 : quatre sélections de l’accueil personnel, deux albums de départ
 appartenant à des familles différentes et deux grands styles. Cartes et défilement existants, replis explicites
 sur favoris/envois/file, un artiste par rangée et aucun album répété entre les sélections.
