@@ -1,5 +1,16 @@
 # Déployer le projet
 
+Publication 1.30 autorisée le 28/11/2026 : quatre sélections de l’accueil personnel, deux albums de départ
+appartenant à des familles différentes et deux grands styles. Cartes et défilement existants, replis explicites
+sur favoris/envois/file, un artiste par rangée et aucun album répété entre les sélections.
+Aucune migration, dépendance ou configuration nouvelle. Contrôle avant bascule : les 348 fichiers applicatifs
+de production correspondent à la base de la branche. L’essai candidat en lecture seule sur un compte réel sans
+historique produit quatre rangées de douze albums en 2,51 s, sans doublon.
+Sauvegarde cohérente code/configuration/SQLite : `../pimedia-backups/pre-1.30-20261128T194406Z/`, schéma 33,
+39 tables, intégrité et clés étrangères valides. Image de retour arrière :
+`pimedia-web:pre-1.30-20261128T194406Z`. Le retour arrière peut conserver la base courante puisque son schéma
+reste inchangé. Suite complète Docker et publication en cours ; contrôles finaux à consigner après bascule.
+
 Publication 1.29 le 28/11/2026 : presse en cartes avec images des flux, agrandissement et défilement des playlists,
 couleur `#220022`, sous-marin décoratif et point d'interrogation Help. Commit applicatif `8caaa57`,
 PR 11 fusionnée (`cac2ebd`), image `2097187e6f1e`. Tests ciblés et contrôle du rendu intégré ; aucune suite complète,

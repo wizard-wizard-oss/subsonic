@@ -9,6 +9,8 @@ from pimedia.webapp.schema import MIGRATIONS
 from pimedia.webapp.personal_home.entities import Album, Seed
 from pimedia.webapp.personal_home.service import PersonalHome
 from pimedia.webapp.personal_home.history import ListeningHistory
+from pimedia.webapp.personal_home.sources import HomeSources
+from pimedia.webapp.personal_home.selections import HomeSelections
 from pimedia.webapp.storage.listening_history import ListeningHistoryRepository
 from pimedia.webapp.listen_later.entities import ListeningTarget
 from tests.test_database_migrations import fill
@@ -34,9 +36,13 @@ class PersonalHomeTest(unittest.TestCase):
         self.favorite_seeds = (self.songs["s1"],)
         self.calls = []
         self.catalog = SimpleNamespace(song=lambda user, identity: self.songs.get(identity),
-            current=self.current, favorites=self.favorites, suggestions=self.suggestions,
+            current=self.current, related=self.suggestions, family_albums=lambda *args: (),
             album=lambda user, identity: Album(identity, identity, "Artist", "ar1", "cover"))
-        self.home = PersonalHome(self.history, self.catalog)
+        favorites = SimpleNamespace(page=lambda user, page: SimpleNamespace(
+            songs=[seed.to_api() for seed in self.favorites(user)], albums=[], artists=[], has_more=False))
+        uploads = SimpleNamespace(library_key='library', history=SimpleNamespace(user_origins=lambda *args: ()))
+        sources = HomeSources(self.history, self.catalog, favorites, uploads, None, None)
+        self.home = PersonalHome(self.history, self.catalog, HomeSelections(self.catalog, sources))
 
     def current(self, user):
         self.calls.append("queue")
@@ -46,7 +52,7 @@ class PersonalHomeTest(unittest.TestCase):
         self.calls.append("favorites")
         return self.favorite_seeds
 
-    def suggestions(self, user, seed):
+    def suggestions(self, user, seed, excluded):
         self.calls.append(seed.genre)
         return (Album("new", "Suggested", "Band", "ar3", "cover"),)
 
@@ -58,7 +64,7 @@ class PersonalHomeTest(unittest.TestCase):
         result = self.home.page(self.alice)
         self.assertEqual(result.basis, "history")
         self.assertEqual(result.seed.artist, "Artist")
-        self.assertNotIn("favorites", self.calls)
+        self.assertEqual(result.selections[0].kind, "history")
         self.assertEqual(self.home.page(self.bob).basis, "queue")
 
     def test_queue_then_favorites_then_newest_without_inventing_plays(self):
@@ -114,6 +120,27 @@ class PersonalHomeTest(unittest.TestCase):
                 self.history.record(self.alice, "s1", token)
         self.assertEqual(self.db.one("SELECT COUNT(*) FROM listening_history")[0], 0)
 
+    def test_taste_signals_count_repeat_listens_and_exclude_other_accounts_libraries_and_old_events(self):
+        self.record()
+        self.record(token="b")
+        self.record(self.bob)
+        other = ListeningTarget("song", "subsonic", "other-library", "s1", "Other song")
+        self.repository.add(self.alice.id, other, "c" * 32, 100)
+        self.assertEqual(self.history.signals(self.bob)[0].plays, 1)
+        self.assertEqual(self.history.signals(self.alice)[0].plays, 2)
+        self.history.targets.library_key = "absent-library"
+        self.assertEqual(self.history.signals(self.alice), ())
+        self.history.targets.library_key = "library"
+        self.db.execute("UPDATE listening_history SET played_at = -10000000")
+        self.assertEqual(self.history.signals(self.alice), ())
+
+    def test_history_pagination_does_not_recompute_or_replace_recommendation_rows(self):
+        self.record()
+        self.calls.clear()
+        page = self.home.page(self.alice, before=100)
+        self.assertEqual(page.selections, ())
+        self.assertEqual(self.calls, [])
+
 
 class HistoryMigrationTest(unittest.TestCase):
     def test_upgrade_from_published_v31_keeps_existing_rows_and_children(self):
@@ -137,7 +164,7 @@ class HistoryMigrationTest(unittest.TestCase):
                 for name, rows in before.items():
                     self.assertEqual([tuple(row) for row in db.query('SELECT * FROM "' + name + '"')], rows, name)
                 self.assertEqual(db.query("PRAGMA foreign_key_check"), [])
-                self.assertEqual(db.version, 32)
+                self.assertEqual(db.version, len(MIGRATIONS))
                 self.assertEqual(db.one("SELECT COUNT(*) FROM listening_history")[0], 0)
             finally:
                 db.close()

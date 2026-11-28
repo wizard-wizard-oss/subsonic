@@ -1,7 +1,7 @@
 # Accueil personnel du site · 1.25
 
 Sur ordinateur, l’accueil présente la reprise de la file puis une grande rangée défilante par thème : recommandations
-reçues, albums écoutés personnellement sur le site, suggestions du même genre, sorties de la semaine et derniers ajouts.
+reçues, albums écoutés personnellement sur le site, sélections personnelles par album et par grand style, sorties de la semaine et derniers ajouts.
 Les écrans tactiles sans survol jusqu’à 1100 px conservent la disposition mobile ; une fenêtre étroite sur ordinateur
 garde le menu du bureau. IBM Plex Mono et le choix du thème s’appliquent à tout le site.
 
@@ -47,13 +47,41 @@ les couleurs de danger et les commandes transparentes gardent leur rôle.
 
 1. Les écoutes confirmées sur le site, propres au compte et à la bibliothèque Subsonic configurée.
 2. En l’absence de référence encore accessible, le morceau courant de `getPlayQueue`.
-3. Si la file est vide ou indisponible, les favoris du compte lus par `getStarred2` (titres, albums, artistes).
-4. Sans ces sources, les derniers ajouts déjà présentés par l’accueil.
+3. Les favoris du compte réunis par le service `Favorites` (tags et dossiers, titres, albums, artistes).
+4. Les albums attribués aux envois de ce compte, confirmés par leur chemin lu dans Subsonic.
+5. Sans ces sources, les derniers ajouts déjà présentés par l’accueil.
 
 La consultation de la file ne crée aucune écoute. Les titres à venir dans cette file ne sont pas considérés comme
 écoutés. Les listes globales `recent` et `frequent` de Subsonic ne sont pas utilisées pour établir les goûts personnels.
-Les suggestions emploient le genre exact du morceau ou de l’album de départ et les listes Subsonic par genre.
-Elles excluent l’album de départ, y compris sous un autre identifiant. Depuis la 1.27.1, les doublons d’identifiant ou d’artiste/titre normalisés sont retirés entre les pages ; les noms et pochettes d’origine sont conservés. Les artistes différents et les éditions nommées distinctement restent séparés. Un genre absent donne une sélection vide. Aucun appel Last.fm n’est ajouté.
+Depuis la 1.30, quatre rangées reprennent `AlbumRail` et les cartes de pochettes existantes :
+
+- Deux sélections partent d’albums de familles musicales différentes. Un autre sous-genre de metal ne suffit pas à
+  créer la deuxième. Les proches sont lus par `Library.similar_artists` (Last.fm via Subsonic), avec un album par
+  artiste local ; les albums du genre exact complètent la sélection. Aucun second client Last.fm n’est ajouté.
+- Deux sélections réunissent les sous-genres des grandes familles préférées. Le classement compte les écoutes
+  confirmées sur 90 jours, dans les 80 titres distincts les plus récemment écoutés ; les répétitions comptent.
+  Les favoris départagent ou complètent ensuite, puis les envois. Un album n’est compté qu’une fois par source
+  favoris/envois, même si plusieurs de ses titres sont favoris. La file en cours est un indice de dernier recours
+  pour ce classement. Les tailles et limites vivent dans `personal_home/entities.py`.
+
+Les favoris viennent de deux pages du service existant, avec au plus 80 références. Jusqu’à seize albums envoyés
+sont lus dans le dépôt, filtrés par compte et racine musicale. Leur recherche puis leur chemin sont confirmés par
+l’API Subsonic, sans lecture directe des fichiers ni déduction du genre à partir du nom d’un dossier.
+Les familles sont définies une seule fois dans `personal_home/families.py`, affichées via les traductions et sans
+modifier les tags. Les tags composites prennent leur première famille reconnue selon l’ordre de cette table.
+Les genres inconnus peuvent servir à la sélection exacte, sans inventer une grande famille.
+
+Les quatre rangées excluent leurs albums de départ et les albums déjà affichés dans une sélection précédente,
+par identifiant ou artiste/titre normalisés. Chaque rangée garde au plus un album par artiste, reconnu par son
+identifiant ou son nom normalisé. Les textes et pochettes d’origine sont conservés. Des artistes inconnus sans
+identité commune ne sont pas fusionnés. La recherche exacte et la recherche par famille sont bornées à douze
+pages par rangée. Les familles alternent leurs sous-genres pour éviter qu’une seule niche occupe toute la rangée.
+Une panne conserve les albums déjà trouvés. Le cache technique de lectures est bref et distingue les comptes.
+
+Un compte sans historique utilise sa file, ses favoris ou ses envois avec un titre adapté (« Autour de votre écoute
+en cours », « D’après vos favoris », « Autour de vos envois »). Aucun passage dans Mix n’est nécessaire. Une source
+insuffisante donne moins de rangées ou de cartes, sans prétendre à une écoute ni ajouter des styles arbitraires.
+La pagination des écoutes récentes conserve les rangées, leur position et leur défilement.
 Les sorties de la semaine et les articles restent accessibles séparément par Sorties et Webzines ; leurs onglets
 communs sont masqués sur ordinateur et conservés dans la disposition mobile. L’accueil ne crée aucun second fournisseur de sorties.
 
@@ -74,7 +102,9 @@ droit `stream`, la session et l’en-tête CSRF habituel. Les requêtes ne perme
 
 ## Code et vérifications
 
-- Entités, limites, service, adaptation du catalogue et assemblage dans `webapp/personal_home/`.
+- Entités et limites dans `personal_home/entities.py`, familles dans `families.py`, signaux dans `sources.py`,
+  classement et choix des rangées dans `selections.py`, identités communes dans `selection.py` ; catalogue et
+  assemblage dans le même paquet `webapp/personal_home/`.
 - SQL dans `webapp/storage/listening_history.py`, migration dans `webapp/schema.py`.
 - HTTP dans `controllers/personal_home.py` : `GET /api/home/personal?before=` et `POST /api/listening/history`.
 - Affichage dans `desktop-home.js`, `album-rail.js`, `home-resume.js` ; cadre dans `desktop-navigation.js`
@@ -89,6 +119,11 @@ droit `stream`, la session et l’en-tête CSRF habituel. Les requêtes ne perme
   réutilisation du radar, reprise, pagination, changements de compte, menu, marque-pages, Webzines/Sorties,
   playlists, Help, thèmes, ressources de police et allers-retours mobile. `PreferencesTest` couvre le thème initial
   et le choix clair conservé pour un seul compte.
+- `e2e_home_suggestions.js` et son serveur dédié vérifient la vraie page et l’API Subsonic paginée : deux familles,
+  quatre rangées de douze artistes, des premières pages dominées par un seul artiste et aucun album répété.
+- `test_home_catalog.py`, `test_home_catalog_selections.py`, `test_home_sources.py`, `test_home_selections.py` et
+  les parcours HTTP couvrent les proches, les familles, les sources de goûts, les envois seuls, les bornes, les
+  métadonnées incomplètes, les comptes séparés et la conservation des résultats pendant une panne.
 - `e2e_desktop_breakpoint.js`, `e2e_library_shortcuts.js` et `e2e_song_actions.js` couvrent le choix tactile/bureau,
   Compilations dans les filtres et le bouton de lecture visible avant le numéro.
 
@@ -99,8 +134,18 @@ Compose n’a pas pu démarrer les tests. Aucun déploiement effectué.
 
 ## Limites actuelles
 
+Validation ciblée de la 1.30 : 86 tests Python et quatre parcours jsdom passent. Tests de la fonctionnalité et
+parcours vus en échec avant le code. Après autorisation explicite de l’utilisateur, le calcul candidat a été
+exécuté dans un processus temporaire sur les données réelles d’un compte sans historique : quatre rangées de
+douze albums, sans doublon entre rangées et sans artiste répété dans une rangée, en 2,51 s. Les favoris et les
+envois suffisent à déterminer les familles hip-hop et soul/funk/R&B ; la file fournit aussi un point de départ.
+SQLite ouvert en lecture seule et appels Subsonic limités aux lectures. Aucun état du compte ni code de production
+modifié. Pas de suite complète ni de déploiement pour cette modification.
+
 L’historique commence à l’installation. Il n’importe pas les anciennes écoutes de Subsonic ni celles des applications
 mobiles. Ces dernières peuvent contribuer au point de reprise lorsqu’elles utilisent `savePlayQueue`.
 Les sources YouTube, Jamendo et SoundCloud ne sont pas encore enregistrées dans cet historique personnel.
 Une panne réseau au moment de la confirmation peut faire perdre ce signalement ; aucune file hors ligne n’est ajoutée.
-La sélection initiale utilise un genre et n’applique pas encore de pondération selon le nombre d’écoutes.
+Le profil porte sur des échantillons bornés et sur les écoutes confirmées par ce site ; il ne représente pas
+l’historique complet de toutes les applications. Le classement des familles est une table explicite, pas une
+reconnaissance musicale : les styles inconnus ne sont pas regroupés automatiquement.

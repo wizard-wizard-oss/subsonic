@@ -3,6 +3,11 @@ from tests.webapp_support import WebAppTestCase
 
 
 class PersonalHomeHttpTest(WebAppTestCase):
+    def setUp(self):
+        super().setUp()
+        # Le faux Subsonic historique contient des favoris par dossiers d'illustration.
+        self.subsonic.api_getStarred = lambda h, p: h.reply_json({"starred": {}})
+
     def test_history_is_private_idempotent_and_independent_of_scrobbling(self):
         alice, bob = self.client("alice", "secret"), self.client("bob", "pw2")
         body = dict(id="s1", requestId="a" * 32)
@@ -48,3 +53,32 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.assertEqual(alice.post_json("/api/listening/history", dict(id="missing", requestId="a" * 32)).status, 404)
         self.assertEqual(alice.get("/api/home/personal?before=-1").status, 400)
         self.assertEqual(alice.get("/api/home/personal?before=bad").status, 400)
+
+    def test_uploaded_albums_supply_a_personal_start_without_history_or_favorites(self):
+        alice, bob = self.client("alice", "secret"), self.client("bob", "pw2")
+        owner = self.app.users.by_name("alice")
+        result = dict(files=2, skipped=0, placed=["ABBA/Arrival"], waiting=[])
+        self.app.uploads.history.add(owner, "album.zip", 100, result, 100, self.app.uploads.library_key)
+        mine = alice.get("/api/home/personal").json()
+        self.assertEqual(mine["basis"], "uploads")
+        self.assertEqual(mine["seed"]["album"], "Arrival")
+        self.assertEqual(mine["selections"][0]["kind"], "uploads")
+        self.assertEqual(mine["recent"], [])
+        self.assertEqual(bob.get("/api/home/personal").json()["basis"], "newest")
+
+    def test_upload_origins_are_paginated_and_scoped_to_account_and_music_root(self):
+        self.client("alice", "secret")
+        self.client("bob", "pw2")
+        alice, bob = (self.app.users.by_name(name) for name in ("alice", "bob"))
+        repository = self.app.uploads.history
+        def add(user, path, library):
+            repository.add(user, "album.zip", 10, dict(files=1, skipped=0, placed=[path], waiting=[]), 100, library)
+        add(alice, "A/One", "root")
+        add(alice, "B/Two", "root")
+        add(bob, "C/Three", "root")
+        add(alice, "D/Four", "another-root")
+        first = repository.user_origins(alice.id, "root", 1)
+        second = repository.user_origins(alice.id, "root", 1, offset=1)
+        self.assertEqual(([entry.path for entry in first], [entry.path for entry in second]),
+                         (["B/Two"], ["A/One"]))
+        self.assertEqual(repository.user_origins(alice.id, "root", 1, offset=2), ())

@@ -60,8 +60,6 @@ const DesktopHome = (() => {
 
     personal() {
       const recent = this.rail(App.t("home.personal_recent"), {className: ".home-recent"});
-      const suggested = this.rail(App.t("home.for_you"), {className: ".home-suggestions"});
-      suggested.root.hidden = true;
       const seen = new Set();
       const show = (data, first) => {
         const albums = data.recent.filter(album => !seen.has(album.id) && seen.add(album.id));
@@ -72,12 +70,22 @@ const DesktopHome = (() => {
           if (this.current()) show(next, false);
         });
         if (!first) return;
-        const key = data.basis === "favorites" ? "home.from_favorites" : "home.because";
-        if (data.seed) suggested.root.querySelector("h2").textContent = App.t(key, {artist: data.seed.artist});
-        suggested.append(this.albumNodes(data.suggestions));
-        suggested.root.hidden = !data.suggestions.length;
+        this.selections(data.selections || [], recent.root);
       };
       this.load(recent, () => App.api.get("/api/home/personal"), data => show(data, true));
+    }
+
+    selections(rows, after) {
+      for (const row of rows) {
+        if (!row.albums.length) continue;
+        const title = row.kind === "style"
+          ? App.t("home.style_selection", {style: App.t("home.family_" + row.family)})
+          : App.t("home.selection_" + row.kind, {album: row.seed.album || row.seed.title, artist: row.seed.artist});
+        const rail = this.rail(title, {className: ".home-suggestions.home-suggestions-" + row.kind});
+        rail.append(this.albumNodes(row.albums));
+        after.after(rail.root);
+        after = rail.root;
+      }
     }
 
     releases() {

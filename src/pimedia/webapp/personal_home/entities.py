@@ -4,7 +4,14 @@ from typing import Optional
 
 PAGE_SIZE = 12
 SEED_ATTEMPTS = 6
-SUGGESTION_PAGES = 2
+# Recherche bornée, même si les premières pages contiennent surtout un seul artiste.
+SUGGESTION_PAGES = 12
+PERSONAL_ROWS = 2
+PROFILE_SIZE = 80
+PROFILE_DAYS = 90
+SOURCE_PAGES = 2
+UPLOAD_SAMPLE = 16
+CATALOG_PARALLEL = 4
 
 
 @dataclass(frozen=True)
@@ -79,14 +86,48 @@ class HistoryPage:
 
 
 @dataclass(frozen=True)
+class ListeningSignal:
+    song_id: str
+    plays: int
+
+
+@dataclass(frozen=True)
+class TasteSignal:
+    seed: Seed
+    basis: str
+    plays: int = 1
+
+
+@dataclass(frozen=True)
+class HomeSelection:
+    kind: str
+    albums: tuple
+    seed: Optional[Seed] = None
+    family: str = ""
+
+    def to_api(self):
+        return dict(kind=self.kind, albums=[album.to_api() for album in self.albums],
+                    seed=self.seed.to_api() if self.seed else None, family=self.family)
+
+
+@dataclass(frozen=True)
+class SelectionPlan:
+    basis: str = "newest"
+    seed: Optional[Seed] = None
+    rows: tuple = ()
+
+
+@dataclass(frozen=True)
 class PersonalPage:
     basis: str
     seed: Optional[Seed]
     recent: tuple
     suggestions: tuple
     next_before: Optional[int] = None
+    selections: tuple = ()
 
     def to_api(self):
         return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,
                     recent=[album.to_api() for album in self.recent],
-                    suggestions=[album.to_api() for album in self.suggestions], nextBefore=self.next_before)
+                    suggestions=[album.to_api() for album in self.suggestions], nextBefore=self.next_before,
+                    selections=[row.to_api() for row in self.selections])

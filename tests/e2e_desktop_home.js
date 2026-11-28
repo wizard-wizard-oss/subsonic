@@ -17,8 +17,14 @@ let releaseRadar;
 w.get = async (url,params) => {
   calls.push({url,params});
   if (url === "/api/home") return {newest:[album("new","Newest")],mostPlayed:[],topRated:[],discussed:[]};
+  if (url === "/api/home/personal" && w.deferPersonal) return new Promise(resolve => {w.resolvePersonal=resolve;});
   if (url === "/api/home/personal") return {basis:"history",seed:{artist:"Joy Division"},recent:[album("old","Recent")],
-    suggestions:[album("similar","Suggested")],nextBefore:null};
+    suggestions:[album("similar","Suggested")],nextBefore:null,
+    selections:[
+      {kind:"history",seed:{artist:"Joy Division",album:"Closer"},albums:[album("similar","Suggested")]},
+      {kind:"history",seed:{artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
+      {kind:"style",family:"hiphop",albums:[album("hiphop","Hip-hop selection")]},
+      {kind:"style",family:"metal",albums:[album("metal","Metal selection")]}]};
   if (url === "/api/news/releases/radar") return new Promise(resolve => {releaseRadar=resolve;});
   if (url === "/api/album") return {id:params.id,coverId:"cover",songs:[{id:"s1",title:"Song"}]};
   throw new Error("Unexpected request " + url);
@@ -30,7 +36,7 @@ try {
     const Views={listen:{link:(artist,title)=>"#/listen/"+encodeURIComponent(artist)+"/"+encodeURIComponent(title)}};
     App.user={id:1,roles:["stream"]}; App.preferences={}; App.texts={
       "home.resume":"Reprendre l’écoute","home.continue":"Reprendre à {position}","home.personal_recent":"Écoutés récemment",
-      "home.because":"Parce que vous avez écouté {artist}","home.recommendations":"Recommandations reçues",
+      "home.because":"Parce que vous avez écouté {artist}","home.selection_history":"Parce que vous avez écouté {album} — {artist}","home.style_selection":"Du {style} pour vous","home.family_hiphop":"hip-hop","home.family_metal":"metal","home.recommendations":"Recommandations reçues",
       "weekly.title":"Sorties de la semaine","home.newest":"Derniers albums ajoutés","home.see_all":"Tout voir"};
     App.api.get=window.get;App.api.post=window.post;App.live={on(){return ()=>{};}};
     App.player={current:{id:"s1",title:"Song",artist:"Daft Punk",coverId:"c"},position:42,playing:false,toggle(){this.playing=!this.playing;App.bus.emit("player");}};
@@ -50,7 +56,11 @@ try {
   assert.equal(d.querySelector('.home-newest h2 a').getAttribute("href"),"#/albums/newest");
   assert.equal(d.querySelector(".library-collection"),null);
   assert.ok(d.querySelector(".home-rail").textContent.includes("Recommandations reçues"));
-  assert.ok(d.querySelector("main").textContent.includes("Parce que vous avez écouté Joy Division"));
+  assert.equal(d.querySelectorAll(".home-suggestions").length,4);
+  assert.ok(d.querySelector("main").textContent.includes("Parce que vous avez écouté Closer — Joy Division"));
+  assert.ok(d.querySelector("main").textContent.includes("Parce que vous avez écouté Jazzmatazz — Guru"));
+  assert.ok(d.querySelector("main").textContent.includes("Du hip-hop pour vous"));
+  assert.ok(d.querySelector("main").textContent.includes("Du metal pour vous"));
   assert.ok(d.querySelector("main").textContent.includes("Recent"));
   assert.ok(releaseRadar);
   releaseRadar({monday:"2026-11-23",cards:[{id:"release",title:"Radar album",artist:"Musician",date:"2026-11-27",type:"Album",reasons:[]}],next:48});
@@ -111,6 +121,15 @@ try {
   releaseRadar({cards:[{id:"late",title:"Late album",artist:"Late",date:"2026-11-27",type:"Album",reasons:[]}],next:null});
   await settle();
   assert.equal(d.querySelector("main").textContent.includes("Late album"),false);
+
+  // Les sélections personnelles d'un ancien compte n'apparaissent pas après une réponse tardive.
+  run('window.deferPersonal=true;App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});');
+  await settle();
+  run('App.user={id:2,roles:["stream"]};');
+  w.resolvePersonal({recent:[],nextBefore:null,selections:[{kind:"history",seed:{album:"Private",artist:"Private"},albums:[album("private","Private choice")]}]});
+  await settle();
+  assert.equal(d.querySelectorAll('.home-suggestions').length,0);
+  run('window.deferPersonal=false;');
 
   // La restauration de file ne réveille pas un point de reprise déjà détruit.
   run('App.music.queueMemory.ready=new Promise(resolve=>window.restoreQueue=resolve);window.oldResume=new HomeResume({});oldResume.destroy();restoreQueue();');

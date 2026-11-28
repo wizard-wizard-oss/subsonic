@@ -1,0 +1,60 @@
+"""Albums proches Last.fm/Subsonic et familles plus larges que le genre exact."""
+import unittest
+from types import SimpleNamespace
+
+from pimedia.webapp.personal_home.catalog import HomeCatalog
+from pimedia.webapp.personal_home.entities import Album, PAGE_SIZE, Seed, SUGGESTION_PAGES
+
+
+class HomeCatalogSelectionsTest(unittest.TestCase):
+    def setUp(self):
+        self.calls = []
+        self.user = SimpleNamespace(id=1, username='alice', subsonic_salt='s', subsonic_token='t')
+        self.seed = Seed('song', 'Song', 'source', 'Source', 'start', 'Starting album', 'Black Metal', '')
+        self.library = SimpleNamespace(subsonic=SimpleNamespace(call=self.call), similar_artists=lambda *args: [],
+                                       genres=lambda user: [], albums=self.albums)
+        self.catalog = HomeCatalog(self.library, None)
+
+    def call(self, credentials, endpoint, params=()):
+        self.calls.append((credentials.username, endpoint, params))
+        identity = dict(params)['id']
+        return dict(artist=dict(album=[dict(id=identity + '-one', name='First', artist=identity),
+                                       dict(id=identity + '-two', name='Second', artist=identity)]))
+
+    def albums(self, user, kind, genre, page):
+        self.calls.append((genre, page))
+        return dict(albums=[], hasMore=False)
+
+    def test_related_artists_use_existing_library_lastfm_access_and_one_album_per_artist(self):
+        self.library.similar_artists = lambda user, identity: [dict(id='-1'), dict(id='source'),
+                                                              dict(id='near'), dict(id='other')]
+        result = self.catalog.related(self.user, self.seed, (Album('near-one', 'First', 'near'),))
+        self.assertEqual([album.id for album in result], ['near-two', 'other-one'])
+        self.assertEqual([call[1] for call in self.calls if len(call) == 3], ['getArtist', 'getArtist'])
+
+    def test_family_selection_alternates_subgenres_and_keeps_exact_names_for_subsonic(self):
+        self.library.genres = lambda user: [dict(name='Black Metal'), dict(name='Doom Metal'), dict(name='Hip-Hop')]
+        def albums(user, kind, genre, page):
+            self.calls.append((genre, page))
+            return dict(albums=[dict(id=genre + str(i), name='Album', artist=genre + str(i))
+                                for i in range(PAGE_SIZE)], hasMore=False)
+        self.library.albums = albums
+        result = self.catalog.family_albums(self.user, 'metal')
+        self.assertEqual([album.id for album in result[:4]], ['Black Metal0', 'Doom Metal0', 'Black Metal1', 'Doom Metal1'])
+        self.assertEqual(self.calls, [('Black Metal', 0), ('Doom Metal', 0)])
+        self.assertEqual(len(result), PAGE_SIZE)
+
+    def test_finished_genre_pages_stop_and_preceding_albums_are_excluded(self):
+        self.library.genres = lambda user: [dict(name='Rap')]
+        self.library.albums = lambda *args: dict(albums=[dict(id='a', name='Album', artist='Band')], hasMore=False)
+        self.assertEqual(self.catalog.family_albums(self.user, 'hiphop', (Album('a', 'Album', 'Band'),)), ())
+
+    def test_family_search_is_bounded_and_caches_are_private_to_the_user(self):
+        self.library.genres = lambda user: [dict(name='Metal')]
+        self.library.albums = lambda user, kind, genre, page: self.calls.append((user.id, page)) or dict(
+            albums=[dict(id=str(page), name='Album', artist='Same')], hasMore=True)
+        self.assertEqual(len(self.catalog.family_albums(self.user, 'metal')), 1)
+        self.assertEqual(len(self.calls), SUGGESTION_PAGES)
+        self.user.id = 2
+        self.catalog.family_albums(self.user, 'metal')
+        self.assertEqual(len(self.calls), 2 * SUGGESTION_PAGES)

@@ -48,7 +48,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 400));
   await run('Views.playlist.render(document.getElementById("main"),route)');
   assert.equal(main.querySelectorAll(".playlist-artwork img").length,4);
   run('Views.playlist.destroy()');
-  load("desktop-navigation");run('App.translate();App.music={route:{view:"playlists"}};window.desktop=new DesktopNavigation()');
+  load("desktop-playlists");load("desktop-navigation");run('App.translate();App.music={route:{view:"playlists"}};window.desktop=new DesktopNavigation()');
   assert.ok(d.querySelector('.desktop-playlist-heading a[href="#/playlists"]'));
   assert.equal(d.querySelector('.desktop-playlist-heading .playlist-see-all').textContent,"Tout voir ›");
   run('desktop.destroy()');
