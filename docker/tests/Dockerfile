@@ -17,6 +17,7 @@ COPY --from=jsdom /opt/jsdom/node_modules /opt/jsdom/node_modules
 WORKDIR /app
 COPY --chown=pimedia:pimedia src ./src
 COPY --chown=pimedia:pimedia tests ./tests
+COPY --chown=pimedia:pimedia compose.yaml ./compose.yaml
 COPY --chown=pimedia:pimedia deploy/pc ./deploy/pc
 USER pimedia
 CMD ["sh", "-c", "python3 -m unittest discover -s tests -t . && python3 -m tests.run_e2e"]
