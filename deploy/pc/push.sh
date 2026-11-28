@@ -27,5 +27,6 @@ rsync -az --delete --exclude .git --exclude .idea --exclude .vscode --exclude .e
 
 echo "==> Reconstruction et redémarrage"
 ssh "$TARGET" "cd '$REMOTE_DIR' && test -f .env || { echo 'Erreur : pas de .env dans $REMOTE_DIR (modèle : .env.example)'; exit 1; }; \
-               docker compose up -d --build web && docker compose ps web"
+               docker compose up -d --build web && docker compose ps web && \
+               python3 deploy/pc/prune_backups.py ../pimedia-backups --apply"
 echo "==> Terminé. Journal : ssh $TARGET 'cd $REMOTE_DIR && docker compose logs --tail 50 web'"
