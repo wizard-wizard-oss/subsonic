@@ -13,3 +13,5 @@ n’est simulée par les tests : la configuration résolue est vérifiée, la ro
 Code : `compose.yaml` ; image de tests : `docker/tests/Dockerfile`.
 Test : `tests/test_deployment_logging.py` ; exploitation : `docs/DEPLOIEMENT.md`.
 Référence : [pilote local Docker](https://docs.docker.com/engine/logging/drivers/local/).
+
+Configuration vérifiée en production le 28/11/2026 lors de la 1.31 : pilote `local` et limites conformes au Compose testé.

@@ -1,6 +1,6 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
-## Portraits persistants 1.31 préparés (28/11/2026)
+## Portraits persistants 1.31 publiés et vérifiés (28/11/2026)
 
 Retour utilisateur : retrouver les portraits à chaque visite des favoris est trop lent ; aucune expiration
 programmée souhaitée. Le navigateur conserve les adresses par compte et identifiant d’artiste, sans limite
@@ -12,6 +12,12 @@ Tests du cache et parcours Favoris écrits et vus en échec avant le code. Aucun
 Validation ciblée : 51 tests Python et trois parcours jsdom passent. Suite complète Docker verte avant PR :
 1 120 tests Python et 28 parcours jsdom, dont le remplacement du portrait après changement Discogs.
 Création de PR autorisée le 28/11/2026. Aucun favori, fichier musical ni historique réel modifié.
+PR 14 fusionnée (`3ac291a`) et PR 15 pour les logs (`35e066a`). Publication limitée aux six fichiers
+applicatifs et au fichier Compose : image `5e428f2f92b1`, conteneur sain, version HTTPS 1.31,
+353 fichiers exécutés et 91 scripts/styles publics conformes à l’instantané testé. Configuration préservée,
+schéma 33 intègre et clés étrangères valides. Sauvegarde vérifiée du code/configuration et de SQLite :
+`../pimedia-backups/pre-1.31-20261128T222130Z/`, image de retour arrière
+`pimedia-web:pre-1.31-20261128T222130Z`. Aucun favori ni fichier musical réel modifié par les contrôles.
 
 ## Sauvegardes limitées à quatre et nettoyage Docker (28/11/2026)
 
@@ -76,7 +82,7 @@ Sauvegarde `../pimedia-backups/pre-1.30-20261128T194406Z/`, image de retour arri
 `pimedia-web:pre-1.30-20261128T194406Z`. Aucun favori, envoi ou historique réel modifié par les vérifications.
 Détails : `docs/features/accueil-personnel.md`.
 
-## Rotation des journaux du site préparée (28/11/2026)
+## Rotation des journaux du site activée et vérifiée (28/11/2026)
 
 Demande utilisateur : éviter la croissance sans limite des logs. Le service Docker `web` utilise le pilote
 `local`, avec trois fichiers de 10 Mo et compression native. Rotation gérée par Docker, lecture conservée
@@ -88,6 +94,9 @@ audio ; le parcours isolé puis le second passage complet passent, sans changeme
 Après intégration de main, 23 tests sauvegardes/logs/versions/architecture passent aussi dans Docker.
 Activation lors de la recréation du conteneur au déploiement. Aucun changement applicatif ou de schéma.
 Fiche : `docs/features/journaux.md`. Création de PR autorisée le 28/11/2026.
+PR 15 fusionnée et configuration activée à la publication 1.31 : inspection du conteneur en production
+conforme au Compose testé (`local`, `max-size=10m`, `max-file=3`). La rotation physique des fichiers
+n’a pas été forcée par un remplissage artificiel des journaux.
 
 ## Interface 1.29 publiée et vérifiée (28/11/2026)
 

@@ -40,6 +40,14 @@ Le cache de construction ancien a été purgé. Gain global mesuré : environ 8,
 Tests : `python3 -m unittest tests.test_backup_retention` (sept tests).
 Fiche : [exploitation et sauvegardes](features/exploitation.md). Aucun changement du site ou de sa version.
 
+Publication 1.31 vérifiée le 28/11/2026 : PR 14 (cache des adresses des portraits sans expiration) et
+PR 15 (rotation native des journaux Docker) fusionnées. HTTPS 1.31, conteneur sain, image `5e428f2f92b1`,
+353 fichiers applicatifs et 91 ressources JS/CSS conformes à l’instantané testé. Pilote de logs `local`,
+trois fichiers de 10 Mo, configuration du compte de déploiement préservée et schéma 33 intègre.
+Sauvegarde code/configuration/SQLite vérifiée : `../pimedia-backups/pre-1.31-20261128T222130Z/`,
+image de retour arrière `pimedia-web:pre-1.31-20261128T222130Z`. Déploiement limité aux six fichiers
+applicatifs et au fichier Compose ; aucun favori ni fichier musical réel modifié par les contrôles.
+
 Publication 1.30 vérifiée le 28/11/2026 : quatre sélections de l’accueil personnel, deux albums de départ
 appartenant à des familles différentes et deux grands styles. Cartes et défilement existants, replis explicites
 sur favoris/envois/file, un artiste par rangée et aucun album répété entre les sélections.
