@@ -23,7 +23,19 @@ même service sont utilisés dans les favoris et sur la fiche artiste. Une image
 page ou d’un ancien compte sont ignorées ; les autres catégories, filtres et éléments déjà chargés restent
 à leur place.
 
-Tests ciblés : `tests/test_library_favorites.py`, `test_webapp_favorites.py` et `e2e_favorites.js`.
+Depuis la 1.31, `static/js/artist-images.js` conserve les adresses de portraits dans le stockage local du
+navigateur, sans expiration programmée, par compte et identifiant d’artiste. Favoris et fiche artiste
+partagent ce cache, y compris après fermeture ou rechargement de la page. Les recherches simultanées du
+même portrait partagent une requête. Changer l’association Discogs remplace l’entrée ; une image cassée
+la supprime pour permettre une nouvelle recherche à la visite suivante. Les réponses tardives ne remplacent
+pas un choix plus récent et ne remplissent pas le cache après un changement de compte. Une absence ou une
+erreur de recherche n’est pas conservée définitivement. Si le stockage local est refusé ou plein, le portrait
+reste affichable. Les fichiers images eux-mêmes restent servis par leur hébergeur et utilisent le cache HTTP
+normal du navigateur : aucune copie binaire permanente ni garantie hors connexion. Effacer les données du
+site efface aussi les adresses mémorisées.
+
+Tests ciblés : `tests/test_library_favorites.py`, `test_webapp_favorites.py`, `test_artist_discogs.py`,
+`e2e_artist_images.js`, `e2e_favorites.js` et `e2e_webapp.js` (changement d’association).
 Pas de migration ni de nouveau fournisseur. Les favoris enregistrés dans Subsonic ne sont pas modifiés.
 
 ## Ce que ça fait

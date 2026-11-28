@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.31"
+  date: 2026-11-28
+  title: "Les portraits d’artistes restent en mémoire"
+  changes:
+    - "Le navigateur conserve l’adresse des photos d’artistes sans expiration : revenir aux favoris ou sur une fiche ne relance plus leur recherche, même après avoir rechargé la page."
+    - "Changer l’association Discogs actualise immédiatement le portrait. Une image cassée peut être recherchée à nouveau et chaque compte conserve ses propres choix."
+
 - version: "1.30"
   date: 2026-11-28
   title: "Quatre sélections selon vos goûts"

@@ -50,11 +50,14 @@ class FavoriteArtistPortraits {
 
   async load(entry) {
     try {
-      const data = await App.api.get("/api/artist/image", {id: entry.artist.id});
+      const data = await ArtistImages.get(entry.artist.id);
       if (!this.current() || !entry.node.isConnected || !data.imageUrl) return;
       const image = App.el("img", {src: data.imageUrl, alt: "", loading: "lazy", width: 112, height: 112,
         referrerPolicy: "no-referrer", onload: () => { entry.fallback.hidden = true; },
-        onerror: () => { image.remove(); entry.fallback.hidden = false; }});
+        onerror: () => {
+          image.remove(); entry.fallback.hidden = false;
+          if (this.current()) ArtistImages.forget(entry.artist.id, data.imageUrl);
+        }});
       entry.portrait.appendChild(image);
     } catch (error) { /* Les initiales restent disponibles si le portrait ne répond pas. */ }
   }

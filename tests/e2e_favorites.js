@@ -27,6 +27,7 @@ const load = file => run(fs.readFileSync(path.join(__dirname, "../src/web-pc/sta
         portraitParallelism:2,pagination:{artists:{total:4,hasMore:true},albums:{total:225,hasMore:true},songs:{total:794,hasMore:true}}};};`);
   load("views");
   run('Views.songTable=songs=>App.el("div.test-song-table",{},songs.map(song=>App.el("span.test-song",{text:song.title})));');
+  if (fs.existsSync(path.join(__dirname, "../src/web-pc/static/js/artist-images.js"))) load("artist-images");
   if (fs.existsSync(path.join(__dirname, "../src/web-pc/static/js/favorites.js"))) load("favorites");
   await run('Views.favorites.render(document.querySelector("main"),route)');
   const artist = d.querySelector('a[href="#/artist/f123"]');
@@ -102,5 +103,17 @@ const load = file => run(fs.readFileSync(path.join(__dirname, "../src/web-pc/sta
   run('legacyPhotos[0]({imageUrl:""})');await new Promise(resolve=>setImmediate(resolve));
   assert.equal(run('legacyPhotos.length'),2);
   run('Views.favorites.destroy();legacyPhotos[1]({imageUrl:""})');
+  // Retour aux favoris : le portrait déjà trouvé reste disponible sans nouvelle recherche.
+  run(`App.user={id:1,roles:[]};window.cachedPhotoRequests=0;window.cachedRoute={};
+    App.api.get=async url=>{
+      if(url==="/api/artist/image"){cachedPhotoRequests++;return {imageUrl:""};}
+      return {artists:[{id:"f123",name:"<ABBA>"}],albums:[],songs:[],hasMore:false};
+    };`);
+  await run('Views.favorites.render(document.querySelector("main"),cachedRoute)');
+  run('observers.at(-1).callback(observers.at(-1).nodes.map(target=>({target,isIntersecting:true})))');
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(run('cachedPhotoRequests'),0,"revenir aux favoris ne recherche pas à nouveau le portrait");
+  assert.equal(d.querySelector('.favorite-artist img').getAttribute('src'),"https://images.example/abba.jpg");
+  run('Views.favorites.destroy()');
   dom.window.close(); console.log("OK favoris : artistes, pagination et mise à jour locale");
 } catch(error) {console.error(error);dom.window.close();process.exitCode=1;} })();

@@ -510,6 +510,8 @@ function makeEventSource(jar) {
   $(".dialog .discogs-identity").click();
   check("discographie : cartes, source et bibliothèque prioritaire", await until(() => $(".discography-owned")) &&
     $$(".discography .discogs-album").length === 2 && $(".discography-owned").getAttribute("href") === "#/album/al1");
+  check("portrait : un changement d’association remplace l’adresse mémorisée", await until(() =>
+    $(".artist-portrait img")?.getAttribute("src") === "https://i.discogs.com/artist-test.jpg"));
   $(".discogs-more").click();
   check("discographie : pagination et regroupement des rééditions", await until(() => $$(".discography .discogs-album").length === 3) &&
     !$(".discogs-more"));
