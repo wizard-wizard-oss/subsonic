@@ -3,8 +3,12 @@ from ..storage.listening_history import ListeningHistoryRepository
 from .catalog import HomeCatalog
 from .history import ListeningHistory
 from .service import PersonalHome
+from .selections import HomeSelections
+from .sources import HomeSources
 
 
 def build(app, targets):
     history = ListeningHistory(ListeningHistoryRepository(app.db), targets)
-    return history, PersonalHome(history, HomeCatalog(app.library, app.listening))
+    catalog = HomeCatalog(app.library, app.listening)
+    sources = HomeSources(history, catalog, app.favorites, app.uploads, app.upload_attribution, app.library)
+    return history, PersonalHome(history, catalog, HomeSelections(catalog, sources))

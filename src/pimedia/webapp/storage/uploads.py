@@ -24,6 +24,13 @@ class UploadRepository:
                              "JOIN upload_history h ON h.id = a.upload_id WHERE a.library_key = ?", (library_key,))
         return [UploadOrigin(row["album_path"], row["username"], row["uploaded_at"]) for row in rows]
 
+    def user_origins(self, user_id, library_key, limit, offset=0):
+        rows = self.db.query(
+            "SELECT a.album_path, h.username, h.uploaded_at FROM upload_albums a "
+            "JOIN upload_history h ON h.id = a.upload_id WHERE h.user_id = ? AND a.library_key = ? "
+            "ORDER BY h.id DESC, a.album_path LIMIT ? OFFSET ?", (user_id, library_key, limit, offset))
+        return tuple(UploadOrigin(row["album_path"], row["username"], row["uploaded_at"]) for row in rows)
+
     def page(self, before, limit):
         where, params = ("", ()) if before is None else (" WHERE id < ?", (before,))
         rows = self.db.query("SELECT * FROM upload_history" + where + " ORDER BY id DESC LIMIT ?", params + (limit,))

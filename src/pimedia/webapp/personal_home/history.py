@@ -3,7 +3,7 @@ import time
 
 from ...shared.limits import is_request_id
 from ..listen_later.targets import entry_id
-from .entities import HistoryPage, PAGE_SIZE
+from .entities import HistoryPage, PAGE_SIZE, PROFILE_DAYS, PROFILE_SIZE
 
 
 class ListeningHistory:
@@ -21,3 +21,7 @@ class ListeningHistory:
             before = entry_id(before)
         rows = self.repository.recent(user.id, self.targets.library_key, PAGE_SIZE + 1, before)
         return HistoryPage(rows[:PAGE_SIZE], rows[PAGE_SIZE - 1].id if len(rows) > PAGE_SIZE else None)
+
+    def signals(self, user):
+        since = int(self.clock()) - PROFILE_DAYS * 86400
+        return self.repository.signals(user.id, self.targets.library_key, since, PROFILE_SIZE)

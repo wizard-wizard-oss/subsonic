@@ -1,5 +1,38 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Suggestions 1.30 · publication autorisée (28/11/2026)
+
+Quatre rangées, avec les cartes et le défilement existants : deux points de départ issus de familles musicales
+différentes, puis deux grands styles personnels. Les artistes proches passent par la lecture Last.fm/Subsonic
+déjà utilisée par la bibliothèque ; les albums du genre exact complètent les résultats. Les familles réunissent
+les sous-genres et alternent leurs albums, sans nouveau catalogue local ni nouveau fournisseur.
+Les écoutes confirmées des 90 derniers jours priment, puis les favoris réunis par le service existant et les envois
+attribués au compte. La file en cours reste un point de départ de repli, avec un titre qui ne prétend pas à une
+écoute confirmée. Échantillons bornés et lectures paginées ; les parcours d’historique ne recalculent pas les rangées.
+Un artiste par rangée, aucun album répété entre les quatre sélections, aucun remplissage hors des goûts connus.
+
+Diagnostic autorisé en lecture seule : le compte témoin n’a aucune écoute du site, mais dispose de 66 titres favoris
+et de quatre albums attribués à ses envois, principalement hip-hop avec d’autres familles dans les favoris.
+Après autorisation explicite du transfert et de l’exécution temporaires, le calcul candidat a été vérifié sur
+ce compte dans un processus isolé : SQLite ouvert avec `mode=ro` et `query_only`, appels Subsonic limités à une
+liste de lectures. Quatre rangées de douze albums sont produites en 2,51 s : écoute en cours hip-hop, favori soul,
+grand style hip-hop et grand style soul/funk/R&B. Les identifiants et les clés normalisées des albums sont uniques
+entre les rangées, les artistes sont uniques dans chaque rangée. Aucun favori, écoute, envoi ou fichier applicatif
+de production modifié ; code temporaire supprimé à la fin du processus. La demande initialement refusée par le
+contrôle automatique a été réautorisée après cette confirmation utilisateur.
+Le cas Ulcerate a aussi été vérifié sur les données réelles, sans écriture : onze artistes proposés par le
+nouveau calcul (dont Portal, Blood Incantation, Replicant et Gorod), contre deux albums dans la version 1.29.
+Tests de la fonctionnalité et parcours jsdom écrits et vus en échec avant le code. **86 tests Python ciblés et quatre
+parcours jsdom passent**, dont la vraie page avec quatre rangées de douze artistes, sans album répété, l’isolation
+des comptes, les envois seuls et les réponses tardives. Aucune migration modifiée. L’attente du test de migration
+de l’historique vise la dernière version disponible au lieu de rester fixée à 32.
+La PR et la publication sont autorisées le 28/11/2026, relecture détaillée différée par l’utilisateur.
+**Suite complète Docker verte avant la PR : 1 120 tests Python et 27 parcours jsdom.** Le premier passage avait
+révélé deux montages de tests à corriger : chargement du composant Playlists et attente de la sauvegarde du thème.
+Ces corrections sont limitées aux tests ; le second passage complet réussit. Sauvegarde code/configuration/SQLite
+intègre et image de retour arrière prêtes. Publication et contrôles finaux en cours.
+Détails : `docs/features/accueil-personnel.md`.
+
 ## Interface 1.29 publiée et vérifiée (28/11/2026)
 
 Rendus validés avec de vrais flux RSS puis une liste de playlists fictive : cartes avec image, source et date,

@@ -89,11 +89,15 @@ async function session(username, password) {
     assert.equal($('.dialog select[name="chat_panel"]'),null);
     const theme=[...d.querySelectorAll("label.setting")].find(label=>label.textContent.includes("Thème")).querySelector("select");
     assert.deepEqual([...theme.options].map(option=>option.value),["dark","light"]);
+    w.eval('window.originalSavePreference=App.savePreference;App.savePreference=(...args)=>(window.pendingPreferenceSave=originalSavePreference(...args));');
     theme.value="light";theme.dispatchEvent(new w.Event("change"));
     await until(()=>d.documentElement.dataset.theme==="light","mode clair conservé");
+    await w.pendingPreferenceSave;
     assert.equal((await alice("/api/me")).preferences.theme,"light");
     theme.value="dark";theme.dispatchEvent(new w.Event("change"));
     await until(()=>d.documentElement.dataset.theme==="dark","retour au sombre");
+    await w.pendingPreferenceSave;
+    w.eval('App.savePreference=originalSavePreference');
     w.eval("Dialogs.close()");
     assert.equal($("#account-menu").open,false);
     $('#sidebar a[href="#/news"]').click();

@@ -18,6 +18,7 @@ JOURNEYS = [   # (parcours, serveur de test)
     ("e2e_help.js", PC_HARNESS),
     ("e2e_mobile_page.js", PC_HARNESS),
     ("e2e_desktop_page.js", PC_HARNESS),
+    ("e2e_home_suggestions.js", "tests.e2e_home_suggestions_harness"),
     ("e2e_webapp_queue.js", PC_HARNESS),
     ("e2e_listen_later.js", PC_HARNESS),
     ("e2e_notifications.js", PC_HARNESS),

@@ -1,5 +1,5 @@
 """Événements d’écoute personnels, sans purge ni copie des tags des fichiers."""
-from ..personal_home.entities import HistoryEntry
+from ..personal_home.entities import HistoryEntry, ListeningSignal
 from .listening_targets import save_target
 
 
@@ -32,3 +32,12 @@ class ListeningHistoryRepository:
             "HAVING (? IS NULL OR MAX(h.id) < ?) ORDER BY latest_id DESC LIMIT ?",
             (user_id, library_key, before, before, limit))
         return tuple(HistoryEntry(*row) for row in rows)
+
+    def signals(self, user_id, library_key, since, limit):
+        rows = self.db.query(
+            "SELECT t.source_id, COUNT(*) AS plays FROM listening_history h "
+            "JOIN listening_targets t ON t.id = h.target_id "
+            "WHERE h.user_id = ? AND t.library_key = ? AND h.played_at >= ? "
+            "GROUP BY h.target_id ORDER BY MAX(h.id) DESC LIMIT ?",
+            (user_id, library_key, since, limit))
+        return tuple(ListeningSignal(row["source_id"], row["plays"]) for row in rows)

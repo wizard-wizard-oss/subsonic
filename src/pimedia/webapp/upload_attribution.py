@@ -28,6 +28,9 @@ class UploadAttribution:
             return album_path(raw)
         return self.paths.get((self.uploads.library_key, user.id, identity), load)
 
+    def matches(self, user, album_id, uploaded_path):
+        return path_key(self._path(user, album_id)) == path_key(uploaded_path)
+
     def annotate(self, user, albums):
         origins = {path_key(entry.path): entry for entry in self.uploads.history.origins(self.uploads.library_key)}
         if not origins:

@@ -6,6 +6,15 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.30"
+  date: 2026-11-28
+  title: "Quatre sélections selon vos goûts"
+  changes:
+    - "Deux rangées partent d’albums de familles musicales différentes dans vos écoutes. Les artistes proches viennent de Last.fm via Subsonic, avec les albums du même genre en complément."
+    - "Deux autres rangées explorent vos grands styles préférés en réunissant leurs sous-genres. Vos écoutes comptent en premier, puis vos favoris et vos envois complètent la sélection."
+    - "Sans historique, les titres expliquent le choix : favoris, envois ou écoute en cours. Aucun passage dans Mix n’est nécessaire."
+    - "Chaque rangée garde les mêmes pochettes et le même défilement que les autres, avec jusqu’à douze artistes différents et sans répéter les mêmes albums entre les quatre sélections."
+
 - version: "1.29"
   date: 2026-11-28
   title: "La presse en images et des playlists plus accessibles"
