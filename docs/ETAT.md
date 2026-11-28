@@ -76,6 +76,19 @@ Sauvegarde `../pimedia-backups/pre-1.30-20261128T194406Z/`, image de retour arri
 `pimedia-web:pre-1.30-20261128T194406Z`. Aucun favori, envoi ou historique réel modifié par les vérifications.
 Détails : `docs/features/accueil-personnel.md`.
 
+## Rotation des journaux du site préparée (28/11/2026)
+
+Demande utilisateur : éviter la croissance sans limite des logs. Le service Docker `web` utilise le pilote
+`local`, avec trois fichiers de 10 Mo et compression native. Rotation gérée par Docker, lecture conservée
+avec `docker compose logs web`. Les journaux Apache/nginx de l’hôte et ceux du Pi ne sont pas concernés.
+Le test de configuration a été écrit et vu en échec avant le code. L’image de tests embarque le fichier
+Compose pour vérifier la configuration réellement livrée. Suite Docker complète verte avant PR :
+1 121 tests Python et 27 parcours jsdom. Un premier passage avait échoué sur l’attente fixe du préchargement
+audio ; le parcours isolé puis le second passage complet passent, sans changement du lecteur.
+Après intégration de main, 23 tests sauvegardes/logs/versions/architecture passent aussi dans Docker.
+Activation lors de la recréation du conteneur au déploiement. Aucun changement applicatif ou de schéma.
+Fiche : `docs/features/journaux.md`. Création de PR autorisée le 28/11/2026.
+
 ## Interface 1.29 publiée et vérifiée (28/11/2026)
 
 Rendus validés avec de vrais flux RSS puis une liste de playlists fictive : cartes avec image, source et date,

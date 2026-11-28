@@ -356,6 +356,18 @@ ssh utilisateur@serveur 'cd pimedia && docker compose ps web && docker compose l
 Le site répond sur `/health` (`curl -s https://domaine/health` → `{"ok": true}` ; pas `curl -I` : le site ne gère pas
 `HEAD`). Après une mise à jour, recharger la page en forçant (Cmd+Maj+R).
 
+Le service `web` utilise le pilote Docker `local` avec rotation : au plus trois fichiers de 10 Mo avant
+compression, les plus anciens étant supprimés automatiquement. La lecture reste `docker compose logs web`.
+La rotation est gérée par Docker ; aucun programme `logrotate` ne doit modifier ses fichiers internes.
+Référence : [pilote local Docker](https://docs.docker.com/engine/logging/drivers/local/).
+Cette configuration s’applique lors de la recréation du conteneur (`docker compose up -d web` lors du
+prochain déploiement). Elle ne borne pas les journaux Apache/nginx de l’hôte ni ceux du Pi.
+Vérification après déploiement :
+```bash
+docker inspect --format '{{json .HostConfig.LogConfig}}' "$(docker compose ps -q web)"
+```
+Le résultat doit annoncer `local`, `max-size=10m` et `max-file=3`.
+
 ### Pièges rencontrés au premier déploiement
 - **503 d'Apache alors que `127.0.0.1:8200/health` répond** : un autre vhost porte le même nom (ex. un ancien
   `<domaine>-le-ssl.conf` créé par `certbot --apache`) et passe avant. `sudo apache2ctl -S | grep <domaine>` ne doit

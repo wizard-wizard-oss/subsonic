@@ -40,6 +40,7 @@ Exploitation : [sauvegardes et place disque](exploitation.md) — quatre instant
 | [actualite](actualite.md) | flux RSS, articles par artiste et sorties de la semaine par style MusicBrainz | oui | jsdom et tests ciblés |
 | [nouveautes](nouveautes.md) | Help : sept thèmes, 40 guides pas à pas, captures et accès aux fonctions existantes | oui | jsdom + navigateur local |
 | [versions](versions.md) | page « Versions » : historique daté, numéro et pastille près du titre | oui | jsdom + démo |
+| [journaux](journaux.md) | rotation Docker et conservation bornée des logs du site | non | configuration testée |
 | [serveur-sans-interface](serveur-sans-interface.md) | marque-pages, file partagée, radios Internet… | **non** | non |
 
 ## Pi
