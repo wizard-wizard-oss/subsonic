@@ -23,13 +23,20 @@ w.get = async (url,params) => {
     selections:[
       {kind:"history",seed:{artist:"Joy Division",album:"Closer"},albums:[album("similar","Suggested")]},
       {kind:"history",seed:{artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
-      {kind:"style",family:"hiphop",albums:[album("hiphop","Hip-hop selection")]},
-      {kind:"style",family:"metal",albums:[album("metal","Metal selection")]}]};
+      {kind:"style",family:"hiphop",albums:[album("hiphop","Hip-hop selection")],next:{test:"hiphop-next"},artistKeys:["artist-hiphop"]},
+      {kind:"style",family:"metal",albums:[album("metal","Metal selection")],next:{test:"metal-next"},artistKeys:["artist-metal"]}]};
   if (url === "/api/news/releases/radar") return new Promise(resolve => {releaseRadar=resolve;});
   if (url === "/api/album") return {id:params.id,coverId:"cover",songs:[{id:"s1",title:"Song"}]};
   throw new Error("Unexpected request " + url);
 };
-w.post = async (url,body) => {writes.push({url,body});return {};};
+w.post = async (url,body) => {
+  writes.push({url,body});
+  if (url === "/api/home/selection") {
+    const key=body.after.test;
+    return {albums:[album(key,"Selection continued")],next:null,albumKeys:["album-"+key],artistKeys:["artist-"+key]};
+  }
+  return {};
+};
 try {
   for (const file of ["core","icons","album-rail","home-resume","weekly-releases","weekly-radar"]) load(file);
   run(`
@@ -73,6 +80,18 @@ try {
   assert.equal(request.params.offset,0);
   assert.equal(new Date(request.params.monday+"T00:00:00Z").getUTCDay(),1);
   assert.equal(writes.length,0); // Les aperçus ne marquent pas les conseils comme lus.
+  const metalRail=[...d.querySelectorAll('.home-suggestions-style')].find(node=>node.textContent.includes('Du metal pour vous'));
+  const originalCard=metalRail.querySelector('.album-card');
+  const unchangedHeading=d.querySelector('.home-recent h2');
+  const hiphopRail=[...d.querySelectorAll('.home-suggestions-style')].find(node=>node.textContent.includes('Du hip-hop pour vous'));
+  metalRail.querySelector('.home-rail-arrow:last-child').click();
+  hiphopRail.querySelector('.home-rail-arrow:last-child').click();await settle();
+  assert.equal(metalRail.querySelectorAll('.album-card').length,2,'la fin de rangée charge le lot suivant');
+  assert.equal(metalRail.querySelector('.album-card'),originalCard,'les cartes précédentes restent en place');
+  assert.equal(d.querySelector('.home-recent h2'),unchangedHeading);
+  assert.equal(writes.filter(call=>call.url==='/api/home/selection').length,2);
+  assert.ok(writes.at(-1).body.excluded.includes('album-metal-next'),'les rangées partagent les exclusions même après deux clics simultanés');
+  assert.deepEqual(JSON.parse(JSON.stringify(writes.at(-2).body.after)),{test:'metal-next'});
   d.querySelector(".personal-resume button").click();
   assert.ok(d.querySelector(".personal-resume button").getAttribute("aria-label").length);
 

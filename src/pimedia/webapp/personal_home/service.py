@@ -19,4 +19,7 @@ class PersonalHome:
                 recent.append(album)
         plan = self.selections.build(user) if before is None else SelectionPlan()
         first = next((row.albums for row in plan.rows if row.kind != "style"), ())
-        return PersonalPage(plan.basis, plan.seed, tuple(recent), first, history.next_before, plan.rows)
+        return PersonalPage(plan.basis, plan.seed, tuple(recent), first, history.next_before, plan.rows, plan.exclusions)
+
+    def selection_page(self, user, body):
+        return self.selections.page(user, body)

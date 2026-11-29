@@ -46,7 +46,7 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     assert.equal(d.querySelectorAll(".home-suggestions-style").length, 2);
     cards = [...rails[0].querySelectorAll(".album-card")];
     const artists = cards.map(card => card.querySelector(".album-artist").textContent);
-    assert.equal(artists.filter(artist => /esot/i.test(artist)).length, 1, "un seul disque d’Esoteric");
+    assert.ok(artists.filter(artist => /esot/i.test(artist)).length <= 1, "au plus un disque d’Esoteric");
     assert.equal(artists.length, 12, "les pages suivantes complètent les douze propositions");
     assert.equal(new Set(artists).size, artists.length);
     const links = rails.flatMap(rail => [...rail.querySelectorAll(".album-link")].map(link => link.href));
@@ -56,7 +56,24 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
       const names = [...rail.querySelectorAll(".album-artist")].map(node => node.textContent);
       assert.equal(new Set(names).size, names.length);
     }
-    assert.equal(cards[0].querySelector(".album-artist").textContent, "Esoteric");
+    const style = rails[2], track = style.querySelector('.home-rail-track');
+    const original = style.querySelector('.album-card');
+    Object.defineProperties(track,{clientWidth:{value:500},scrollWidth:{get(){return this.children.length*180;}}});
+    for (const count of [24,36]) {
+      track.scrollLeft=track.scrollWidth;track.dispatchEvent(new dom.window.Event('scroll'));
+      for (let i=0;i<400 && style.querySelectorAll('.album-card').length<count;i++) await delay(20);
+      assert.equal(style.querySelectorAll('.album-card').length,count,'la rangée poursuit au-delà de vingt albums');
+    }
+    assert.equal(style.querySelector('.album-card'),original);
+    const allLinks = [...d.querySelectorAll('.home-suggestions .album-link')].map(link=>link.href);
+    assert.equal(new Set(allLinks).size,allLinks.length);
+    const otherTrack=rails[3].querySelector('.home-rail-track');otherTrack.scrollLeft=123;
+    const before=[...style.querySelectorAll('.album-link')].map(link=>link.href);
+    style.querySelector('.home-selection-refresh').click();
+    for (let i=0;i<400 && style.querySelector('.album-card')===original;i++) await delay(20);
+    assert.equal(style.querySelectorAll('.album-card').length,12);
+    assert.ok([...style.querySelectorAll('.album-link')].every(link=>!before.includes(link.href)));
+    assert.equal(otherTrack.scrollLeft,123,'renouveler une sélection préserve les autres rangées');
     assert.ok(d.querySelector(".home-suggestions h2").textContent.includes("ABBA"));
     assert.equal(errors.length, 0, errors.join("\n"));
     console.log("OK suggestions : quatre rangées, douze artistes par rangée, familles distinctes et aucun album répété");

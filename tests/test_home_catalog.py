@@ -40,7 +40,7 @@ class HomeCatalogTest(unittest.TestCase):
     def test_album_favorites_supply_the_exact_genre_and_exclude_the_seed_album(self):
         from pimedia.webapp.library.catalog import album_card
         seed = self.catalog.album_seed(album_card(self.album))
-        result = self.catalog.suggestions(self.user, seed)
+        result = self.catalog.suggestions(self.user, seed).albums
         self.assertEqual([album.id for album in result], ["other"])
         self.assertEqual(self.calls[-1], ("genre", "Électro", 0))
 
@@ -49,7 +49,7 @@ class HomeCatalogTest(unittest.TestCase):
             raise SubsonicUnreachable()
         self.catalog.listening.play_queue = unavailable
         self.assertIsNone(self.catalog.current(self.user))
-        self.assertEqual(self.catalog.suggestions(self.user, SimpleNamespace(genre="")), ())
+        self.assertEqual(self.catalog.suggestions(self.user, SimpleNamespace(genre="")).albums, ())
 
     def test_suggestions_deduplicate_ids_and_album_names_across_pages(self):
         first = dict(id="first", name="Début", artist="Björk", coverId="original")
@@ -59,7 +59,7 @@ class HomeCatalogTest(unittest.TestCase):
                               dict(id="deluxe", name="Début (Deluxe)", artist="Björk")], hasMore=False)]
         self.library.albums = lambda user, kind, genre, page: self.calls.append(page) or pages[page]
         seed = SimpleNamespace(genre="Rock", album_id="seed", album="Autre album", artist="Artiste")
-        albums = self.catalog.suggestions(self.user, seed)
+        albums = self.catalog.suggestions(self.user, seed).albums
         self.assertEqual([album.id for album in albums], ["first", "different-artist"])
         self.assertEqual((albums[0].name, albums[0].artist, albums[0].cover_id), ("Début", "Björk", "original"))
         self.assertEqual(self.calls, [0, 1])
@@ -70,14 +70,14 @@ class HomeCatalogTest(unittest.TestCase):
             dict(id="seed", name="Autre libellé", artist="Autre artiste"),
             dict(id="seed-copy", name="L Apocalypse", artist="COEUR DE PIRATE"),
             dict(id="other", name="L’Apocalypse", artist="Autre artiste")], hasMore=False)
-        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed)], ["other"])
+        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed).albums], ["other"])
 
     def test_suggestions_keep_unknown_artists_and_deduplicate_known_artists_without_titles(self):
         seed = SimpleNamespace(genre="Rock", album_id="seed", album="", artist="")
         self.library.albums = lambda *args: dict(albums=[
             dict(id="a", name="Untitled"), dict(id="b", name="Untitled"),
             dict(id="c", name="", artist="Groupe"), dict(id="d", name="", artist="Groupe")], hasMore=False)
-        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed)], ["a", "b", "c"])
+        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed).albums], ["a", "b", "c"])
 
     def test_suggestions_show_one_album_per_artist_by_id_or_normalized_name(self):
         seed = SimpleNamespace(genre="Metal", album_id="seed", album="Exercises", artist="Mgła")
@@ -87,7 +87,7 @@ class HomeCatalogTest(unittest.TestCase):
             dict(id="older", name="Older album", artist="Other spelling", artistId="esoteric"),
             dict(id="unknown-name", name="Untitled", artistId="esoteric"),
             dict(id="other", name="The Maniacal Vale", artist="Other band", artistId="other")], hasMore=False)
-        result = self.catalog.suggestions(self.user, seed)
+        result = self.catalog.suggestions(self.user, seed).albums
         self.assertEqual([album.id for album in result], ["first", "other"])
         self.assertEqual((result[0].name, result[0].artist), ("The Maniacal Vale (CD1)", "Esoteric"))
 
@@ -98,7 +98,7 @@ class HomeCatalogTest(unittest.TestCase):
                  dict(albums=diverse, hasMore=True)]
         self.library.albums = lambda user, kind, genre, page: self.calls.append(page) or pages[page]
         seed = SimpleNamespace(genre="Metal", album_id="seed", album="Exercises", artist="Mgła")
-        result = self.catalog.suggestions(self.user, seed)
+        result = self.catalog.suggestions(self.user, seed).albums
         self.assertEqual(len(result), PAGE_SIZE)
         self.assertEqual(len({album.artist for album in result}), PAGE_SIZE)
         self.assertEqual(self.calls, [0, 1, 2])
@@ -109,7 +109,7 @@ class HomeCatalogTest(unittest.TestCase):
             return dict(albums=[dict(id=str(index), name="Album %s" % index, artist="Esoteric")], hasMore=True)
         self.library.albums = page
         seed = SimpleNamespace(genre="Metal", album_id="seed", album="Exercises", artist="Mgła")
-        self.assertEqual(len(self.catalog.suggestions(self.user, seed)), 1)
+        self.assertEqual(len(self.catalog.suggestions(self.user, seed).albums), 1)
         self.assertEqual(self.calls, list(range(SUGGESTION_PAGES)))
 
     def test_suggestions_keep_results_when_a_later_page_is_unavailable(self):
@@ -119,4 +119,4 @@ class HomeCatalogTest(unittest.TestCase):
             return dict(albums=[dict(id="first", name="Album", artist="Esoteric")], hasMore=True)
         self.library.albums = page
         seed = SimpleNamespace(genre="Metal", album_id="seed", album="Exercises", artist="Mgła")
-        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed)], ["first"])
+        self.assertEqual([album.id for album in self.catalog.suggestions(self.user, seed).albums], ["first"])

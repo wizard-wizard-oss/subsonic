@@ -12,6 +12,11 @@ PROFILE_DAYS = 90
 SOURCE_PAGES = 2
 UPLOAD_SAMPLE = 16
 CATALOG_PARALLEL = 4
+ROTATION_SECONDS = 86400
+SELECTION_KEY_BYTES = 16
+MAX_SELECTION_KEYS = 65536
+MAX_SELECTION_SOURCES = 1024
+SELECTION_BODY_LIMIT = MAX_SELECTION_KEYS * (SELECTION_KEY_BYTES * 2 + 4) * 2 + MAX_SELECTION_SOURCES * 256
 
 
 @dataclass(frozen=True)
@@ -99,14 +104,50 @@ class TasteSignal:
 
 
 @dataclass(frozen=True)
+class SourcePosition:
+    kind: str
+    reference: str
+    offset: int = 0
+    start: int = 0
+    wrapped: bool = False
+
+    def to_api(self):
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class SelectionCursor:
+    mode: str
+    sources: tuple
+    rotation: str = ""
+
+    def to_api(self):
+        return dict(mode=self.mode, sources=[source.to_api() for source in self.sources], rotation=self.rotation)
+
+
+@dataclass(frozen=True)
+class AlbumPage:
+    albums: tuple = ()
+    next: Optional[SelectionCursor] = None
+
+    def to_api(self):
+        from .selection import album_keys, artist_keys
+        return dict(albums=[album.to_api() for album in self.albums],
+                    next=self.next.to_api() if self.next else None,
+                    albumKeys=sorted({key for album in self.albums for key in album_keys(album)}),
+                    artistKeys=sorted({key for album in self.albums for key in artist_keys(album)}))
+
+
+@dataclass(frozen=True)
 class HomeSelection:
     kind: str
     albums: tuple
     seed: Optional[Seed] = None
     family: str = ""
+    next: Optional[SelectionCursor] = None
 
     def to_api(self):
-        return dict(kind=self.kind, albums=[album.to_api() for album in self.albums],
+        return dict(AlbumPage(self.albums, self.next).to_api(), kind=self.kind,
                     seed=self.seed.to_api() if self.seed else None, family=self.family)
 
 
@@ -115,6 +156,7 @@ class SelectionPlan:
     basis: str = "newest"
     seed: Optional[Seed] = None
     rows: tuple = ()
+    exclusions: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -125,9 +167,11 @@ class PersonalPage:
     suggestions: tuple
     next_before: Optional[int] = None
     selections: tuple = ()
+    selection_exclusions: tuple = ()
 
     def to_api(self):
         return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,
                     recent=[album.to_api() for album in self.recent],
                     suggestions=[album.to_api() for album in self.suggestions], nextBefore=self.next_before,
-                    selections=[row.to_api() for row in self.selections])
+                    selections=[row.to_api() for row in self.selections],
+                    selectionExclusions=list(self.selection_exclusions))

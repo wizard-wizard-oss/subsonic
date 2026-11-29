@@ -2,7 +2,7 @@
 import unittest
 from types import SimpleNamespace
 
-from pimedia.webapp.personal_home.entities import Album, Seed, TasteSignal
+from pimedia.webapp.personal_home.entities import Album, AlbumPage, Seed, TasteSignal
 from pimedia.webapp.personal_home.families import family_of
 from pimedia.webapp.personal_home.selections import HomeSelections
 
@@ -20,13 +20,13 @@ class HomeSelectionsTest(unittest.TestCase):
         self.sources = SimpleNamespace(signals=lambda user: tuple(self.signals))
         self.selections = HomeSelections(self.catalog, self.sources)
 
-    def related(self, user, source, excluded):
+    def related(self, user, source, excluded, rotation=""):
         self.calls.append(('related', source.id))
-        return (Album('related-' + source.id, 'Related', 'Band ' + source.id),)
+        return AlbumPage((Album('related-' + source.id, 'Related', 'Band ' + source.id),))
 
-    def family_albums(self, user, family, excluded):
+    def family_albums(self, user, family, excluded, rotation=""):
         self.calls.append(('family', family))
-        return (Album('family-' + family, 'Style album', 'Style band ' + family),)
+        return AlbumPage((Album('family-' + family, 'Style album', 'Style band ' + family),))
 
     def test_two_recent_albums_from_different_broad_families_then_two_favorite_styles(self):
         self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 2),
@@ -71,7 +71,7 @@ class HomeSelectionsTest(unittest.TestCase):
         self.signals = [TasteSignal(seed('black', 'Black Metal'), 'history'),
                         TasteSignal(seed('rap', 'Hip Hop'), 'history')]
         exclusions = []
-        def related(user, source, excluded):
+        def related(user, source, excluded, rotation=""):
             exclusions.append({album.id for album in excluded})
             return self.related(user, source, excluded)
         self.catalog.related = related

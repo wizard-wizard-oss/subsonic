@@ -9,6 +9,8 @@ const DesktopHome = (() => {
       this.alive = true;
       this.owner = App.user.id;
       this.rails = [];
+      this.selectionKeys = new Set();
+      this.selectionPending = Promise.resolve();
       this.resume = new HomeResume(route);
       this.root = App.el("div.desktop-home", {}, this.resume.root);
       App.clear(main).append(this.root);
@@ -70,6 +72,7 @@ const DesktopHome = (() => {
           if (this.current()) show(next, false);
         });
         if (!first) return;
+        this.selectionKeys = new Set(data.selectionExclusions || []);
         this.selections(data.selections || [], recent.root);
       };
       this.load(recent, () => App.api.get("/api/home/personal"), data => show(data, true));
@@ -82,10 +85,49 @@ const DesktopHome = (() => {
           ? App.t("home.style_selection", {style: App.t("home.family_" + row.family)})
           : App.t("home.selection_" + row.kind, {album: row.seed.album || row.seed.title, artist: row.seed.artist});
         const rail = this.rail(title, {className: ".home-suggestions.home-suggestions-" + row.kind});
-        rail.append(this.albumNodes(row.albums));
+        const artists = new Set();
+        this.selectionAlbums(rail, row, artists);
+        if (row.kind === "style") {
+          const refresh = App.setIcon(App.el("button.icon-button.home-selection-refresh", {type: "button",
+            title: App.t("home.other_selection"), "aria-label": App.t("home.other_selection"), onclick: async () => {
+              if (rail.loading) return;
+              rail.loading = true;
+              rail.update();
+              refresh.disabled = true;
+              try { await this.selectionRequest(rail, {family: row.family, refresh: App.requestId()}, artists, true); }
+              catch (error) { if (this.current()) rail.error(error, () => refresh.click()); }
+              finally { refresh.disabled = false; rail.loading = false; rail.update(); }
+            }}), "shuffle", 18);
+          rail.root.querySelector(".home-rail-controls").prepend(refresh);
+        }
         after.after(rail.root);
         after = rail.root;
       }
+    }
+
+    selectionAlbums(rail, page, artists) {
+      (page.albumKeys || []).forEach(key => this.selectionKeys.add(key));
+      (page.artistKeys || []).forEach(key => artists.add(key));
+      rail.append(this.albumNodes(page.albums));
+      rail.more(page.next ? () => this.selectionRequest(rail, {after: page.next}, artists) : null);
+    }
+
+    selectionRequest(rail, request, artists, replace = false) {
+      const load = this.selectionPending.then(async () => {
+        if (!this.current() || !rail.alive) return;
+        const page = await App.api.post("/api/home/selection", {...request,
+          excluded: [...this.selectionKeys], artists: replace ? [] : [...artists]});
+        if (!this.current() || !rail.alive) return;
+        if (replace && !page.albums.length) {
+          rail.empty(App.t(page.next ? "home.selection_search_more" : "home.no_other_selection"));
+          rail.more(page.next ? () => this.selectionRequest(rail, {after: page.next}, artists, true) : null);
+          return;
+        }
+        if (replace) { rail.track.replaceChildren(); rail.track.scrollLeft = 0; artists.clear(); }
+        this.selectionAlbums(rail, page, artists);
+      });
+      this.selectionPending = load.catch(() => {});
+      return load;
     }
 
     releases() {
