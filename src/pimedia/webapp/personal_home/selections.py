@@ -1,8 +1,11 @@
 """Deux points de départ distincts et deux familles issues des signaux personnels."""
 from collections import defaultdict
+import time
 
-from .entities import Album, HomeSelection, PERSONAL_ROWS, SelectionPlan
+from .entities import Album, HomeSelection, PERSONAL_ROWS, ROTATION_SECONDS, SelectionPlan
 from .families import family_of
+from .pagination import selection_request
+from .selection import album_keys
 
 STYLE_SOURCES = ("history", "favorites", "uploads", "queue")
 
@@ -34,8 +37,12 @@ def favorite_families(signals):
 
 
 class HomeSelections:
-    def __init__(self, catalog, sources):
+    def __init__(self, catalog, sources, clock=time.time):
         self.catalog, self.sources = catalog, sources
+        self.clock = clock
+
+    def rotation(self, refresh=""):
+        return str(int(self.clock() // ROTATION_SECONDS)) + ":" + refresh
 
     def build(self, user):
         signals = self.sources.signals(user)
@@ -43,19 +50,29 @@ class HomeSelections:
             return SelectionPlan()
         starts = starting_albums(signals)
         excluded = [Album(s.seed.album_id, s.seed.album, s.seed.artist) for s in starts if s.seed.album_id]
-        rows = self._related(user, starts, excluded)
+        rotation = self.rotation()
+        rows = self._related(user, starts, excluded, rotation)
         for family in favorite_families(signals):
-            albums = self.catalog.family_albums(user, family, tuple(excluded))
-            if albums:
-                rows.append(HomeSelection("style", albums, family=family))
-                excluded.extend(albums)
-        return SelectionPlan(signals[0].basis, signals[0].seed, tuple(rows))
+            page = self.catalog.family_albums(user, family, tuple(excluded), rotation=rotation)
+            if page.albums:
+                rows.append(HomeSelection("style", page.albums, family=family, next=page.next))
+                excluded.extend(page.albums)
+        keys = {key for album in excluded for key in album_keys(album)}
+        return SelectionPlan(signals[0].basis, signals[0].seed, tuple(rows), tuple(keys))
 
-    def _related(self, user, starts, excluded):
+    def _related(self, user, starts, excluded, rotation):
         rows = []
         for signal in starts:
-            albums = self.catalog.related(user, signal.seed, tuple(excluded))
-            if albums:
-                rows.append(HomeSelection(signal.basis, albums, signal.seed))
-                excluded.extend(albums)
+            page = self.catalog.related(user, signal.seed, tuple(excluded), rotation=rotation)
+            if page.albums:
+                rows.append(HomeSelection(signal.basis, page.albums, signal.seed, next=page.next))
+                excluded.extend(page.albums)
         return rows
+
+    def page(self, user, body):
+        request = selection_request(body)
+        if request.refresh:
+            return self.catalog.family_albums(user, request.family, rotation=self.rotation(request.refresh),
+                                              seen_albums=request.excluded)
+        return self.catalog.selection_page(user, request.cursor, seen_albums=request.excluded,
+                                           seen_artists=request.artists)

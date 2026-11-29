@@ -109,6 +109,7 @@ POST /api/ext/link write right=None limit=16384 ExtMusicController.add_link
 POST /api/ext/played write right=None limit=16384 ExtMusicController.played
 POST /api/ext/unplayable write right=None limit=16384 ExtMusicController.unplayable
 POST /api/favorite write right=None limit=16384 LibraryController.favorite
+POST /api/home/selection write right=None limit=4980736 PersonalHomeController.selection_page
 POST /api/import/create write right=playlist limit=1048576 ImportController.create
 POST /api/import/match write right=playlist limit=65536 ImportController.match
 POST /api/import/read write right=playlist limit=5242880 ImportController.read

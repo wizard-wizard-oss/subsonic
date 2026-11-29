@@ -1,12 +1,13 @@
 """Projections typées des lectures Subsonic déjà utilisées par la bibliothèque."""
-from collections import deque
+import hashlib
+import random
 
 from ..library.cache import TtlCache
 from ..library.catalog import album_card, visible
 from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
-from .entities import Album, PAGE_SIZE, SEED_ATTEMPTS, Seed, SUGGESTION_PAGES
+from .entities import Album, AlbumPage, SEED_ATTEMPTS, Seed, SelectionCursor, SourcePosition
+from .candidates import CandidateBatch, CandidatePages
 from .families import family_of
-from .selection import AlbumSelection
 
 UNAVAILABLE = (SubsonicError, SubsonicUnreachable)
 
@@ -56,21 +57,13 @@ class HomeCatalog:
                 continue
         return tuple(seeds)
 
-    def suggestions(self, user, seed, excluded=()):
+    def suggestions(self, user, seed, excluded=(), rotation=""):
         if not seed.genre:
-            return ()
+            return AlbumPage()
         start = Album(seed.album_id, seed.album, seed.artist)
-        selection = AlbumSelection((*excluded, start))
-        for page in range(SUGGESTION_PAGES):
-            try:
-                result = self.library.albums(user, "genre", seed.genre, page)
-            except UNAVAILABLE:
-                break
-            for raw in result["albums"]:
-                selection.add(Album.of(raw))
-            if len(selection.found) >= PAGE_SIZE or not result["hasMore"]:
-                break
-        return tuple(selection.found[:PAGE_SIZE])
+        source = self._genre_source(user, seed.genre, self._genre_count(user, seed.genre, rotation), rotation)
+        cursor = SelectionCursor("related", (source,), rotation)
+        return self._first_page(user, cursor, (*excluded, start))
 
     def _artist_albums(self, user, artist_id):
         def load():
@@ -78,60 +71,64 @@ class HomeCatalog:
             return tuple(Album.of(album_card(album)) for album in visible((raw.get("artist") or {}).get("album")))
         return self.cache.get(("artist", user.id, artist_id), load)
 
-    def related(self, user, seed, excluded=()):
-        selection = AlbumSelection(excluded)
+    def related(self, user, seed, excluded=(), rotation=""):
+        sources = []
         if seed.artist_id:
             try:
-                artists = self.library.similar_artists(user, seed.artist_id)
-                for artist in artists[:PAGE_SIZE]:
-                    identity = str(artist["id"])
-                    if identity in ("", "-1", seed.artist_id):
-                        continue
-                    try:
-                        for album in self._artist_albums(user, identity):
-                            if selection.add(album):
-                                break
-                    except UNAVAILABLE:
-                        continue
+                sources = [SourcePosition("artist", str(artist["id"]))
+                           for artist in self.library.similar_artists(user, seed.artist_id)
+                           if str(artist["id"]) not in ("", "-1", seed.artist_id)]
             except UNAVAILABLE:
                 pass
-        if len(selection.found) < PAGE_SIZE:
-            for album in self.suggestions(user, seed, (*excluded, *selection.found)):
-                selection.add(album)
-        return tuple(selection.found[:PAGE_SIZE])
+        if seed.genre:
+            sources.append(self._genre_source(user, seed.genre, self._genre_count(user, seed.genre, rotation), rotation))
+        start = Album(seed.album_id, seed.album, seed.artist)
+        return self._first_page(user, SelectionCursor("related", tuple(sources), rotation), (*excluded, start))
 
-    def family_albums(self, user, family, excluded=()):
+    def family_albums(self, user, family, excluded=(), rotation="", seen_albums=()):
         try:
-            genres = [genre["name"] for genre in self.library.genres(user) if family_of(genre["name"]) == family]
+            genres = [genre for genre in self.library.genres(user) if family_of(genre["name"]) == family]
         except UNAVAILABLE:
-            return ()
-        pending = deque((genre, 0, deque()) for genre in genres)
-        selection, requests = AlbumSelection(excluded), 0
-        while pending and len(selection.found) < PAGE_SIZE:
-            genre, page, albums = pending.popleft()
-            if not albums:
-                if requests == SUGGESTION_PAGES:
-                    continue
-                requests += 1
-                albums = self._genre_page(user, genre, page)
-                if not albums:
-                    continue
-                page += 1
-            album = albums.popleft()
-            if album is None:
-                continue
-            selection.add(album)
-            pending.append((genre, page, albums))
-        return tuple(selection.found)
+            return AlbumPage()
+        if rotation:
+            genres.sort(key=lambda genre: self._rotation(user, rotation, genre["name"]))
+        sources = tuple(self._genre_source(user, genre["name"], genre.get("albums", 0), rotation) for genre in genres)
+        return self._first_page(user, SelectionCursor("family", sources, rotation), excluded, seen_albums)
 
-    def _genre_page(self, user, genre, page):
+    def selection_page(self, user, cursor, excluded=(), seen_albums=(), seen_artists=()):
+        return CandidatePages(self).page(user, cursor, excluded, seen_albums, seen_artists)
+
+    def _first_page(self, user, cursor, excluded=(), seen_albums=()):
         try:
-            result = self.cache.get(("genre", user.id, genre, page),
-                                    lambda: self.library.albums(user, "genre", genre, page))
-            # Un marqueur vide évite de relire une page déjà terminée.
-            albums = deque(Album.of(raw) for raw in result["albums"])
-            if not result["hasMore"]:
-                albums.append(None)
-            return albums
+            return self.selection_page(user, cursor, excluded, seen_albums)
         except UNAVAILABLE:
-            return deque()
+            return AlbumPage()
+
+    def _genre_count(self, user, name, rotation):
+        if not rotation:
+            return 0
+        try:
+            return next((genre["albums"] for genre in self.library.genres(user) if genre["name"] == name), 0)
+        except UNAVAILABLE:
+            return 0
+
+    def _genre_source(self, user, name, count, rotation):
+        start = self._rotation(user, rotation, name) % count if rotation and count else 0
+        return SourcePosition("genre", name, start, start)
+
+    @staticmethod
+    def _rotation(user, rotation, reference):
+        value = str(user.id) + ":" + rotation + ":" + reference
+        return int.from_bytes(hashlib.blake2s(value.encode(), digest_size=8).digest(), "big")
+
+    def source_batch(self, user, source, page, rotation):
+        if source.kind == "artist":
+            albums = self._artist_albums(user, source.reference)
+            start = self._rotation(user, rotation, source.reference) % len(albums) if rotation and albums else 0
+            return CandidateBatch(albums[start:] + albums[:start])
+        result = self.cache.get(("genre", user.id, source.reference, page),
+                                lambda: self.library.albums(user, "genre", source.reference, page))
+        albums = [Album.of(raw) for raw in result["albums"]]
+        if rotation:
+            random.Random(self._rotation(user, rotation, source.reference + ":" + str(page))).shuffle(albums)
+        return CandidateBatch(tuple(albums), result["hasMore"])

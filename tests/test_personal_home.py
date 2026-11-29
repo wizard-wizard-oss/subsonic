@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from pimedia.storage.database import Database
 from pimedia.webapp.schema import MIGRATIONS
-from pimedia.webapp.personal_home.entities import Album, Seed
+from pimedia.webapp.personal_home.entities import Album, AlbumPage, Seed
 from pimedia.webapp.personal_home.service import PersonalHome
 from pimedia.webapp.personal_home.history import ListeningHistory
 from pimedia.webapp.personal_home.sources import HomeSources
@@ -36,7 +36,7 @@ class PersonalHomeTest(unittest.TestCase):
         self.favorite_seeds = (self.songs["s1"],)
         self.calls = []
         self.catalog = SimpleNamespace(song=lambda user, identity: self.songs.get(identity),
-            current=self.current, related=self.suggestions, family_albums=lambda *args: (),
+            current=self.current, related=self.suggestions, family_albums=lambda *args, **kwargs: AlbumPage(),
             album=lambda user, identity: Album(identity, identity, "Artist", "ar1", "cover"))
         favorites = SimpleNamespace(page=lambda user, page: SimpleNamespace(
             songs=[seed.to_api() for seed in self.favorites(user)], albums=[], artists=[], has_more=False))
@@ -52,9 +52,9 @@ class PersonalHomeTest(unittest.TestCase):
         self.calls.append("favorites")
         return self.favorite_seeds
 
-    def suggestions(self, user, seed, excluded):
+    def suggestions(self, user, seed, excluded, rotation=""):
         self.calls.append(seed.genre)
-        return (Album("new", "Suggested", "Band", "ar3", "cover"),)
+        return AlbumPage((Album("new", "Suggested", "Band", "ar3", "cover"),))
 
     def record(self, user=None, identity="s1", token="a"):
         return self.history.record(user or self.alice, identity, token * 32)

@@ -74,8 +74,8 @@ Les genres inconnus peuvent servir à la sélection exacte, sans inventer une gr
 Les quatre rangées excluent leurs albums de départ et les albums déjà affichés dans une sélection précédente,
 par identifiant ou artiste/titre normalisés. Chaque rangée garde au plus un album par artiste, reconnu par son
 identifiant ou son nom normalisé. Les textes et pochettes d’origine sont conservés. Des artistes inconnus sans
-identité commune ne sont pas fusionnés. La recherche exacte et la recherche par famille sont bornées à douze
-pages par rangée. Les familles alternent leurs sous-genres pour éviter qu’une seule niche occupe toute la rangée.
+identité commune ne sont pas fusionnés. Chaque requête parcourt au plus douze pages de source ; la navigation peut ensuite reprendre
+à cette position pour poursuivre la rangée. Les familles alternent leurs sous-genres pour éviter qu’une seule niche occupe toute la rangée.
 Une panne conserve les albums déjà trouvés. Le cache technique de lectures est bref et distingue les comptes.
 
 Un compte sans historique utilise sa file, ses favoris ou ses envois avec un titre adapté (« Autour de votre écoute
@@ -84,6 +84,32 @@ insuffisante donne moins de rangées ou de cartes, sans prétendre à une écout
 La pagination des écoutes récentes conserve les rangées, leur position et leur défilement.
 Les sorties de la semaine et les articles restent accessibles séparément par Sorties et Webzines ; leurs onglets
 communs sont masqués sur ordinateur et conservés dans la disposition mobile. L’accueil ne crée aucun second fournisseur de sorties.
+
+## Pagination et renouvellement · 1.32
+
+Les douze albums constituent le premier lot. Arriver à l’extrémité d’une rangée, au pavé tactile ou avec la flèche,
+charge le lot suivant sans reconstruire les autres rangées ni remplacer les cartes précédentes. La lecture
+continue jusqu’à la fin des candidats disponibles. Les premières pages ne sont pas relues pour retrouver la suite.
+
+`CandidatePages.page` est le parcours commun aux proches Last.fm, au complément par genre et aux grands styles.
+Il reçoit des positions de sources, applique `AlbumSelection`, puis renvoie les albums et les positions suivantes.
+Les positions sont transmises au navigateur et restent utilisables après un redémarrage du serveur ; aucune
+session de navigation ni copie de tags n’est ajoutée en base. Les exclusions sont des clés opaques calculées par
+le serveur avec la normalisation musicale commune. Le navigateur les conserve sans réimplémenter les comparaisons.
+Les chargements des rangées sont sérialisés pour éviter les doublons après deux demandes simultanées.
+
+Une génération quotidienne UTC, propre au compte, détermine le départ dans chaque sous-genre et l’ordre des albums.
+Les pages d’une navigation gardent cette génération même quand le jour change ; la nouvelle génération est utilisée
+au prochain chargement de l’accueil. « Autre sélection » renouvelle uniquement la rangée de style choisie, en évitant
+les albums déjà proposés et en conservant les autres défilements. Si aucun autre album n’est disponible, les cartes
+actuelles restent visibles avec une explication. Une recherche interrompue par sa borne peut être poursuivie.
+
+L’API `POST /api/home/selection` demande la session et le CSRF habituels. Elle valide les positions, les clés et le
+renouvellement avant toute lecture. Une panne conserve les cartes affichées et permet de réessayer au même endroit.
+Le nombre de lectures par requête, la taille d’un lot et les bornes de transport sont définis côté serveur.
+Tests : `test_home_selection_paging.py`, `test_personal_home_http.py`, `e2e_desktop_home.js` et
+`e2e_home_suggestions.js` (95 albums accessibles, pagination au-delà de vingt, doublons, génération stable,
+renouvellement, reprise après panne, CSRF, requêtes simultanées et conservation des rangées).
 
 ## Enregistrement
 
@@ -106,7 +132,8 @@ droit `stream`, la session et l’en-tête CSRF habituel. Les requêtes ne perme
   classement et choix des rangées dans `selections.py`, identités communes dans `selection.py` ; catalogue et
   assemblage dans le même paquet `webapp/personal_home/`.
 - SQL dans `webapp/storage/listening_history.py`, migration dans `webapp/schema.py`.
-- HTTP dans `controllers/personal_home.py` : `GET /api/home/personal?before=` et `POST /api/listening/history`.
+- HTTP dans `controllers/personal_home.py` : `GET /api/home/personal?before=`, `POST /api/home/selection`
+  et `POST /api/listening/history`.
 - Affichage dans `desktop-home.js`, `album-rail.js`, `home-resume.js` ; cadre dans `desktop-navigation.js`
   et `css/desktop-layout.css`, suivi de l’écoute dans `player.js`. `mobile/bootstrap.js` choisit l’adaptateur.
 - `library-shortcuts.js` réutilise les raccourcis chargés par `sidebar.js` et ses événements, sans second catalogue.

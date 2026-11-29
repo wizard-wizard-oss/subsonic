@@ -28,7 +28,7 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
     def test_related_artists_use_existing_library_lastfm_access_and_one_album_per_artist(self):
         self.library.similar_artists = lambda user, identity: [dict(id='-1'), dict(id='source'),
                                                               dict(id='near'), dict(id='other')]
-        result = self.catalog.related(self.user, self.seed, (Album('near-one', 'First', 'near'),))
+        result = self.catalog.related(self.user, self.seed, (Album('near-one', 'First', 'near'),)).albums
         self.assertEqual([album.id for album in result], ['near-two', 'other-one'])
         self.assertEqual([call[1] for call in self.calls if len(call) == 3], ['getArtist', 'getArtist'])
 
@@ -39,7 +39,7 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
             return dict(albums=[dict(id=genre + str(i), name='Album', artist=genre + str(i))
                                 for i in range(PAGE_SIZE)], hasMore=False)
         self.library.albums = albums
-        result = self.catalog.family_albums(self.user, 'metal')
+        result = self.catalog.family_albums(self.user, 'metal').albums
         self.assertEqual([album.id for album in result[:4]], ['Black Metal0', 'Doom Metal0', 'Black Metal1', 'Doom Metal1'])
         self.assertEqual(self.calls, [('Black Metal', 0), ('Doom Metal', 0)])
         self.assertEqual(len(result), PAGE_SIZE)
@@ -47,14 +47,14 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
     def test_finished_genre_pages_stop_and_preceding_albums_are_excluded(self):
         self.library.genres = lambda user: [dict(name='Rap')]
         self.library.albums = lambda *args: dict(albums=[dict(id='a', name='Album', artist='Band')], hasMore=False)
-        self.assertEqual(self.catalog.family_albums(self.user, 'hiphop', (Album('a', 'Album', 'Band'),)), ())
+        self.assertEqual(self.catalog.family_albums(self.user, 'hiphop', (Album('a', 'Album', 'Band'),)).albums, ())
 
     def test_family_search_is_bounded_and_caches_are_private_to_the_user(self):
         self.library.genres = lambda user: [dict(name='Metal')]
         self.library.albums = lambda user, kind, genre, page: self.calls.append((user.id, page)) or dict(
             albums=[dict(id=str(page), name='Album', artist='Same')], hasMore=True)
-        self.assertEqual(len(self.catalog.family_albums(self.user, 'metal')), 1)
+        self.assertEqual(len(self.catalog.family_albums(self.user, 'metal').albums), 1)
         self.assertEqual(len(self.calls), SUGGESTION_PAGES)
         self.user.id = 2
-        self.catalog.family_albums(self.user, 'metal')
+        self.catalog.family_albums(self.user, 'metal').albums
         self.assertEqual(len(self.calls), 2 * SUGGESTION_PAGES)

@@ -82,3 +82,43 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.assertEqual(([entry.path for entry in first], [entry.path for entry in second]),
                          (["B/Two"], ["A/One"]))
         self.assertEqual(repository.user_origins(alice.id, "root", 1, offset=2), ())
+
+    def test_selection_pages_reach_the_end_without_repeating_any_other_row(self):
+        from pimedia.webapp.personal_home.entities import PAGE_SIZE
+        alice = self.client("alice", "secret")
+        items = [dict(id="extra-%s" % i, name="Album %s" % i, artist="Band %s" % i,
+                      artistId="ar-%s" % i) for i in range(75)]
+        self.app.library.genres = lambda user: [dict(name="Pop", albums=len(items))]
+        self.app.library.similar_artists = lambda *args: []
+        self.app.library.albums = lambda user, kind, genre, page: dict(
+            albums=items[page * 40:(page + 1) * 40], hasMore=(page + 1) * 40 < len(items))
+        alice.post_json("/api/listening/history", dict(id="s1", requestId="d" * 32))
+        home = alice.get("/api/home/personal").json()
+        row = next(row for row in home["selections"] if row["kind"] == "style")
+        ids = [album["id"] for row in home["selections"] for album in row["albums"]]
+        excluded, artists = set(home["selectionExclusions"]), set(row["artistKeys"])
+        after = row["next"]
+        self.assertIsNotNone(after)
+        while after:
+            body = dict(after=after, excluded=list(excluded), artists=list(artists))
+            response = alice.post_json("/api/home/selection", body)
+            self.assertEqual(response.status, 200)
+            page = response.json()
+            self.assertEqual(alice.post_json("/api/home/selection", body).json(), page)
+            self.assertLessEqual(len(page["albums"]), PAGE_SIZE)
+            ids.extend(album["id"] for album in page["albums"])
+            excluded.update(page["albumKeys"])
+            artists.update(page["artistKeys"])
+            after = page["next"]
+        self.assertEqual(len(ids), len(items))
+        self.assertEqual(len(ids), len(set(ids)))
+
+    def test_selection_paging_and_refresh_require_authentication_csrf_and_valid_inputs(self):
+        alice = self.client("alice", "secret")
+        body = dict(family="metal", refresh="a" * 32, excluded=[], artists=[])
+        self.assertEqual(self.client().post_json("/api/home/selection", body).status, 401)
+        self.assertEqual(alice.post_json("/api/home/selection", body, csrf=False).status, 403)
+        self.assertEqual(alice.post_json("/api/home/selection", body).status, 200)
+        self.assertEqual(alice.post_json("/api/home/selection", dict(after={})).status, 400)
+        for family, refresh in (("invalid", "a" * 32), ("metal", "oops")):
+            self.assertEqual(alice.post_json("/api/home/selection", dict(family=family, refresh=refresh)).status, 400)

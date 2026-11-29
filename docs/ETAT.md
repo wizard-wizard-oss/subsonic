@@ -1,5 +1,20 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Sélections renouvelables et paginées · 1.32 en préparation (29/11/2026)
+
+Retour utilisateur : les rangées de styles restent identiques et s’arrêtent après le premier lot. Les albums sont
+maintenant renouvelés par génération quotidienne ; « Autre sélection » renouvelle la seule rangée choisie.
+Les quatre rangées personnelles poursuivent leurs candidats au défilement, avec une pagination commune aux
+proches Last.fm, au genre exact et aux familles de styles. Les positions sont explicites, les exclusions communes
+sont calculées côté serveur, et les demandes sont sérialisées côté navigateur. Aucun catalogue ni session de
+navigation en base ; aucune migration. Les autres travaux déjà présents dans le dossier restent conservés.
+Tests unitaires et parcours jsdom écrits et vus en échec avant le code. Suite complète Docker verte :
+1 140 tests Python et 28 parcours jsdom, dont pagination de toute la bibliothèque de test, renouvellement,
+reprise après panne et conservation des rangées. Pas de publication de cette évolution à ce stade :
+la clé SSH de déploiement est reconnue par le serveur mais reste verrouillée sur le Mac ; déverrouillage
+demandé à l’utilisateur, sans recherche d’une autre identité. Détails : `docs/features/accueil-personnel.md`.
+
+
 ## Portraits persistants 1.31 publiés et vérifiés (28/11/2026)
 
 Retour utilisateur : retrouver les portraits à chaque visite des favoris est trop lent ; aucune expiration

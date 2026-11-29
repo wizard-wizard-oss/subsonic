@@ -6,6 +6,21 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.32"
+  date: 2026-11-29
+  title: "Des sélections qui se renouvellent et se poursuivent"
+  changes:
+    - "Les sélections par grands styles se renouvellent chaque jour à l’ouverture de l’accueil. Le bouton « Autre sélection » permet de changer les albums sans attendre."
+    - "Arriver au bout d’une rangée personnelle charge les albums suivants : les douze premières pochettes ne sont plus une limite. Le défilement et les cartes déjà affichées restent en place."
+    - "Les recherches par artiste et par style utilisent la même pagination et les mêmes exclusions : un artiste par rangée, aucun album répété entre les sélections."
+
+- version: "1.31.1"
+  date: 2026-11-29
+  title: "Les articles des flux restent mélangés par date"
+  changes:
+    - "Les articles de tous vos webzines sont classés par date de publication, du plus récent au plus ancien, même après l’ajout d’un flux. La date de modification ne prend plus le dessus sur la publication."
+    - "Les dates des articles déjà enregistrés sont corrigées lors de la prochaine lecture de leur flux. Les nouveaux articles sans date restent en fin de liste, avec la mention « Date inconnue »."
+
 - version: "1.31"
   date: 2026-11-28
   title: "Les portraits d’artistes restent en mémoire"
