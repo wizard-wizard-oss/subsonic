@@ -87,7 +87,7 @@ communs sont masqués sur ordinateur et conservés dans la disposition mobile. L
 
 ## Pagination et renouvellement · 1.32
 
-Les douze albums constituent le premier lot. Arriver à l’extrémité d’une rangée, au pavé tactile ou avec la flèche,
+Chaque lot contient jusqu’à douze albums. Arriver à l’extrémité d’une rangée, au pavé tactile ou avec la flèche,
 charge le lot suivant sans reconstruire les autres rangées ni remplacer les cartes précédentes. La lecture
 continue jusqu’à la fin des candidats disponibles. Les premières pages ne sont pas relues pour retrouver la suite.
 
@@ -160,6 +160,15 @@ Les suites complètes ne sont pas relancées à la demande de l’utilisateur. D
 Compose n’a pas pu démarrer les tests. Aucun déploiement effectué.
 
 ## Limites actuelles
+
+Validation de la 1.32 : 1 140 tests Python et 28 parcours jsdom passent dans Docker, puis 47 tests ciblés sur la
+livraison exacte conservant le correctif RSS publié. La 1.32 est publiée par la PR 16 (`2f2892b`), image
+`9db7a2d97142` : HTTPS, santé du service, 355 fichiers applicatifs et 91 scripts/styles vérifiés ; schéma 33 intègre.
+Les contrôles réels en lecture seule atteignent 32/32 albums dans les grands styles du compte témoin et 33/36 dans
+ceux du compte avec historique, avec une suite disponible. Le renouvellement fournit sept et onze nouveaux albums
+sans doublons. Une borne de recherche peut donner un lot plus court, dont la suite reste accessible avec la flèche.
+Une rangée s’arrête lorsque ses candidats sont épuisés, même si le reste du catalogue contient d’autres styles ou
+d’autres albums des artistes déjà proposés. Aucun état musical réel modifié par ces contrôles.
 
 Validation de la 1.30 : 86 tests Python ciblés et quatre parcours jsdom, puis la suite complète Docker
 (1 120 tests Python et 27 parcours jsdom) passent. Deux anciens montages jsdom ont été corrigés avant le second
