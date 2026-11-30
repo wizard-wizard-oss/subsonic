@@ -12,6 +12,7 @@ const DesktopHome = (() => {
       this.selectionKeys = new Set();
       this.selectionPending = Promise.resolve();
       this.resume = new HomeResume(route);
+      this.invitation = new HomeVotes(this);
       this.root = App.el("div.desktop-home", {}, this.resume.root);
       App.clear(main).append(this.root);
     }
@@ -38,6 +39,7 @@ const DesktopHome = (() => {
     }
 
     start() {
+      this.invitation.load(); // sans attendre : la rangée du vote arrive sous la reprise, le reste ne l'attend pas
       this.recommendations();
       this.personal();
       this.releases();
@@ -192,6 +194,7 @@ const DesktopHome = (() => {
     destroy() {
       this.alive = false;
       this.resume.destroy();
+      this.invitation.destroy();
       this.rails.forEach(rail => rail.destroy());
       if (this.offRecommendations) this.offRecommendations();
     }
