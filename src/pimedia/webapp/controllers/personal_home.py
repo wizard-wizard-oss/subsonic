@@ -17,7 +17,11 @@ class PersonalHomeController:
     def selection_page(self, request, user, body):
         return ok(self.home.selection_page(user, body).to_api())
 
+    def compilations(self, request, user):
+        return ok(self.home.compilations(user).to_api())
+
     def routes(self):
         return [get("/api/home/personal", self.page),
+                get("/api/home/compilations", self.compilations),
                 post("/api/home/selection", self.selection_page, body_limit=SELECTION_BODY_LIMIT),
                 post("/api/listening/history", self.record, right="stream")]

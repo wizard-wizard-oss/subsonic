@@ -42,6 +42,7 @@ const DesktopHome = (() => {
       this.personal();
       this.releases();
       this.newest();
+      this.compilations();
       return this.root;
     }
 
@@ -152,6 +153,30 @@ const DesktopHome = (() => {
         rail.append(this.albumNodes(data.newest));
         if (!data.newest.length) rail.empty(App.t("home.empty"));
       });
+    }
+
+    compilations() {
+      const title = App.t("home.compilations");
+      const rail = this.rail(title, {className: ".home-compilations"});
+      rail.root.hidden = true;
+      const show = data => {
+        rail.root.hidden = !data.available;
+        rail.root.querySelector("h2").replaceChildren(App.el("a.home-rail-title", {href: "#/artist/" + data.folderId,
+          text: title, "aria-label": App.t("home.see_section", {title})}));
+        rail.track.replaceChildren();
+        rail.track.scrollLeft = 0;
+        rail.append(this.albumNodes(data.albums));
+        if (!data.albums.length) rail.empty(App.t("home.empty"));
+      };
+      const draw = () => this.load(rail, () => App.api.get("/api/home/compilations"), show);
+      const label = App.t("home.other_compilations");
+      const refresh = App.setIcon(App.el("button.icon-button.home-compilations-refresh", {type: "button", title: label,
+        "aria-label": label, onclick: async () => {
+          refresh.disabled = true;
+          try { await draw(); } finally { refresh.disabled = false; }
+        }}), "shuffle", 18);
+      rail.root.querySelector(".home-rail-controls").prepend(refresh);
+      draw();
     }
 
     destroy() {

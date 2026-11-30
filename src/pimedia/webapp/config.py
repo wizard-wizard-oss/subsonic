@@ -31,6 +31,7 @@ class WebConfig:
     music_dir: str = ""               # racine de la musique de Subsonic (vide : envoi de fichiers désactivé)
     incoming_name: str = "Incoming"   # dossier, dans cette racine, où le site range les fichiers envoyés
     shortcut_folders: str = "Compilations"   # dossiers de la racine épinglés en haut de la barre (séparés par des virgules)
+    compilations_folder: str = "Compilations"   # dossier de la racine dont l'accueil tire des compilations au hasard (vide : aucune)
     incoming_wait_hours: int = 1      # un album corrigé sur place dans Incoming est rangé après ce délai sans changement (0 : jamais)
 
     @classmethod

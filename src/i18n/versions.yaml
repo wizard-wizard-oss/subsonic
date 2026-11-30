@@ -6,6 +6,14 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.33"
+  date: 2026-11-30
+  title: "Des compilations au hasard sur l’accueil"
+  changes:
+    - "Une nouvelle rangée « Compilations au hasard » tire douze albums du dossier Compilations. Le bouton ↻ en propose d’autres, sans recharger le reste de la page."
+    - "Le tirage suit vos goûts : environ deux tiers des compilations viennent de vos grands styles (écoutes, favoris, envois), le reste d’autres styles pour la surprise. Sans historique, tout est au hasard."
+    - "Le titre de la rangée ouvre le dossier des compilations en entier."
+
 - version: "1.32"
   date: 2026-11-29
   title: "Des sélections qui se renouvellent et se poursuivent"

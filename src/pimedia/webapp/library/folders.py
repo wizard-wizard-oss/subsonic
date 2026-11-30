@@ -52,15 +52,9 @@ class Folders:
     def artist(self, user, artist_id):
         folder = artist_id[len(PREFIX):] if is_folder(artist_id) else self._artist_folder(user, artist_id)
         directory = self._directory(user, folder)
-        albums = [self._album_card(child, directory, folder) for child in visible(directory.get("child"))
-                  if child.get("isDir")]
+        albums = self._album_cards(directory, folder)
         albums.sort(key=lambda a: (a["year"] or 0, a["name"].casefold()))
-        missing = [a for a in albums if not a["coverId"]]
-        if missing:
-            with ThreadPoolExecutor(PARALLEL) as pool:
-                covers = pool.map(lambda a: self._cover_below(user, a["id"][len(PREFIX):]), missing)
-                for album, cover in zip(missing, covers):
-                    album["coverId"] = cover
+        self.fill_covers(user, albums)
         song = self._tagged_song(user, folder)
         id3_id = (song or {}).get("artistId", "") if is_folder(artist_id) else artist_id
         return {"id": folder_ref(folder), "name": text(directory.get("name"), "?"),
@@ -68,6 +62,25 @@ class Folders:
                 "coverId": albums[0]["coverId"] if albums else "",
                 "starred": bool(directory.get("starred")) or self._artist_starred(user, id3_id),
                 "albums": albums}
+
+    def child_albums(self, user, folder_ref_id):
+        """Cartes des sous-dossiers d'un dossier (« f123 »), sans chercher les pochettes manquantes."""
+        folder = folder_ref_id[len(PREFIX):]
+        return self._album_cards(self._directory(user, folder), folder)
+
+    def fill_covers(self, user, albums):
+        """Pochette des cartes qui n'en ont pas : celle d'un sous-dossier (disques), quelques appels à la fois."""
+        missing = [a for a in albums if not a["coverId"]]
+        if not missing:
+            return
+        with ThreadPoolExecutor(PARALLEL) as pool:
+            covers = pool.map(lambda a: self._cover_below(user, a["id"][len(PREFIX):]), missing)
+            for album, cover in zip(missing, covers):
+                album["coverId"] = cover
+
+    def _album_cards(self, directory, folder):
+        return [self._album_card(child, directory, folder) for child in visible(directory.get("child"))
+                if child.get("isDir")]
 
     def _artist_starred(self, user, artist_id):
         if not artist_id:

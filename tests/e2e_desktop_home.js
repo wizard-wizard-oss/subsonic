@@ -25,6 +25,11 @@ w.get = async (url,params) => {
       {kind:"history",seed:{artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
       {kind:"style",family:"hiphop",albums:[album("hiphop","Hip-hop selection")],next:{test:"hiphop-next"},artistKeys:["artist-hiphop"]},
       {kind:"style",family:"metal",albums:[album("metal","Metal selection")],next:{test:"metal-next"},artistKeys:["artist-metal"]}]};
+  if (url === "/api/home/compilations") {
+    w.compilationDraws=(w.compilationDraws||0)+1;
+    if (w.noCompilations) return {available:false,folderId:"",albums:[],families:[]};
+    return {available:true,folderId:"fcomp",albums:[album("comp"+w.compilationDraws,"Comp "+w.compilationDraws)],families:["rock"]};
+  }
   if (url === "/api/news/releases/radar") return new Promise(resolve => {releaseRadar=resolve;});
   if (url === "/api/album") return {id:params.id,coverId:"cover",songs:[{id:"s1",title:"Song"}]};
   throw new Error("Unexpected request " + url);
@@ -44,7 +49,8 @@ try {
     App.user={id:1,roles:["stream"]}; App.preferences={}; App.texts={
       "home.resume":"Reprendre l’écoute","home.continue":"Reprendre à {position}","home.personal_recent":"Écoutés récemment",
       "home.because":"Parce que vous avez écouté {artist}","home.selection_history":"Parce que vous avez écouté {album} — {artist}","home.style_selection":"Du {style} pour vous","home.family_hiphop":"hip-hop","home.family_metal":"metal","home.recommendations":"Recommandations reçues",
-      "weekly.title":"Sorties de la semaine","home.newest":"Derniers albums ajoutés","home.see_all":"Tout voir"};
+      "weekly.title":"Sorties de la semaine","home.newest":"Derniers albums ajoutés","home.see_all":"Tout voir",
+      "home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
     App.api.get=window.get;App.api.post=window.post;App.live={on(){return ()=>{};}};
     App.player={current:{id:"s1",title:"Song",artist:"Daft Punk",coverId:"c"},position:42,playing:false,toggle(){this.playing=!this.playing;App.bus.emit("player");}};
     App.music={queueMemory:{ready:Promise.resolve()}};
@@ -92,6 +98,18 @@ try {
   assert.equal(writes.filter(call=>call.url==='/api/home/selection').length,2);
   assert.ok(writes.at(-1).body.excluded.includes('album-metal-next'),'les rangées partagent les exclusions même après deux clics simultanés');
   assert.deepEqual(JSON.parse(JSON.stringify(writes.at(-2).body.after)),{test:'metal-next'});
+  // Compilations au hasard : titre vers le dossier, ↻ ne remplace que cette rangée.
+  const compilations=d.querySelector('.home-compilations');
+  assert.equal(compilations.hidden,false);
+  assert.equal(compilations.querySelector('h2 a').getAttribute('href'),'#/artist/fcomp');
+  assert.ok(compilations.textContent.includes('Compilations au hasard'));
+  assert.ok(compilations.textContent.includes('Comp 1'));
+  const keptHeading=d.querySelector('.home-recent h2');
+  compilations.querySelector('.home-compilations-refresh').click();await settle();
+  assert.ok(compilations.textContent.includes('Comp 2'));
+  assert.equal(compilations.textContent.includes('Comp 1'),false);
+  assert.equal(compilations.querySelectorAll('.album-card').length,1);
+  assert.equal(d.querySelector('.home-recent h2'),keptHeading,'le reste de la page ne bouge pas');
   d.querySelector(".personal-resume button").click();
   assert.ok(d.querySelector(".personal-resume button").getAttribute("aria-label").length);
 
@@ -132,6 +150,12 @@ try {
   await settle();
   assert.equal(d.querySelector('.home-received').hidden,true);
   run('window.noAdvice=false;');
+
+  // Sans dossier des compilations, la rangée reste cachée.
+  run('DesktopHome.destroy();window.noCompilations=true;DesktopHome.render(document.querySelector("main"),{});');
+  await settle();
+  assert.equal(d.querySelector('.home-compilations').hidden,true);
+  run('window.noCompilations=false;');
 
   // Détruire la page suffit à ignorer ses réponses, même si son nœud est encore attaché.
   run('App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});');
