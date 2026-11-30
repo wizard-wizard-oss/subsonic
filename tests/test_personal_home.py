@@ -90,6 +90,15 @@ class PersonalHomeTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT COUNT(*) FROM listening_history")[0], 3)
         self.assertEqual(len(self.history.page(self.alice).entries), 1)
 
+    def test_a_recorded_listen_is_announced_to_the_listeners(self):
+        heard = []
+        self.history.on_record(heard.append)
+        self.record()
+        self.assertEqual(heard, [self.alice])
+        with self.assertRaises(ValueError):
+            self.history.record(self.alice, "s1", None)
+        self.assertEqual(heard, [self.alice])
+
     def test_conflicting_request_is_rejected_without_overwriting_history(self):
         self.record()
         with self.assertRaises(ValueError):

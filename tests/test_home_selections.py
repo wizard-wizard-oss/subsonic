@@ -131,3 +131,12 @@ class CachedHomeSelectionsTest(unittest.TestCase):
         self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
         self.selections.forget(self.user)
         self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
+
+    def test_refresh_after_a_listen_rebuilds_the_plan_before_the_next_visit(self):
+        self.selections.build(self.user)
+        self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
+        self.selections.refresh(self.user)
+        self.assertEqual(len(self.tasks), 1)
+        self.tasks.pop()()
+        self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
+        self.assertEqual(self.tasks, [], "le plan déjà reconstruit est servi sans nouveau calcul")
