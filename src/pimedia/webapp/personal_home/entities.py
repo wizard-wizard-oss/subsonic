@@ -136,8 +136,10 @@ class SelectionCursor:
 
 @dataclass(frozen=True)
 class AlbumPage:
+    """complete est faux quand une lecture Subsonic a échoué : la page vide ou courte n'est pas définitive."""
     albums: tuple = ()
     next: Optional[SelectionCursor] = None
+    complete: bool = True
 
     def to_api(self):
         from .selection import album_keys, artist_keys
@@ -167,6 +169,7 @@ class SelectionPlan:
     seed: Optional[Seed] = None
     rows: tuple = ()
     exclusions: tuple = ()
+    complete: bool = True                   # faux si une rangée a pu manquer à cause d'un échec de Subsonic
 
     def to_api(self):
         return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,

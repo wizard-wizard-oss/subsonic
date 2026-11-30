@@ -25,6 +25,22 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.calls.append((genre, page))
         return dict(albums=[], hasMore=False)
 
+    def test_pages_say_when_subsonic_failed_and_not_when_there_is_simply_nothing(self):
+        from pimedia.webapp.subsonic import SubsonicUnreachable
+
+        def down(*args):
+            raise SubsonicUnreachable("busy")
+        self.assertTrue(self.catalog.related(self.user, self.seed).complete, "rien de proche n'est pas un échec")
+        self.assertTrue(self.catalog.family_albums(self.user, 'metal').complete)
+        self.library.similar_artists = down
+        self.assertFalse(self.catalog.related(self.user, self.seed).complete)
+        self.library.similar_artists = lambda *args: []
+        self.library.albums = down
+        self.catalog.cache.clear()                  # la page du style lue plus haut est gardée 60 s
+        self.assertFalse(self.catalog.related(self.user, self.seed).complete)
+        self.library.genres = down
+        self.assertFalse(self.catalog.family_albums(self.user, 'metal').complete)
+
     def test_related_artists_use_existing_library_lastfm_access_and_one_album_per_artist(self):
         self.library.similar_artists = lambda user, identity: [dict(id='-1'), dict(id='source'),
                                                               dict(id='near'), dict(id='other')]

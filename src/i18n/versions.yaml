@@ -6,6 +6,12 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.37.3"
+  date: 2026-11-30
+  title: "Plus de rangées manquantes sur l’accueil"
+  changes:
+    - "Quand la bibliothèque est très occupée (juste après une mise à jour du site, par exemple), une rangée « Parce que vous avez écouté… » pouvait manquer pendant dix minutes. Elle revient maintenant dès l’ouverture suivante de l’accueil."
+
 - version: "1.37.2"
   date: 2026-11-30
   title: "L’accueil suit ce que vous venez d’écouter"

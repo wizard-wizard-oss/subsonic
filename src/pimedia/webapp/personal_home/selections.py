@@ -38,7 +38,8 @@ def favorite_families(signals):
 
 class HomeSelections:
     """Rangées personnelles de l'accueil. Avec un cache (RefreshingCache), le dernier plan d'un compte est servi
-    aussitôt ; il est reconstruit en arrière-plan quand il a vieilli, que les goûts ou le jour de rotation changent."""
+    aussitôt ; il est reconstruit en arrière-plan quand il a vieilli, que les goûts ou le jour de rotation changent,
+    ou qu'une lecture Subsonic a échoué pendant son calcul (plan incomplet, refait dès la visite suivante)."""
 
     def __init__(self, catalog, sources, clock=time.time, cache=None):
         self.catalog, self.sources = catalog, sources
@@ -53,7 +54,7 @@ class HomeSelections:
             return self._plan(user, signals, rotation)
         basis = rotation, signals
         return self.cache.get(("plan", user.id), lambda: (basis, self._plan(user, signals, rotation)),
-                              current=lambda kept: kept[0] == basis)[1]
+                              current=lambda kept: kept[0] == basis and kept[1].complete)[1]
 
     def refresh(self, user):
         """Après une écoute : le plan est reconstruit en arrière-plan, prêt pour la prochaine visite de l'accueil."""
@@ -73,19 +74,23 @@ class HomeSelections:
             return SelectionPlan()
         starts = starting_albums(signals)
         excluded = [Album(s.seed.album_id, s.seed.album, s.seed.artist) for s in starts if s.seed.album_id]
-        rows = self._related(user, starts, excluded, rotation)
+        pages = []                                  # pour savoir si une lecture a échoué (plan incomplet)
+        rows = self._related(user, starts, excluded, rotation, pages)
         for family in favorite_families(signals):
             page = self.catalog.family_albums(user, family, tuple(excluded), rotation=rotation)
+            pages.append(page)
             if page.albums:
                 rows.append(HomeSelection("style", page.albums, family=family, next=page.next))
                 excluded.extend(page.albums)
         keys = {key for album in excluded for key in album_keys(album)}
-        return SelectionPlan(signals[0].basis, signals[0].seed, tuple(rows), tuple(keys))
+        return SelectionPlan(signals[0].basis, signals[0].seed, tuple(rows), tuple(keys),
+                             all(page.complete for page in pages))
 
-    def _related(self, user, starts, excluded, rotation):
+    def _related(self, user, starts, excluded, rotation, pages):
         rows = []
         for signal in starts:
             page = self.catalog.related(user, signal.seed, tuple(excluded), rotation=rotation)
+            pages.append(page)
             if page.albums:
                 rows.append(HomeSelection(signal.basis, page.albums, signal.seed, next=page.next))
                 excluded.extend(page.albums)
