@@ -25,6 +25,19 @@ class HomeCatalogTest(unittest.TestCase):
         self.calls.append((kind, value, page))
         return dict(albums=[dict(id="a", name="Déjà écouté"), dict(id="other", name="Suggestion")], hasMore=False)
 
+    def test_song_seeds_are_kept_long_enough_to_reread_the_history_at_each_visit(self):
+        from pimedia.webapp.personal_home.entities import SONG_SECONDS
+        now, reads = [0], []
+        self.library.song = lambda user, identity: reads.append(identity) or dict(id=identity, genre="Rock")
+        self.catalog.songs.clock = lambda: now[0]
+        self.catalog.song(self.user, "s1")
+        now[0] = 3600
+        self.assertEqual(self.catalog.song(self.user, "s1").genre, "Rock")
+        self.assertEqual(reads, ["s1"])
+        now[0] = SONG_SECONDS
+        self.catalog.song(self.user, "s1")
+        self.assertEqual(reads, ["s1", "s1"])
+
     def test_only_the_current_song_is_taken_from_the_queue(self):
         self.assertEqual(self.catalog.current(self.user).id, "s2")
         self.queue = dict(songs=[], index=0, currentId="")

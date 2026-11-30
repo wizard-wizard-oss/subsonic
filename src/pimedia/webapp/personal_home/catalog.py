@@ -5,7 +5,7 @@ import random
 from ..library.cache import TtlCache
 from ..library.catalog import album_card, visible
 from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
-from .entities import Album, AlbumPage, SEED_ATTEMPTS, Seed, SelectionCursor, SourcePosition
+from .entities import Album, AlbumPage, SEED_ATTEMPTS, SONG_SECONDS, Seed, SelectionCursor, SourcePosition
 from .candidates import CandidateBatch, CandidatePages
 from .families import family_of
 
@@ -16,10 +16,11 @@ class HomeCatalog:
     def __init__(self, library, listening):
         self.library, self.listening = library, listening
         self.cache = TtlCache(60)
+        self.songs = TtlCache(SONG_SECONDS)     # effacé après une écriture de tags (WebApplication._refresh_tags)
 
     def song(self, user, identity):
         try:
-            return self.cache.get(("song", user.id, identity), lambda: Seed.of(self.library.song(user, identity)))
+            return self.songs.get(("song", user.id, identity), lambda: Seed.of(self.library.song(user, identity)))
         except UNAVAILABLE:
             return None
 

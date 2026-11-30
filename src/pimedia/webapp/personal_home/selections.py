@@ -55,6 +55,15 @@ class HomeSelections:
         return self.cache.get(("plan", user.id), lambda: (basis, self._plan(user, signals, rotation)),
                               current=lambda kept: kept[0] == basis)[1]
 
+    def refresh(self, user):
+        """Après une écoute : le plan est reconstruit en arrière-plan, prêt pour la prochaine visite de l'accueil."""
+        if self.cache is not None:
+            self.cache.refresh(("plan", user.id), lambda: self._current_entry(user))
+
+    def _current_entry(self, user):
+        signals, rotation = self.sources.signals(user), self.rotation()
+        return (rotation, signals), self._plan(user, signals, rotation)
+
     def forget(self, user):
         if self.cache is not None:
             self.cache.forget(("plan", user.id))

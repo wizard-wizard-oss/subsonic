@@ -121,7 +121,11 @@ Les quatre rangées elles-mêmes coûtaient environ 0,35 s chacune ; les albums 
 
 - Les albums récents (`/api/home/personal`) ne calculent plus les rangées : ils s’affichent aussitôt, et
   `GET /api/home/selections` arrive à part, rangées placées sous « Écoutés récemment ».
-- Signaux (`HomeSources`) et plan des rangées (`HomeSelections`) sont gardés par compte dans un `RefreshingCache`
+- 1.37.2 : les écoutes sont relues à chaque visite (base locale ; titres gardés un jour par `HomeCatalog.songs`,
+  `SONG_SECONDS`) ; seuls favoris et envois restent gardés. Chaque écoute enregistrée (`ListeningHistory.on_record`)
+  fait reconstruire le plan en arrière-plan (`HomeSelections.refresh`, ~0,6 s en prod) : au retour sur l’accueil, les
+  rangées partent déjà de ce qui vient d’être écouté. En 1.37.1, une écoute n’y comptait qu’après dix minutes.
+- Favoris et envois (`HomeSources`) et plan des rangées (`HomeSelections`) sont gardés par compte dans un `RefreshingCache`
   (`library/cache.py`) : frais 10 minutes (`TASTE_SECONDS`), puis servis tels quels pendant leur recalcul en
   arrière-plan, jusqu’à une semaine (`TASTE_KEEP_SECONDS`). Un seul calcul à la fois par compte : l’accueil et les
   compilations partagent les mêmes signaux. Le plan est reconstruit dès que les signaux ou le jour de rotation changent.
