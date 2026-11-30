@@ -21,7 +21,7 @@ index | release_sources_identity | CREATE INDEX release_sources_identity ON rele
 index | sessions_user | CREATE INDEX sessions_user ON sessions (user_id)
 index | upload_history_by_user | CREATE INDEX upload_history_by_user ON upload_history (user_id, id DESC)
 index | vote_ballot_picks_album | CREATE INDEX vote_ballot_picks_album ON vote_ballot_picks (album_id)
-index | vote_campaign_albums_campaign | CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id)
+index | vote_campaign_albums_campaign | CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id, sort_key, id)
 table | album_labels | CREATE TABLE album_labels (
         album_id TEXT PRIMARY KEY,
         label_id TEXT,
@@ -337,7 +337,10 @@ table | vote_campaign_albums | CREATE TABLE vote_campaign_albums (
         title TEXT NOT NULL,
         artist TEXT NOT NULL,
         year INTEGER,
-        cover BLOB
+        cover BLOB,
+        cover_ref TEXT NOT NULL DEFAULT '',
+        sort_key TEXT NOT NULL DEFAULT '',
+        search_key TEXT NOT NULL DEFAULT ''
     )
 table | vote_campaigns | CREATE TABLE vote_campaigns (
         id INTEGER PRIMARY KEY,

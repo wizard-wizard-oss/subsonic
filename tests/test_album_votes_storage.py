@@ -7,6 +7,7 @@ import unittest
 
 from pimedia.storage.database import Database
 from pimedia.webapp.album_votes import entities
+from pimedia.webapp.album_votes.entities import AlbumDraftRow
 from pimedia.webapp.schema import MIGRATIONS
 from pimedia.webapp.storage.album_votes import AlbumVotesRepository
 
@@ -104,7 +105,8 @@ class AlbumVotesEntitiesTest(unittest.TestCase):
     def test_limits_are_sent_to_the_front(self):
         self.assertEqual(entities.limits_api(), dict(
             topSizes=[3, 5, 10], defaultTopSize=5, titleMax=120, visibilities=["on_close", "live"],
-            defaultVisibility="on_close"))
+            defaultVisibility="on_close", maxAlbums=1000, albumsPage=48, findPage=50, resultsPage=20,
+            homeCandidates=30))
 
     def test_ballot_from_row_and_api(self):
         ballot = entities.Ballot(1, 2, (4, 3), 9)
@@ -122,9 +124,10 @@ class AlbumVotesEntitiesTest(unittest.TestCase):
                                                  closesOn="2026-12-31", resultsVisibility="on_close", state="open"))
 
     def test_campaign_album_to_api(self):
-        album = entities.CampaignAlbum(3, 1, "a1", "Un", "Artiste", None, True)
+        album = entities.CampaignAlbum(3, 1, "a1", "Un", "Artiste", None, True, "cv1")
         self.assertEqual(album.to_api(), dict(id=3, subsonicId="a1", title="Un", artist="Artiste", year=None,
                                               hasCover=True))
+        self.assertNotIn("cover_ref", str(album.to_api()))
 
 
 FIELDS = dict(title="Top 2026", year=2026, top_size=5, opens_on="2026-12-01", closes_on="2026-12-31",
@@ -236,6 +239,75 @@ class AlbumVotesRepositoryTest(unittest.TestCase):
         picks = self.repo.all_picks(campaign.id)
         self.assertEqual(sorted((ballot_ids[ballot], rank, album) for ballot, rank, album in picks),
                          [(1, 1, second.id), (1, 2, first.id), (2, 1, third.id)])
+
+    def draft(self, subsonic_id, title="Titre", sort_key="", search_key="", cover_ref=""):
+        return AlbumDraftRow(subsonic_id, title, "Artiste", 2026, cover_ref, sort_key, search_key)
+
+    def test_bulk_add_skips_existing_subsonic_ids_and_counts(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.repo.add_album(campaign.id, "a1", "Un", "Artiste", 2026, None)
+        added = self.repo.add_albums_bulk(campaign.id, [self.draft("a1"), self.draft("a2"), self.draft("a3")])
+        self.assertEqual(added, 2)
+        self.assertEqual(self.repo.add_albums_bulk(campaign.id, [self.draft("a2")]), 0)
+        self.assertEqual(self.repo.album_count(campaign.id), 3)
+        self.assertEqual(self.repo.known_subsonic_ids(campaign.id), {"a1", "a2", "a3"})
+        self.assertEqual(self.repo.known_subsonic_ids(campaign.id + 1), set())
+
+    def test_bulk_add_is_one_transaction(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.repo.add_albums_bulk(campaign.id, [self.draft("a1"), self.draft("a2", title=None)])
+        self.assertEqual(self.repo.album_count(campaign.id), 0)
+
+    def test_albums_page_is_sorted_by_sort_key_then_id_and_paged(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.repo.add_albums_bulk(campaign.id, [self.draft("a1", sort_key="b"), self.draft("a2", sort_key="a"),
+                                                self.draft("a3", sort_key="b"), self.draft("a4", sort_key="c")])
+        ids = lambda offset, size: [album.subsonic_id for album in self.repo.albums_page(campaign.id, offset, size)]
+        self.assertEqual(ids(0, 10), ["a2", "a1", "a3", "a4"])
+        self.assertEqual(ids(1, 2), ["a1", "a3"])
+        self.assertEqual(ids(4, 2), [])
+
+    def test_albums_page_query_matches_search_key_and_escapes_like_characters(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.repo.add_albums_bulk(campaign.id, [
+            self.draft("a1", sort_key="1", search_key="100% rock"), self.draft("a2", sort_key="2", search_key="a_b"),
+            self.draft("a3", sort_key="3", search_key="axb"), self.draft("a4", sort_key="4", search_key="c\\d"),
+            self.draft("a5", sort_key="5", search_key="cd")])
+        found = lambda query: [album.subsonic_id for album in self.repo.albums_page(campaign.id, 0, 10, query)]
+        self.assertEqual(found("rock"), ["a1"])
+        self.assertEqual(found("%"), ["a1"])
+        self.assertEqual(found("_"), ["a2"])
+        self.assertEqual(found("\\"), ["a4"])
+        self.assertEqual(found(""), ["a1", "a2", "a3", "a4", "a5"])
+        self.assertEqual([self.repo.albums_matching_count(campaign.id, key) for key in ("%", "_", "x", "", "zz")],
+                         [1, 1, 1, 5, 0])
+
+    def test_albums_by_ids_only_returns_that_campaign(self):
+        campaign, (first, second, _) = self.campaign_with_albums()
+        other = self.repo.create_campaign(FIELDS, 11)
+        foreign = self.repo.add_album(other.id, "z1", "Autre", "Artiste", 2026, None)
+        self.assertEqual(self.repo.albums_by_ids(campaign.id, [second.id, foreign.id, first.id]), [first, second])
+        self.assertEqual(self.repo.albums_by_ids(campaign.id, []), [])
+
+    def test_has_cover_true_with_only_a_cover_ref(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.repo.add_albums_bulk(campaign.id, [self.draft("a1", cover_ref="cv1"), self.draft("a2")])
+        first, second = self.repo.albums(campaign.id)
+        self.assertEqual((first.has_cover, first.cover_ref, second.has_cover), (True, "cv1", False))
+        self.assertIsNone(self.repo.cover(campaign.id, first.id))
+        self.assertEqual(self.repo.cover_ref(campaign.id, first.id), "cv1")
+        self.assertIsNone(self.repo.cover_ref(campaign.id, 999))
+
+    def test_save_cover_then_cover_returns_bytes(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.repo.add_albums_bulk(campaign.id, [self.draft("a1", cover_ref="cv1")])
+        album = self.repo.albums(campaign.id)[0]
+        self.repo.save_cover(campaign.id, album.id, b"img")
+        self.assertEqual(self.repo.cover(campaign.id, album.id), b"img")
+        self.repo.save_cover(campaign.id + 1, album.id, b"autre")   # mauvaise campagne : rien n'est écrit
+        self.assertEqual(self.repo.cover(campaign.id, album.id), b"img")
+        self.assertTrue(self.repo.albums(campaign.id)[0].has_cover)
 
 
 if __name__ == "__main__":
