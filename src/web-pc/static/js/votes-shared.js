@@ -2,7 +2,8 @@
 /* Vote annuel des albums : brouillon du top (dans ce navigateur, par campagne), pochettes copiées dans la campagne,
    dates. Utilisé par la page de vote et par la rangée de l'accueil. */
 const VotesUI = (() => {
-  const key = campaignId => "votes.draft." + campaignId;     // App.local la range sous « pmw.votes.draft.<id> »
+  // Par compte et par campagne (navigateur partagé) ; App.local la range sous « pmw.votes.draft.<compte>.<campagne> ».
+  const key = campaignId => "votes.draft." + App.user.id + "." + campaignId;
 
   /** Identifiants d'albums du brouillon, dans l'ordre du top (jamais ceux d'une autre campagne). */
   function draft(campaignId) {

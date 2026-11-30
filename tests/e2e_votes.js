@@ -112,12 +112,26 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     VotesUI.addToDraft(current.id, MISSING);
     VotesUI.addToDraft(current.id, a2);
     assert.deepEqual([...VotesUI.draft(current.id)], [MISSING, a2]);
-    assert.ok(window.localStorage.getItem("pmw.votes.draft." + current.id), "brouillon rangé par campagne");
+    const owner = window.eval("App.user.id");
+    assert.ok(window.localStorage.getItem("pmw.votes.draft." + owner + "." + current.id), "brouillon rangé par compte et campagne");
     await navigate("#/votes", () => card(a1) && top().length);
     assert.deepEqual(top(), [a2], "l'album absent du brouillon est ignoré");
     assert.match($(".votes-top-item").textContent, /3 points/);
     assert.match($(".votes-top h2").textContent, /Mon top 3/);
     console.log("OK menu, brouillon filtré");
+
+    // Navigateur partagé : un autre compte (sans vote enregistré) ne voit pas le brouillon du premier.
+    window.eval("App.user = Object.assign({}, App.user, {id: App.user.id + 1000})");
+    assert.deepEqual([...VotesUI.draft(current.id)], [], "aucun brouillon pour l'autre compte");
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => card(a1) && $$(".votes-top-empty").length === 3);
+    assert.deepEqual(top(), [], "le top de l'autre compte est vide");
+    window.eval("App.user = Object.assign({}, App.user, {id: " + owner + "})");
+    assert.deepEqual([...VotesUI.draft(current.id)], [MISSING, a2], "le brouillon du premier compte est intact");
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => card(a1) && top().length === 1);
+    assert.deepEqual(top(), [a2]);
+    console.log("OK brouillon propre à chaque compte");
 
     // (e) Un titre venu de l'admin reste du texte.
     assert.equal($(".votes-head h1").textContent, "Top <b>x</b>");
