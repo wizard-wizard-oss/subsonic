@@ -6,6 +6,9 @@ Un administrateur crée la campagne de l'année depuis le site (titre, taille du
 résultats, albums en lice). Chaque compte classe son top, le modifie jusqu'à la clôture ; classement par points avec
 détail des votes, éditions passées lisibles (titre, artiste, pochette copiés) ; rangée d'invitation sur l'accueil
 ordinateur. Migration web 34 (quatre tables). Voir [Vote annuel](features/votes-annuels.md).
+La migration 34 prépare le vote 2026 : un brouillon « Meilleurs albums 2026 » (top 5, résultats à la clôture, du 1er au
+31 décembre 2026, dates modifiables), sans album, invisible hors administrateurs. Pour le lancer : Votes > Administrer
+> « Meilleurs albums 2026 », ajouter au moins 5 albums, puis Ouvrir.
 Tests : tests Python dédiés (stockage, règles, service, HTTP) et parcours jsdom `e2e_votes.js` et accueil.
 Pas vérifié : aucun essai avec un vrai compte Subsonic ; rangée d'accueil et écrans d'administration vus seulement
 avec le faux Subsonic et jsdom (pas de contrôle visuel) ; non déployé, ni PR. Limites connues listées dans la fiche

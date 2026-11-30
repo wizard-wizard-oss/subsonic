@@ -22,6 +22,10 @@
   top N est complet ». Après son vote : encadré « Vote enregistré » avec le lien « Modifier mon vote ». Campagne close
   depuis au plus 30 jours **et ayant au moins un vote** : encadré avec son n°1 et le lien « Voir le classement ». Rien
   sinon (pas de campagne, close depuis plus de 30 jours, ou close sans aucun vote).
+- **Vote 2026 préparé par la migration 34** : brouillon « Meilleurs albums 2026 » (top 5, résultats à la clôture,
+  du 1er au 31 décembre 2026 ; ces dates sont une valeur par défaut que l'admin peut changer), sans album et invisible
+  hors administrateurs. Pour le lancer : Votes > Administrer > « Meilleurs albums 2026 », ajouter au moins 5 albums,
+  puis Ouvrir. Les valeurs de la migration sont figées (une migration n'importe pas les constantes du site).
 - Une seule campagne ouverte (ou à venir) à la fois ; la taille du top est verrouillée après le premier vote ; un album
   ne se retire plus après le premier vote (on peut en ajouter), et une campagne ouverte garde au moins N albums. Un
   brouillon ne s'ouvre jamais tout seul. Si l'album à retirer ne l'était déjà plus, l'écran le dit et relit la liste.
@@ -30,7 +34,7 @@
 Serveur : `pimedia/webapp/album_votes/` (`entities.py` constantes et entités, `rules.py` état et classement,
 `fields.py` validation, `campaigns.py` et `admin.py` administration, `views.py` vues, `service.py` service),
 `storage/album_votes.py` (SQL), `controllers/album_votes.py` (routes), migration web 34 dans `schema.py`
-(`vote_campaigns`, `vote_campaign_albums`, `vote_ballots`, `vote_ballot_picks`), erreur `AlbumVoteError` dans
+(tables `vote_campaigns`, `vote_campaign_albums`, `vote_ballots`, `vote_ballot_picks`, et brouillon 2026), erreur `AlbumVoteError` dans
 `errors.py`. Les vérifications suivies d'une écriture (ouvrir, rouvrir, régler, clôturer, retirer un album, voter)
 passent sous un même verrou du service (`AlbumVotes.lock`). Un identifiant envoyé par la page doit être un entier de 1 à
 2⁶³ − 1 (`IDENTITY_LIMIT`), sinon la requête est refusée (400 ou 404). L'adresse d'une pochette porte l'album Subsonic

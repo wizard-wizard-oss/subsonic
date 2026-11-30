@@ -2,6 +2,7 @@
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
 
 from pimedia.storage.database import Database
@@ -10,15 +11,19 @@ from pimedia.webapp.schema import MIGRATIONS
 from pimedia.webapp.storage.album_votes import AlbumVotesRepository
 
 
+SEEDED = 1   # la migration 34 pose le brouillon « Meilleurs albums 2026 » (identifiant 1)
+
+
 def seed_vote(db):
-    """Un compte, une campagne de deux albums et le bulletin du compte qui en classe un."""
+    """Un compte, une campagne de deux albums (identifiant 2, après le brouillon de la migration) et le bulletin du
+    compte qui en classe un."""
     db.execute("INSERT INTO users (username, subsonic_salt, subsonic_token, created_at, last_seen_at) "
                "VALUES ('alice', 's', 't', 0, 0), ('bob', 's', 't', 0, 0)")
     db.execute("INSERT INTO vote_campaigns (id, title, year, top_size, opens_on, closes_on, results_visibility, "
-               "state, created_at) VALUES (1, 'Top 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'open', 0)")
+               "state, created_at) VALUES (2, 'Top 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'open', 0)")
     db.execute("INSERT INTO vote_campaign_albums (id, campaign_id, subsonic_id, title, artist, year) "
-               "VALUES (1, 1, 'a1', 'Un', 'Artiste', 2026), (2, 1, 'a2', 'Deux', 'Artiste', 2026)")
-    db.execute("INSERT INTO vote_ballots (id, campaign_id, user_id, updated_at) VALUES (1, 1, 1, 0)")
+               "VALUES (1, 2, 'a1', 'Un', 'Artiste', 2026), (2, 2, 'a2', 'Deux', 'Artiste', 2026)")
+    db.execute("INSERT INTO vote_ballots (id, campaign_id, user_id, updated_at) VALUES (1, 2, 1, 0)")
     db.execute("INSERT INTO vote_ballot_picks (ballot_id, rank, album_id) VALUES (1, 1, 1)")
 
 
@@ -50,17 +55,27 @@ class AlbumVotesMigrationTest(unittest.TestCase):
                       for table in tables}
             old.close()
 
+            started = int(time.time())
             migrated = Database(path, MIGRATIONS)
             self.addCleanup(migrated.close)
             for table in tables:
                 self.assertEqual([dict(row) for row in migrated.query(
                     "SELECT * FROM " + table + " ORDER BY id")], before[table])
             self.assertEqual(migrated.query("PRAGMA foreign_key_check"), [])
-            self.assertEqual(migrated.query("SELECT COUNT(*) FROM vote_campaigns")[0][0], 0)
+            # La migration prépare le vote 2026 : un brouillon, sans album ni bulletin.
+            campaigns = [dict(row) for row in migrated.query("SELECT * FROM vote_campaigns")]
+            self.assertEqual(len(campaigns), 1)
+            created_at = campaigns[0].pop("created_at")
+            self.assertEqual(campaigns[0], dict(id=1, title="Meilleurs albums 2026", year=2026, top_size=5,
+                                                opens_on="2026-12-01", closes_on="2026-12-31",
+                                                results_visibility="on_close", state="draft"))
+            self.assertTrue(started - 1 <= created_at <= time.time() + 1, created_at)   # secondes, comme create_campaign
+            for table in ("vote_campaign_albums", "vote_ballots", "vote_ballot_picks"):
+                self.assertEqual(migrated.query("SELECT COUNT(*) FROM " + table)[0][0], 0, table)
 
     def test_one_ballot_per_user_per_campaign(self):
         with self.assertRaises(sqlite3.IntegrityError):
-            self.db.execute("INSERT INTO vote_ballots (campaign_id, user_id, updated_at) VALUES (1, 1, 1)")
+            self.db.execute("INSERT INTO vote_ballots (campaign_id, user_id, updated_at) VALUES (2, 1, 1)")
 
     def test_an_album_or_a_rank_is_picked_once_per_ballot(self):
         with self.assertRaises(sqlite3.IntegrityError):
@@ -71,10 +86,10 @@ class AlbumVotesMigrationTest(unittest.TestCase):
     def test_deleting_a_user_deletes_the_ballot_and_picks(self):
         self.db.execute("DELETE FROM users WHERE id = 1")
         self.assertEqual((self.count("vote_ballots"), self.count("vote_ballot_picks")), (0, 0))
-        self.assertEqual((self.count("vote_campaigns"), self.count("vote_campaign_albums")), (1, 2))
+        self.assertEqual((self.count("vote_campaigns"), self.count("vote_campaign_albums")), (SEEDED + 1, 2))
 
     def test_deleting_a_campaign_deletes_albums_ballots_picks(self):
-        self.db.execute("DELETE FROM vote_campaigns WHERE id = 1")
+        self.db.execute("DELETE FROM vote_campaigns WHERE id = 2")
         for table in ("vote_campaign_albums", "vote_ballots", "vote_ballot_picks"):
             self.assertEqual(self.count(table), 0, table)
 
@@ -154,10 +169,11 @@ class AlbumVotesRepositoryTest(unittest.TestCase):
         self.assertNotIn(draft, self.repo.open_campaigns())
 
     def test_campaigns_are_paginated_by_descending_id(self):
+        seeded = self.repo.campaign(SEEDED)
         first, second, third = (self.repo.create_campaign(FIELDS, n) for n in range(3))
         page = self.repo.campaigns(None, 2)
         self.assertEqual(page, [third, second])
-        self.assertEqual(self.repo.campaigns(page[-1].id, 2), [first])
+        self.assertEqual(self.repo.campaigns(page[-1].id, 2), [first, seeded])
 
     def test_add_album_ignores_a_duplicate_subsonic_id(self):
         campaign = self.repo.create_campaign(FIELDS, 10)

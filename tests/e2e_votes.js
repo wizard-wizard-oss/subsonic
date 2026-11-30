@@ -61,12 +61,16 @@ async function campaign(alice, title, year, ballots = [], close = true) {
       "X-Requested-With": "pmw"}, body: JSON.stringify({username, password})})).status, 200);
   }
   const errors = [], posts = [];
-  let extraAlbum = false, actor = bob;
+  let extraAlbum = false, noCampaign = false, actor = bob;
+  const json = data => ({ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data),
+                         headers: {get: () => "application/json"}});
   const dom = await JSDOM.fromURL(base + "/#/versions", {
     runScripts: "dangerously", resources: "usable", pretendToBeVisual: true,
     beforeParse(window) {
       window.fetch = (url, options = {}) => {
         if (options.method === "POST") posts.push({url: String(url), body: JSON.parse(options.body || "{}")});
+        // Base sans aucune campagne (brouillon de la migration supprimé) : la liste des éditions est vide.
+        if (noCampaign && String(url).startsWith("/api/votes/editions")) return Promise.resolve(json({campaigns: [], nextBefore: null}));
         const answer = actor.request(url, options);
         if (!extraAlbum || !String(url).startsWith("/api/votes/campaign")) return answer;
         return answer.then(response => Object.assign({}, response, {json: async () => {
@@ -99,19 +103,32 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     await until(() => !$("#app").hidden && window.eval("typeof VotesUI") === "object", "application");
     const VotesUI = window.eval("VotesUI");
 
-    // Site vide (juste après le déploiement) : un admin trouve quand même l'écran d'administration.
+    // Juste après le déploiement, la base ne contient que le brouillon « Meilleurs albums 2026 » de la migration :
+    // invisible pour un non-admin (« Aucune campagne », pas de lien) ; un admin trouve l'écran d'administration.
     await navigate("#/votes", () => /Aucune campagne/.test($("#main").textContent));
     assert.equal($(".votes-admin-link"), null, "pas de lien Administrer pour un non-admin, même sans campagne");
     actor = alice;
     window.eval("App.user = Object.assign({}, App.user, {isAdmin: true})");
-    await navigate("#/versions", () => !/Aucune campagne/.test($("#main").textContent));
-    await navigate("#/votes", () => $(".votes-admin-link"));
-    $(".votes-admin-link").click();
-    await until(() => window.location.hash === "#/votes/admin" && $(".votes-admin-new"), "liste admin sur un site vide");
+    const adminFromVotes = async () => {
+      await navigate("#/versions", () => !/Aucune campagne/.test($("#main").textContent));
+      await navigate("#/votes", () => $(".votes-admin-link"));
+      assert.match($("#main").textContent, /Aucune campagne/, "un brouillon n'est pas la campagne en cours");
+      $(".votes-admin-link").click();
+      await until(() => window.location.hash === "#/votes/admin" && $(".votes-admin-new"), "liste admin");
+      await delay(100);
+    };
+    await adminFromVotes();
+    await until(() => $$(".votes-admin-row").length === 1, "brouillon de la migration");
+    assert.match($(".votes-admin-row").textContent, /Meilleurs albums 2026/);
+    assert.match($(".votes-admin-row .votes-admin-state").textContent, /Brouillon/);
+    // Aucune campagne du tout (brouillon supprimé) : le lien mène toujours à la liste, vide.
+    noCampaign = true;
+    await adminFromVotes();
     assert.equal($$(".votes-admin-row").length, 0);
+    noCampaign = false;
     actor = bob;
     window.eval("App.user = Object.assign({}, App.user, {isAdmin: false})");
-    console.log("OK site vide : lien Administrer pour un admin seulement");
+    console.log("OK brouillon seul ou aucune campagne : lien Administrer pour un admin seulement");
 
     for (let index = 1; index <= 20; index++) await campaign(alice, "Archive " + index, 2000 + index);
     const past = await campaign(alice, "Top 2025", 2025, [[alice, [0, 1, 2]], [charlie, [0, 2, 1]]]);

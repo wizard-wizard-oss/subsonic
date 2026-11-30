@@ -40,6 +40,7 @@ class AlbumVotesServiceTest(unittest.TestCase):
         library = Library(SubsonicServer(self.fake.url), None, None)
         self.votes = AlbumVotes(self.repository, library, SubsonicServer(self.fake.url), clock=lambda: self.now)
         self.alice, self.bob = self.account("alice", ("admin",)), self.account("bob", ())
+        self.seeded = self.repository.campaigns(None, 10)   # brouillon 2026 posé par la migration 34
 
     def account(self, name, roles):
         salt = "salt-" + name
@@ -59,6 +60,28 @@ class AlbumVotesServiceTest(unittest.TestCase):
     def ballot_ids(self, campaign_id, user):
         return self.votes.campaign(user, campaign_id).ballot.album_ids
 
+    def test_the_migration_prepares_a_2026_draft(self):
+        """Brouillon « Meilleurs albums 2026 » posé par la migration 34 : invisible hors admins, ouvrable avec 5 albums."""
+        editions = self.votes.editions(self.alice, None).to_api()["campaigns"]
+        self.assertEqual([("Meilleurs albums 2026", 2026, 5, "2026-12-01", "2026-12-31", "on_close", "draft")],
+                         [(c["title"], c["year"], c["topSize"], c["opensOn"], c["closesOn"], c["resultsVisibility"],
+                           c["status"]) for c in editions])
+        draft = editions[0]["id"]
+        view = self.votes.campaign(self.alice, draft).to_api()
+        self.assertEqual(("draft", [], 0), (view["status"], view["albums"], view["voters"]))
+        self.assertIsNone(self.votes.campaign(self.bob).to_api()["campaign"])
+        self.assertEqual([], self.votes.editions(self.bob, None).to_api()["campaigns"])
+        with self.assertRaises(AlbumVoteError):
+            self.votes.campaign(self.bob, draft)
+        self.assertEqual("none", self.votes.home(self.bob).kind)
+        for count in range(5):
+            with self.assertRaises(AlbumVoteError) as refused:
+                self.votes.open(self.alice, draft)
+            self.assertEqual(("votes.not_enough_albums", {"count": 5}), (refused.exception.code, refused.exception.params))
+            self.repository.add_album(draft, "al%d" % count, "Album %d" % count, "Artiste", 2026, None)
+        self.assertEqual("open", self.votes.open(self.alice, draft).state)
+        self.assertEqual("vote", self.votes.home(self.bob).kind)
+
     def test_non_admin_cannot_create(self):
         campaign, (a, b, c) = self.open_campaign()
         operations = (lambda: self.votes.create(self.bob, FIELDS),
@@ -71,7 +94,8 @@ class AlbumVotesServiceTest(unittest.TestCase):
         for operation in operations:
             with self.assertRaises(Forbidden):
                 operation()
-        self.assertEqual([campaign.id], [c.id for c in self.repository.campaigns(None, 10)])
+        self.assertEqual([campaign.id] + [c.id for c in self.seeded],
+                         [c.id for c in self.repository.campaigns(None, 10)])
         self.assertEqual("Top 2026", self.repository.campaign(campaign.id).title)
         self.assertEqual("open", self.repository.campaign(campaign.id).state)
 
@@ -82,7 +106,7 @@ class AlbumVotesServiceTest(unittest.TestCase):
         for fields in bad:
             with self.subTest(fields=fields), self.assertRaises(AlbumVoteError):
                 self.votes.create(self.alice, dict(FIELDS, **fields))
-        self.assertEqual([], self.repository.campaigns(None, 10))
+        self.assertEqual(self.seeded, self.repository.campaigns(None, 10))
         created = self.votes.create(self.alice, dict(title=" Top 2026 ", year=2026, opensOn="2026-12-01",
                                                      closesOn="2026-12-01"))
         self.assertEqual(("Top 2026", 5, "on_close", "draft"),
@@ -284,7 +308,8 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.assertIsNone(self.votes.cover(self.bob, draft.id, album.id))
         self.assertEqual("draft", self.votes.campaign(self.alice, draft.id).status)
         self.assertEqual([], self.votes.editions(self.bob, None).to_api()["campaigns"])
-        self.assertEqual([draft.id], [c["id"] for c in self.votes.editions(self.alice, None).to_api()["campaigns"]])
+        self.assertEqual([draft.id] + [c.id for c in self.seeded],
+                         [c["id"] for c in self.votes.editions(self.alice, None).to_api()["campaigns"]])
 
     def test_reopen_needs_future_date(self):
         campaign, (a, b, c) = self.open_campaign()
@@ -346,7 +371,8 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.assertEqual([c.id for c in reversed(created)][:20], [c["id"] for c in first["campaigns"]])
         self.assertEqual("draft", first["campaigns"][0]["status"])
         second = self.votes.editions(self.alice, first["nextBefore"]).to_api()
-        self.assertEqual([c.id for c in reversed(created)][20:], [c["id"] for c in second["campaigns"]])
+        self.assertEqual([c.id for c in reversed(created)][20:] + [c.id for c in self.seeded],
+                         [c["id"] for c in second["campaigns"]])
         self.assertIsNone(second["nextBefore"])
 
     def test_home_states(self):

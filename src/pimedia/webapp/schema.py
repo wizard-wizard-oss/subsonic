@@ -678,6 +678,7 @@ MIGRATIONS = [
     """,
     # 34 : campagnes de vote annuel d'albums. Les albums candidats sont copiés (titre, artiste, pochette) pour que la
     # campagne reste lisible si le catalogue change ; un album déjà classé ne peut pas être retiré (RESTRICT).
+    # Prépare aussi le vote 2026 en brouillon, sans album : un admin choisit les albums puis l'ouvre.
     """
     CREATE TABLE vote_campaigns (
         id INTEGER PRIMARY KEY,
@@ -714,6 +715,11 @@ MIGRATIONS = [
         PRIMARY KEY (ballot_id, rank),
         UNIQUE (ballot_id, album_id)
     );
-    CREATE INDEX vote_ballot_picks_album ON vote_ballot_picks (album_id)
+    CREATE INDEX vote_ballot_picks_album ON vote_ballot_picks (album_id);
+    -- Valeurs figées au moment de la migration (taille 5, résultats à la clôture, brouillon : les défauts de
+    -- album_votes/entities.py, qu'une migration n'importe pas) ; created_at en secondes, comme create_campaign.
+    INSERT INTO vote_campaigns (title, year, top_size, opens_on, closes_on, results_visibility, state, created_at)
+    VALUES ('Meilleurs albums 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'draft',
+            CAST(strftime('%s', 'now') AS INTEGER))
     """,
 ]

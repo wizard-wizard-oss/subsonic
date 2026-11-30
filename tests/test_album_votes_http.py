@@ -74,8 +74,8 @@ class AlbumVotesHttpTest(WebAppTestCase):
             with self.subTest(path=path):
                 sent = valid_create if path.endswith("/create") else body(campaign)
                 self.assertEqual(self.bob.post_json(path, sent).status, 403)
-        self.assertEqual(self.alice.get("/api/votes/editions").json()["campaigns"][0]["title"], "Top 2026")
-        self.assertEqual(len(self.alice.get("/api/votes/editions").json()["campaigns"]), 1)
+        titles = [c["title"] for c in self.alice.get("/api/votes/editions").json()["campaigns"]]
+        self.assertEqual(titles, ["Top 2026", "Meilleurs albums 2026"])   # + le brouillon de la migration 34
 
     def test_vote_without_csrf_header_refused(self):
         campaign, albums = self.create_open()
