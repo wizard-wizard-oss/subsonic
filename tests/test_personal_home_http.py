@@ -18,34 +18,49 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.assertEqual(alice.post_json("/api/listening/history", body).json(), first.json())
         self.assertEqual(self.app.listening_history.page(self.app.users.by_name("bob")).entries, ())
         self.assertEqual(self.subsonic.scrobbles, [])
-        mine = alice.get("/api/home/personal").json()
+        mine = alice.get("/api/home/selections").json()
         self.assertEqual(mine["basis"], "history")
         self.assertEqual(mine["seed"]["id"], "s1")
-        self.assertNotEqual(bob.get("/api/home/personal").json()["basis"], "history")
+        self.assertNotEqual(bob.get("/api/home/selections").json()["basis"], "history")
 
     def test_current_queue_song_is_used_without_creating_a_listen(self):
         alice = self.client("alice", "secret")
         alice.post_json("/api/play-queue/save", dict(ids=["s1", "s4"], current="s4", position=42))
-        page = alice.get("/api/home/personal").json()
+        page = alice.get("/api/home/selections").json()
         self.assertEqual((page["basis"], page["seed"]["id"]), ("queue", "s4"))
-        self.assertEqual(page["recent"], [])
+        self.assertEqual(alice.get("/api/home/personal").json()["recent"], [])
         self.assertEqual(self.app.listening_history.page(self.app.users.by_name("alice")).entries, ())
 
     def test_a_queue_without_a_current_track_does_not_imply_a_listen(self):
         alice = self.client("alice", "secret")
         self.subsonic.play_queues["alice"] = dict(ids=["s1", "s4"], current="", position=0)
-        self.assertEqual(alice.get("/api/home/personal").json()["basis"], "newest")
+        self.assertEqual(alice.get("/api/home/selections").json()["basis"], "newest")
 
     def test_favorites_and_blank_account_use_distinct_sources(self):
         alice, bob = self.client("alice", "secret"), self.client("bob", "pw2")
         original = self.subsonic.api_getStarred2
         self.subsonic.api_getStarred2 = lambda h, p: original(h, p) if p["u"] == "alice" else h.reply_json({"starred2": {}})
-        self.assertEqual(alice.get("/api/home/personal").json()["basis"], "newest")
+        self.assertEqual(alice.get("/api/home/selections").json()["basis"], "newest")
         alice.post_json("/api/favorite", dict(kind="song", id="s1", on=True))
-        page = alice.get("/api/home/personal").json()
+        page = alice.get("/api/home/selections").json()
         self.assertEqual(page["basis"], "favorites")
         self.assertEqual(page["seed"]["id"], "s1")
-        self.assertNotEqual(bob.get("/api/home/personal").json()["basis"], "favorites")
+        self.assertNotEqual(bob.get("/api/home/selections").json()["basis"], "favorites")
+
+    def test_reopening_the_home_reuses_the_account_tastes_without_rereading_favorites(self):
+        alice = self.client("alice", "secret")
+        reads, original = [], self.subsonic.api_getStarred2
+        self.subsonic.api_getStarred2 = lambda h, p: reads.append(p["u"]) or original(h, p)
+        first = alice.get("/api/home/selections").json()
+        alice.get("/api/home/compilations")
+        self.assertEqual(alice.get("/api/home/selections").json(), first)
+        self.assertEqual(reads, ["alice"])
+
+    def test_tag_writes_forget_the_kept_folder_identities(self):
+        self.app.folders.identities.get(("tagged-song", "alice", "10"), lambda: {"albumId": "old"})
+        self.app._refresh_tags()
+        self.assertEqual(self.app.folders.identities.get(("tagged-song", "alice", "10"), lambda: {"albumId": "new"}),
+                         {"albumId": "new"})
 
     def test_invalid_reference_and_cursor_do_not_write_history(self):
         alice = self.client("alice", "secret")
@@ -53,18 +68,19 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.assertEqual(alice.post_json("/api/listening/history", dict(id="missing", requestId="a" * 32)).status, 404)
         self.assertEqual(alice.get("/api/home/personal?before=-1").status, 400)
         self.assertEqual(alice.get("/api/home/personal?before=bad").status, 400)
+        self.assertEqual(self.client().get("/api/home/selections").status, 401)
 
     def test_uploaded_albums_supply_a_personal_start_without_history_or_favorites(self):
         alice, bob = self.client("alice", "secret"), self.client("bob", "pw2")
         owner = self.app.users.by_name("alice")
         result = dict(files=2, skipped=0, placed=["ABBA/Arrival"], waiting=[])
         self.app.uploads.history.add(owner, "album.zip", 100, result, 100, self.app.uploads.library_key)
-        mine = alice.get("/api/home/personal").json()
+        mine = alice.get("/api/home/selections").json()
         self.assertEqual(mine["basis"], "uploads")
         self.assertEqual(mine["seed"]["album"], "Arrival")
         self.assertEqual(mine["selections"][0]["kind"], "uploads")
-        self.assertEqual(mine["recent"], [])
-        self.assertEqual(bob.get("/api/home/personal").json()["basis"], "newest")
+        self.assertEqual(alice.get("/api/home/personal").json()["recent"], [])
+        self.assertEqual(bob.get("/api/home/selections").json()["basis"], "newest")
 
     def test_upload_origins_are_paginated_and_scoped_to_account_and_music_root(self):
         self.client("alice", "secret")
@@ -93,7 +109,7 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.app.library.albums = lambda user, kind, genre, page: dict(
             albums=items[page * 40:(page + 1) * 40], hasMore=(page + 1) * 40 < len(items))
         alice.post_json("/api/listening/history", dict(id="s1", requestId="d" * 32))
-        home = alice.get("/api/home/personal").json()
+        home = alice.get("/api/home/selections").json()
         row = next(row for row in home["selections"] if row["kind"] == "style")
         ids = [album["id"] for row in home["selections"] for album in row["albums"]]
         excluded, artists = set(home["selectionExclusions"]), set(row["artistKeys"])

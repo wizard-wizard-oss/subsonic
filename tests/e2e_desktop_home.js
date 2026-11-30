@@ -17,9 +17,9 @@ let releaseRadar;
 w.get = async (url,params) => {
   calls.push({url,params});
   if (url === "/api/home") return {newest:[album("new","Newest")],mostPlayed:[],topRated:[],discussed:[]};
-  if (url === "/api/home/personal" && w.deferPersonal) return new Promise(resolve => {w.resolvePersonal=resolve;});
-  if (url === "/api/home/personal") return {basis:"history",seed:{artist:"Joy Division"},recent:[album("old","Recent")],
-    suggestions:[album("similar","Suggested")],nextBefore:null,
+  if (url === "/api/home/personal") return {recent:[album("old","Recent")],nextBefore:null};
+  if (url === "/api/home/selections" && w.deferSelections) return new Promise(resolve => {w.resolveSelections=resolve;});
+  if (url === "/api/home/selections") return {basis:"history",seed:{artist:"Joy Division"},selectionExclusions:[],
     selections:[
       {kind:"history",seed:{artist:"Joy Division",album:"Closer"},albums:[album("similar","Suggested")]},
       {kind:"history",seed:{artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
@@ -165,14 +165,32 @@ try {
   await settle();
   assert.equal(d.querySelector("main").textContent.includes("Late album"),false);
 
+  // « Écoutés récemment » s'affiche sans attendre les sélections, qui viennent ensuite juste en dessous.
+  run('DesktopHome.destroy();window.deferSelections=true;App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});');
+  await settle();
+  assert.ok(d.querySelector('.home-recent').textContent.includes("Recent"),'la rangée récente n’attend pas les sélections');
+  assert.equal(d.querySelectorAll('.home-suggestions').length,0);
+  const recentHeading=d.querySelector('.home-recent h2');
+  w.resolveSelections({basis:"history",selectionExclusions:["album-late"],selections:[
+    {kind:"history",seed:{album:"Closer",artist:"Joy Division"},albums:[album("late","Late selection")]},
+    {kind:"style",family:"metal",albums:[album("late-metal","Late metal")],next:{test:"late-next"}}]});
+  await settle();
+  const rows=[...d.querySelectorAll('.desktop-home > .home-rail')];
+  const recentIndex=rows.indexOf(d.querySelector('.home-recent'));
+  assert.ok(rows[recentIndex+1].classList.contains('home-suggestions-history'),'les sélections suivent la rangée récente');
+  assert.ok(rows[recentIndex+2].classList.contains('home-suggestions-style'));
+  assert.equal(d.querySelector('.home-recent h2'),recentHeading,'la rangée récente reste en place');
+  rows[recentIndex+2].querySelector('.home-rail-arrow:last-child').click();await settle();
+  assert.ok(writes.at(-1).body.excluded.includes('album-late'),'les exclusions arrivent avec les sélections');
+
   // Les sélections personnelles d'un ancien compte n'apparaissent pas après une réponse tardive.
-  run('window.deferPersonal=true;App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});');
+  run('DesktopHome.destroy();App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});');
   await settle();
   run('App.user={id:2,roles:["stream"]};');
-  w.resolvePersonal({recent:[],nextBefore:null,selections:[{kind:"history",seed:{album:"Private",artist:"Private"},albums:[album("private","Private choice")]}]});
+  w.resolveSelections({selections:[{kind:"history",seed:{album:"Private",artist:"Private"},albums:[album("private","Private choice")]}]});
   await settle();
   assert.equal(d.querySelectorAll('.home-suggestions').length,0);
-  run('window.deferPersonal=false;');
+  run('window.deferSelections=false;');
 
   // La restauration de file ne réveille pas un point de reprise déjà détruit.
   run('App.music.queueMemory.ready=new Promise(resolve=>window.restoreQueue=resolve);window.oldResume=new HomeResume({});oldResume.destroy();restoreQueue();');

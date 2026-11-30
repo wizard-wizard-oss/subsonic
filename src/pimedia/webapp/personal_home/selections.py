@@ -37,20 +37,33 @@ def favorite_families(signals):
 
 
 class HomeSelections:
-    def __init__(self, catalog, sources, clock=time.time):
+    """Rangées personnelles de l'accueil. Avec un cache (RefreshingCache), le dernier plan d'un compte est servi
+    aussitôt ; il est reconstruit en arrière-plan quand il a vieilli, que les goûts ou le jour de rotation changent."""
+
+    def __init__(self, catalog, sources, clock=time.time, cache=None):
         self.catalog, self.sources = catalog, sources
-        self.clock = clock
+        self.clock, self.cache = clock, cache
 
     def rotation(self, refresh=""):
         return str(int(self.clock() // ROTATION_SECONDS)) + ":" + refresh
 
     def build(self, user):
-        signals = self.sources.signals(user)
+        signals, rotation = self.sources.signals(user), self.rotation()
+        if self.cache is None:
+            return self._plan(user, signals, rotation)
+        basis = rotation, signals
+        return self.cache.get(("plan", user.id), lambda: (basis, self._plan(user, signals, rotation)),
+                              current=lambda kept: kept[0] == basis)[1]
+
+    def forget(self, user):
+        if self.cache is not None:
+            self.cache.forget(("plan", user.id))
+
+    def _plan(self, user, signals, rotation):
         if not signals:
             return SelectionPlan()
         starts = starting_albums(signals)
         excluded = [Album(s.seed.album_id, s.seed.album, s.seed.artist) for s in starts if s.seed.album_id]
-        rotation = self.rotation()
         rows = self._related(user, starts, excluded, rotation)
         for family in favorite_families(signals):
             page = self.catalog.family_albums(user, family, tuple(excluded), rotation=rotation)

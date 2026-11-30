@@ -59,3 +59,46 @@ class HomeSourcesTest(unittest.TestCase):
         self.favorites.page = down
         self.upload_rows = (UploadOrigin('Artist/Album', 'roberto', 100),)
         self.assertEqual(self.sources.signals(self.user)[0].basis, 'uploads')
+
+
+class CachedHomeSourcesTest(unittest.TestCase):
+    """Les signaux sont gardés par compte : l'accueil et les compilations ne relisent pas tout Subsonic."""
+
+    def setUp(self):
+        from pimedia.webapp.library.cache import RefreshingCache
+        self.reads = 0
+        empty = SimpleNamespace(songs=[], albums=[], artists=[], has_more=False)
+
+        def page(user, index):
+            self.reads += 1
+            return empty
+        history = SimpleNamespace(signals=lambda user: ())
+        catalog = SimpleNamespace(current=lambda user: None)
+        favorites = SimpleNamespace(page=page, folders=None)
+        uploads = SimpleNamespace(library_key='library', history=SimpleNamespace(user_origins=lambda *args: ()))
+        self.sources = HomeSources(history, catalog, favorites, uploads, None, None,
+                                   cache=RefreshingCache(600, 86400, background=lambda task: None))
+
+    def test_signals_are_reused_per_account_until_forgotten(self):
+        user, other = SimpleNamespace(id=2), SimpleNamespace(id=3)
+        self.sources.signals(user)
+        self.sources.signals(user)
+        self.assertEqual(self.reads, 1)
+        self.sources.signals(other)
+        self.assertEqual(self.reads, 2)
+        self.sources.forget(user)
+        self.sources.signals(user)
+        self.assertEqual(self.reads, 3)
+
+    def test_history_favorites_and_uploads_are_read_at_the_same_time(self):
+        import threading
+        meeting = threading.Barrier(3, timeout=2)
+
+        def met(value):
+            meeting.wait()                 # échoue si une source attend la fin d'une autre
+            return value
+        empty = SimpleNamespace(songs=[], albums=[], artists=[], has_more=False)
+        self.sources.history = SimpleNamespace(signals=lambda user: met(()))
+        self.sources.favorites.page = lambda user, index: met(empty)
+        self.sources.uploads.history.user_origins = lambda *args, **kwargs: met(())
+        self.assertEqual(self.sources.signals(SimpleNamespace(id=4)), ())

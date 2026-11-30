@@ -41,6 +41,7 @@ GET /api/genres read right=None limit=None LibraryController.genres
 GET /api/home read right=None limit=None LibraryController.home
 GET /api/home/compilations read right=None limit=None PersonalHomeController.compilations
 GET /api/home/personal read right=None limit=None PersonalHomeController.page
+GET /api/home/selections read right=None limit=None PersonalHomeController.selections
 GET /api/labels/discover read right=None limit=None DiscogsController.discover
 GET /api/labels/ranking read right=None limit=None DiscogsController.ranking
 GET /api/labels/tracks read right=None limit=None DiscogsController.tracks

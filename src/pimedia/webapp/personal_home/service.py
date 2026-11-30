@@ -1,10 +1,10 @@
 """Priorité des goûts personnels : écoutes, morceau repris, puis favoris du compte."""
-from .entities import PersonalPage, SelectionPlan
+from .entities import PersonalPage
 
 
 class PersonalHome:
     def __init__(self, history, catalog, selections, compilations):
-        self.history, self.catalog, self.selections = history, catalog, selections
+        self.history, self.catalog, self.home_selections = history, catalog, selections
         self.random_compilations = compilations
 
     def page(self, user, before=None):
@@ -18,12 +18,13 @@ class PersonalHome:
             album = self.catalog.album(user, song.album_id)
             if album:
                 recent.append(album)
-        plan = self.selections.build(user) if before is None else SelectionPlan()
-        first = next((row.albums for row in plan.rows if row.kind != "style"), ())
-        return PersonalPage(plan.basis, plan.seed, tuple(recent), first, history.next_before, plan.rows, plan.exclusions)
+        return PersonalPage(tuple(recent), history.next_before)
+
+    def selections(self, user):
+        return self.home_selections.build(user)
 
     def selection_page(self, user, body):
-        return self.selections.page(user, body)
+        return self.home_selections.page(user, body)
 
     def compilations(self, user):
         return self.random_compilations.pick(user)
