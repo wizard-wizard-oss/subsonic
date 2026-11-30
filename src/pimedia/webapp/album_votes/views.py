@@ -1,7 +1,7 @@
 """Entités de lecture du vote annuel, renvoyées par le service : page de vote, résultats, éditions, accueil."""
 from dataclasses import dataclass
 
-from .entities import Ballot, Campaign, CampaignAlbum, limits_api
+from .entities import FIND_PAGE, Ballot, Campaign, CampaignAlbum, limits_api
 from .rules import Standing, points
 
 
@@ -86,3 +86,38 @@ class HomeState:
     def to_api(self):
         return dict(kind=self.kind, campaign=api_or_none(self.campaign), daysLeft=self.days_left, voters=self.voters,
                     candidates=[album.to_api() for album in self.candidates], winner=api_or_none(self.winner))
+
+
+@dataclass(frozen=True)
+class FoundPage:
+    """Une page des résultats d'une recherche d'albums de l'admin ; `in_campaign` : ceux de la page déjà en lice."""
+    albums: tuple  # FoundAlbum
+    in_campaign: frozenset  # identifiants Subsonic
+    total: int
+    truncated: bool
+    offset: int
+
+    def to_api(self):
+        return dict(albums=[dict(album.to_api(), inCampaign=album.subsonic_id in self.in_campaign)
+                            for album in self.albums],
+                    total=self.total, truncated=self.truncated, offset=self.offset, pageSize=FIND_PAGE)
+
+
+@dataclass(frozen=True)
+class AddResult:
+    """Ajout en bloc : albums ajoutés, choisis mais déjà en lice, et nombre d'albums de la campagne après l'ajout."""
+    added: int
+    already: int
+    total_albums: int
+
+    def to_api(self):
+        return dict(added=self.added, already=self.already, totalAlbums=self.total_albums)
+
+
+@dataclass(frozen=True)
+class Genres:
+    """Styles de la bibliothèque (valeurs exactes de Subsonic), les plus fournis d'abord."""
+    names: tuple
+
+    def to_api(self):
+        return dict(genres=list(self.names))

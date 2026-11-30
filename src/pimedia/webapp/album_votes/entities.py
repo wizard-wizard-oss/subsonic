@@ -15,6 +15,7 @@ ALBUMS_PAGE = 48  # albums par page de la liste d'une campagne
 FIND_PAGE = 50  # résultats par page de la recherche d'albums de l'admin
 FIND_CAP = 1000  # résultats lus au plus pour une recherche
 SUBSONIC_PAGE = 500  # albums demandés à Subsonic par appel
+FIND_TEXT_MAX = 100  # longueur maximale du texte et du style d'une recherche d'albums
 RESULTS_PAGE = 20  # lignes par page du classement
 HOME_CANDIDATES = 30  # albums proposés au plus sur l'accueil
 COVER_MAX_BYTES = 512 * 1024  # taille maximale d'une pochette copiée en base
@@ -27,8 +28,8 @@ CAMPAIGN_FIELDS = (("title", "title"), ("year", "year"), ("topSize", "top_size")
 def limits_api():
     return dict(topSizes=list(TOP_SIZES), defaultTopSize=DEFAULT_TOP_SIZE, titleMax=TITLE_MAX,
                 visibilities=list(VISIBILITIES), defaultVisibility=DEFAULT_VISIBILITY,
-                maxAlbums=MAX_ALBUMS, albumsPage=ALBUMS_PAGE, findPage=FIND_PAGE, resultsPage=RESULTS_PAGE,
-                homeCandidates=HOME_CANDIDATES)
+                maxAlbums=MAX_ALBUMS, albumsPage=ALBUMS_PAGE, findPage=FIND_PAGE, findTextMax=FIND_TEXT_MAX,
+                resultsPage=RESULTS_PAGE, homeCandidates=HOME_CANDIDATES)
 
 
 @dataclass(frozen=True)

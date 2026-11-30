@@ -8,6 +8,7 @@ from ..errors import AlbumVoteError
 from .admin import CampaignAdmin
 from .campaigns import CampaignLookup, is_identity
 from .entities import EDITIONS_PAGE, RECENT_CLOSED_DAYS
+from .finder import AlbumFinder
 from .rules import rank_standings
 from .views import CampaignView, Edition, EditionsPage, HomeState, RankedAlbum, Results
 
@@ -26,13 +27,14 @@ def checked_ballot(album_ids, top_size, candidates):
 
 
 class AlbumVotes:
-    def __init__(self, repository, library, subsonic, clock=time.time):
+    def __init__(self, repository, library, subsonic, clock=time.time, finder=None):
         self.repository, self.clock = repository, clock
         self.lookup = CampaignLookup(repository, clock)
         # Un seul processus (serveur à fils) : ce verrou rend atomiques « vérifier puis écrire » des opérations qui
         # changent l'état, la taille du top ou les albums d'une campagne, et l'enregistrement d'un vote.
         self.lock = threading.Lock()
-        self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock, self.lock)
+        self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock, self.lock,
+                                   finder or AlbumFinder(library, clock))
 
     # --- administration (Forbidden si le compte n'est pas admin) ---
     def create(self, user, fields):
@@ -46,6 +48,15 @@ class AlbumVotes:
 
     def remove_album(self, user, campaign_id, album_id):
         return self.admin.remove_album(user, campaign_id, album_id)
+
+    def find(self, user, campaign_id, filters_body, offset):
+        return self.admin.find(user, campaign_id, filters_body, offset)
+
+    def genres(self, user):
+        return self.admin.genres(user)
+
+    def add_found(self, user, campaign_id, body):
+        return self.admin.add_found(user, campaign_id, body)
 
     def open(self, user, campaign_id):
         return self.admin.open(user, campaign_id)

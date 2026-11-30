@@ -109,6 +109,18 @@ class Library:
         return {"kind": kind, "value": value, "page": page, "albums": self._with_site_data(user, visible(albums)),
                 "hasMore": len(albums) == PAGE_SIZE}
 
+    def album_source(self, user, kind, size, offset, extra=()):
+        """Une page d'albums (fiches `album_card`, sans les restes de macOS) pour une recherche par filtres : liste
+        par années (`byYear`, extra fromYear/toYear) ou par style (`byGenre`, extra genre), ou recherche de texte
+        (`search`, extra query ; albums seulement, paginés par albumCount/albumOffset)."""
+        if kind in ("byYear", "byGenre"):
+            return visible(self._album_list(user, kind, size, offset, extra))
+        if kind != "search":
+            raise InvalidAlbumList(kind)
+        params = list(extra) + [("artistCount", 0), ("songCount", 0), ("albumCount", size), ("albumOffset", offset)]
+        found = self._call(user, "search3", params).get("searchResult3") or {}
+        return [album_card(raw) for raw in visible(found.get("album"))]
+
     def genres(self, user):
         """Genres qui ont des albums, les plus fournis d'abord (gardé 10 minutes)."""
         def load():

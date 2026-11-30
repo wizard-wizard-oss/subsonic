@@ -8,7 +8,8 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pimedia.storage.database import Database
-from pimedia.webapp.album_votes.entities import RECENT_CLOSED_DAYS, TITLE_MAX
+from pimedia.shared.text import normalize
+from pimedia.webapp.album_votes.entities import MAX_ALBUMS, RECENT_CLOSED_DAYS, TITLE_MAX, AlbumDraftRow
 from pimedia.webapp.album_votes.service import AlbumVotes
 from pimedia.webapp.controllers.replies import error_reply
 from pimedia.webapp.errors import AlbumVoteError, Forbidden
@@ -129,8 +130,30 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.fake.api_getCoverArt = lambda h, p: h.reply(500, b"panne", "text/plain")
         campaign = self.votes.create(self.alice, FIELDS)
         album = self.votes.add_album(self.alice, campaign.id, "al3")
-        self.assertEqual(("Post", "Björk", False), (album.title, album.artist, album.has_cover))
-        self.assertIsNone(self.votes.cover(self.alice, campaign.id, album.id))
+        # pas de vignette copiée, mais l'identifiant de pochette Subsonic est gardé (lue à la première demande)
+        self.assertEqual(("Post", "Björk", True, "al3"), (album.title, album.artist, album.has_cover, album.cover_ref))
+        self.assertIsNone(self.repository.cover(campaign.id, album.id))
+
+    def test_add_album_sets_cover_ref_sort_and_search_keys(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        for ident in ("al3", "al2", "al1"):
+            self.votes.add_album(self.alice, campaign.id, ident)
+        page = self.repository.albums_page(campaign.id, 0, 10)
+        self.assertEqual(["Arrival", "Waterloo", "Post"], [album.title for album in page])   # ABBA, puis Björk
+        self.assertEqual(["al1", "al2", "al3"], [album.cover_ref for album in page])
+        searched = self.repository.albums_page(campaign.id, 0, 10, normalize("Björk"))
+        self.assertEqual(["Post"], [album.title for album in searched])
+        self.assertEqual(["Waterloo"], [a.title for a in self.repository.albums_page(campaign.id, 0, 10, "waterl")])
+
+    def test_add_album_respects_the_album_cap(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.fill(campaign.id, MAX_ALBUMS - 1)
+        self.votes.add_album(self.alice, campaign.id, "al1")
+        self.assertEqual("al1", self.votes.add_album(self.alice, campaign.id, "al1").subsonic_id)   # déjà là : permis
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.add_album(self.alice, campaign.id, "al2")
+        self.assertEqual(("votes.too_many_albums", {"free": 0}), (refused.exception.code, refused.exception.params))
+        self.assertEqual(MAX_ALBUMS, self.repository.album_count(campaign.id))
 
     def test_open_needs_enough_albums(self):
         campaign = self.votes.create(self.alice, FIELDS)
@@ -418,6 +441,98 @@ class AlbumVotesServiceTest(unittest.TestCase):
             orders.add(tuple(order(self.bob)))
         self.assertGreater(len(orders), 1)
         self.assertNotEqual(album_ids, morning)
+
+    # --- recherche d'albums par filtres et import en bloc ---
+    def fill(self, campaign_id, count):
+        self.repository.add_albums_bulk(campaign_id, [AlbumDraftRow("x%d" % i, "Album %d" % i, "Artiste", 2026, "",
+                                                                    "artiste %d" % i, "album%d artiste" % i)
+                                                      for i in range(count)])
+
+    def test_find_marks_albums_already_in_campaign(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_album(self.alice, campaign.id, "al2")
+        page = self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, 0).to_api()
+        self.assertEqual({"total": 2, "truncated": False, "offset": 0, "pageSize": 50},
+                         {key: page[key] for key in ("total", "truncated", "offset", "pageSize")})
+        self.assertEqual([{"subsonicId": "al2", "title": "Waterloo", "artist": "ABBA", "year": 1974, "genre": "Pop",
+                           "coverId": "al2", "inCampaign": True},
+                          {"subsonicId": "al1", "title": "Arrival", "artist": "ABBA", "year": 1976, "genre": "Pop",
+                           "coverId": "al1", "inCampaign": False}], page["albums"])
+        self.assertEqual([], self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, 2).to_api()["albums"])
+        self.assertEqual(["Electronic", "Pop"], sorted(self.votes.genres(self.alice).to_api()["genres"]))
+
+    def test_non_admin_cannot_find_or_add(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        operations = (lambda: self.votes.find(self.bob, campaign.id, {"genre": "Pop"}, 0),
+                      lambda: self.votes.add_found(self.bob, campaign.id, {"genre": "Pop", "all": True}),
+                      lambda: self.votes.genres(self.bob))
+        for operation in operations:
+            with self.assertRaises(Forbidden):
+                operation()
+        self.assertEqual(0, self.repository.album_count(campaign.id))
+
+    def test_add_found_by_ids_ignores_ids_not_in_results(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        body = {"yearFrom": 1970, "yearTo": 1979, "ids": ["al1", "al3", "forged", "al1"]}
+        result = self.votes.add_found(self.alice, campaign.id, body)
+        self.assertEqual({"added": 1, "already": 0, "totalAlbums": 1}, result.to_api())
+        self.assertEqual(["al1"], [album.subsonic_id for album in self.repository.albums(campaign.id)])
+
+    def test_add_found_all_minus_exclude(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True, "exclude": ["al2"]})
+        self.assertEqual((1, 0, 1), (result.added, result.already, result.total_albums))
+        [album] = self.repository.albums(campaign.id)
+        self.assertEqual(("al1", "Arrival", "ABBA", 1976, "al1", True),
+                         (album.subsonic_id, album.title, album.artist, album.year, album.cover_ref, album.has_cover))
+        self.assertEqual([album], self.repository.albums_page(campaign.id, 0, 10, normalize("Arrival")))
+
+    def test_add_found_twice_adds_only_missing(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "ids": ["al1"]})
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True})
+        self.assertEqual({"added": 1, "already": 1, "totalAlbums": 2}, result.to_api())
+        self.assertEqual(["al1", "al2"], sorted(self.repository.known_subsonic_ids(campaign.id)))
+
+    def test_add_found_over_cap_adds_nothing(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.fill(campaign.id, MAX_ALBUMS - 1)
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True})
+        self.assertEqual(("votes.too_many_albums", {"free": 1}), (refused.exception.code, refused.exception.params))
+        self.assertEqual(MAX_ALBUMS - 1, self.repository.album_count(campaign.id))
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True, "exclude": ["al2"]})
+        self.assertEqual((1, MAX_ALBUMS), (result.added, result.total_albums))
+
+    def test_add_found_makes_no_cover_calls(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        covers = self.fake.calls["getCoverArt"]
+        self.votes.add_found(self.alice, campaign.id, {"yearFrom": 1900, "yearTo": 2026, "all": True})
+        self.assertEqual(3, self.repository.album_count(campaign.id))
+        self.assertEqual(covers, self.fake.calls["getCoverArt"])
+
+    def test_filters_validation_errors_are_albumvote_errors(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        bad_filters = (None, [], {}, {"q": "  "}, {"q": 3}, {"q": "x" * 101}, {"genre": ["Pop"]},
+                       {"yearFrom": "deux mille"}, {"yearFrom": True}, {"yearFrom": 2027, "yearTo": 2026},
+                       {"yearFrom": 99999})
+        for body in bad_filters:
+            for operation in (lambda: self.votes.find(self.alice, campaign.id, body, 0),
+                              lambda: self.votes.add_found(self.alice, campaign.id, dict(body or {}, all=True)
+                                                           if isinstance(body, dict) else body)):
+                with self.subTest(body=body), self.assertRaises(AlbumVoteError):
+                    operation()
+        for offset in (-1, 10 ** 9, "0", None, True, 1.5):
+            with self.subTest(offset=offset), self.assertRaises(AlbumVoteError):
+                self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, offset)
+        bad_selections = ({}, {"ids": "al1"}, {"ids": [1]}, {"all": "yes"}, {"all": True, "ids": ["al1"]},
+                          {"all": True, "exclude": "al2"}, {"ids": ["al1"] * 1001})
+        for index, selection in enumerate(bad_selections):
+            with self.subTest(selection=index), self.assertRaises(AlbumVoteError):
+                self.votes.add_found(self.alice, campaign.id, dict(selection, genre="Pop"))
+        with self.assertRaises(AlbumVoteError):
+            self.votes.find(self.alice, 999, {"genre": "Pop"}, 0)
+        self.assertEqual(0, self.repository.album_count(campaign.id))
 
     def test_album_vote_error_is_a_400_with_its_code(self):
         reply = error_reply(AlbumVoteError("votes.already_open", campaign="Top 2025"))

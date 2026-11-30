@@ -250,6 +250,13 @@ webapp:
     ballot_incomplete: "Le vote doit compter exactement {count} albums"
     ballot_duplicate: "Un album ne peut figurer qu’une fois dans le top"
     ballot_unknown_album: "Un des albums choisis n’est plus en lice"
+    filters_invalid: "Filtres de recherche invalides"
+    filter_required: "Choisissez au moins un filtre"
+    filter_text_invalid: "Le texte et le style recherchés comptent au plus {max} caractères"
+    years_invalid: "L’année de début doit précéder l’année de fin"
+    offset_invalid: "Page de résultats invalide"
+    selection_invalid: "Sélection d’albums invalide"
+    too_many_albums: "Trop d’albums pour cette campagne (places restantes : {free})"
     home:
       title: "{title} : votez pour vos albums préférés"
       vote: "Voter"

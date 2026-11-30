@@ -105,7 +105,7 @@ class AlbumVotesEntitiesTest(unittest.TestCase):
     def test_limits_are_sent_to_the_front(self):
         self.assertEqual(entities.limits_api(), dict(
             topSizes=[3, 5, 10], defaultTopSize=5, titleMax=120, visibilities=["on_close", "live"],
-            defaultVisibility="on_close", maxAlbums=1000, albumsPage=48, findPage=50, resultsPage=20,
+            defaultVisibility="on_close", maxAlbums=1000, albumsPage=48, findPage=50, findTextMax=100, resultsPage=20,
             homeCandidates=30))
 
     def test_ballot_from_row_and_api(self):
