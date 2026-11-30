@@ -1,27 +1,15 @@
-"""Deux points de départ distincts et deux familles issues des signaux personnels."""
+"""Deux albums de départ distincts (voir starts.py) et deux familles issues des signaux personnels."""
 from collections import defaultdict
+from dataclasses import replace
 import time
 
-from .entities import Album, HomeSelection, PERSONAL_ROWS, ROTATION_SECONDS, SelectionPlan
+from .entities import Album, HomeSelection, PERSONAL_ROWS, ROTATION_SECONDS, SEED_ATTEMPTS, SelectionPlan
 from .families import family_of
 from .pagination import selection_request
 from .selection import album_keys
+from .starts import accepts_another, album_starts
 
 STYLE_SOURCES = ("history", "favorites", "uploads", "queue")
-
-
-def starting_albums(signals):
-    chosen, families = [], set()
-    for signal in signals:
-        family = family_of(signal.seed.genre)
-        if chosen and (not family or not families or family in families):
-            continue
-        chosen.append(signal)
-        if family:
-            families.add(family)
-        if len(chosen) == PERSONAL_ROWS:
-            break
-    return chosen
 
 
 def favorite_families(signals):
@@ -72,8 +60,9 @@ class HomeSelections:
     def _plan(self, user, signals, rotation):
         if not signals:
             return SelectionPlan()
-        starts = starting_albums(signals)
-        excluded = [Album(s.seed.album_id, s.seed.album, s.seed.artist) for s in starts if s.seed.album_id]
+        starts = album_starts(signals)
+        excluded = [Album(s.seed.album_id, s.seed.album, s.seed.artist) for s in starts[:SEED_ATTEMPTS]
+                    if s.seed.album_id]
         pages = []                                  # pour savoir si une lecture a échoué (plan incomplet)
         rows = self._related(user, starts, excluded, rotation, pages)
         for family in favorite_families(signals):
@@ -87,14 +76,30 @@ class HomeSelections:
                              all(page.complete for page in pages))
 
     def _related(self, user, starts, excluded, rotation, pages):
-        rows = []
-        for signal in starts:
-            page = self.catalog.related(user, signal.seed, tuple(excluded), rotation=rotation)
+        """Un départ qui ne donne aucun album laisse sa place à l'album écouté suivant (au plus SEED_ATTEMPTS lectures)."""
+        rows, families = [], set()
+        for start in starts:
+            if len(pages) == SEED_ATTEMPTS:
+                break
+            if rows and not accepts_another(start, families):
+                continue
+            seed = self._named(user, start.seed)
+            page = self.catalog.related(user, seed, tuple(excluded), rotation=rotation)
             pages.append(page)
             if page.albums:
-                rows.append(HomeSelection(signal.basis, page.albums, signal.seed, next=page.next))
+                rows.append(HomeSelection(start.basis, page.albums, seed, next=page.next))
                 excluded.extend(page.albums)
+                families.add(family_of(seed.genre))
+            if len(rows) == PERSONAL_ROWS:
+                break
         return rows
+
+    def _named(self, user, seed):
+        """Compilation (sans artiste de départ) : le titre de la rangée porte l'artiste de l'album."""
+        if seed.artist or not seed.album_id:
+            return seed
+        album = self.catalog.album(user, seed.album_id)
+        return replace(seed, artist=album.artist) if album else seed
 
     def page(self, user, body):
         request = selection_request(body)

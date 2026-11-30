@@ -6,9 +6,10 @@ from dataclasses import replace
 from ..library.cache import TtlCache
 from ..library.catalog import album_card, visible
 from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
-from .entities import Album, AlbumPage, SEED_ATTEMPTS, SONG_SECONDS, Seed, SelectionCursor, SourcePosition
+from .entities import Album, AlbumPage, PAGE_SIZE, SEED_ATTEMPTS, SONG_SECONDS, Seed, SelectionCursor, SourcePosition
 from .candidates import CandidateBatch, CandidatePages
 from .families import family_of
+from .selection import artist_keys
 
 UNAVAILABLE = (SubsonicError, SubsonicUnreachable)
 
@@ -86,9 +87,19 @@ class HomeCatalog:
             sources.append(self._genre_source(user, seed.genre, self._genre_count(user, seed.genre, rotation), rotation))
         start = Album(seed.album_id, seed.album, seed.artist)
         page = self._first_page(user, SelectionCursor("related", tuple(sources), rotation), (*excluded, start))
+        page = self._completed_by_family(user, seed, page, (*excluded, start), rotation)
         return page if complete else replace(page, complete=False)
 
-    def family_albums(self, user, family, excluded=(), rotation="", seen_albums=()):
+    def _completed_by_family(self, user, seed, page, excluded, rotation):
+        """Style exact épuisé avant une rangée pleine : la suite vient des autres styles de sa grande famille."""
+        family = family_of(seed.genre)
+        if not family or page.next is not None or len(page.albums) >= PAGE_SIZE:
+            return page
+        seen_artists = {key for album in page.albums for key in artist_keys(album)}
+        more = self.family_albums(user, family, (*excluded, *page.albums), rotation, seen_artists=seen_artists)
+        return AlbumPage(page.albums + more.albums, more.next, page.complete and more.complete)
+
+    def family_albums(self, user, family, excluded=(), rotation="", seen_albums=(), seen_artists=()):
         try:
             genres = [genre for genre in self.library.genres(user) if family_of(genre["name"]) == family]
         except UNAVAILABLE:
@@ -96,14 +107,14 @@ class HomeCatalog:
         if rotation:
             genres.sort(key=lambda genre: self._rotation(user, rotation, genre["name"]))
         sources = tuple(self._genre_source(user, genre["name"], genre.get("albums", 0), rotation) for genre in genres)
-        return self._first_page(user, SelectionCursor("family", sources, rotation), excluded, seen_albums)
+        return self._first_page(user, SelectionCursor("family", sources, rotation), excluded, seen_albums, seen_artists)
 
     def selection_page(self, user, cursor, excluded=(), seen_albums=(), seen_artists=()):
         return CandidatePages(self).page(user, cursor, excluded, seen_albums, seen_artists)
 
-    def _first_page(self, user, cursor, excluded=(), seen_albums=()):
+    def _first_page(self, user, cursor, excluded=(), seen_albums=(), seen_artists=()):
         try:
-            return self.selection_page(user, cursor, excluded, seen_albums)
+            return self.selection_page(user, cursor, excluded, seen_albums, seen_artists)
         except UNAVAILABLE:
             return AlbumPage(complete=False)
 

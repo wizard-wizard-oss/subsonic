@@ -125,6 +125,13 @@ Les quatre rangées elles-mêmes coûtaient environ 0,35 s chacune ; les albums 
   `SONG_SECONDS`) ; seuls favoris et envois restent gardés. Chaque écoute enregistrée (`ListeningHistory.on_record`)
   fait reconstruire le plan en arrière-plan (`HomeSelections.refresh`, ~0,6 s en prod) : au retour sur l’accueil, les
   rangées partent déjà de ce qui vient d’être écouté. En 1.37.1, une écoute n’y comptait qu’après dix minutes.
+- 1.37.5 : départs par album (`personal_home/starts.py`) : les titres d’un même album sont regroupés, l’album prend
+  le style le plus écouté de ses titres ; plusieurs artistes = compilation, sans artistes proches, titrée avec l’artiste
+  de l’album (`HomeSelections._named`). Un départ qui ne donne rien laisse la place à l’album suivant (au plus
+  `SEED_ATTEMPTS` lectures). Une rangée dont le style exact est épuisé avant `PAGE_SIZE` albums se complète avec les
+  autres styles de la famille (`HomeCatalog._completed_by_family`), sans répéter un artiste. Cas réel : compilation
+  « Northern Girls », titres en partie sans style ni artiste reconnu : rangée vide ou de 3 albums, changeant à chaque
+  titre, devenue une rangée stable de 14 albums.
 - 1.37.4 : « Écoutés récemment » lit les pages d’historique suivantes (au plus `RECENT_HISTORY_PAGES`, 8 × 12
   titres) jusqu’à douze albums différents ; avant, douze titres d’un même album remplissaient la page et la rangée
   n’affichait que lui.
