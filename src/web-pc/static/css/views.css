@@ -12,11 +12,12 @@ section:first-child > .section-head { margin-top: 0; }
 .album-card:hover { background: var(--bg-hover); color: inherit; }
 .album-link, .album-link:hover { display: flex; flex-direction: column; gap: 3px; min-width: 0; color: inherit; }
 /* La pochette est carrée : son bas suit la largeur intérieure de la carte. */
-.album-card .album-card-play { position: absolute; top: calc(100cqw - 30px); left: 12px; width: 30px; height: 30px;
+.album-card :is(.album-card-play, .album-card-queue) { position: absolute; top: calc(100cqw - 30px); left: 12px; width: 30px; height: 30px;
   opacity: 0; pointer-events: none; transition: opacity 0.15s; }
-.album-card:hover .album-card-play, .album-card:focus-within .album-card-play { opacity: 1; pointer-events: auto; }
-@media (hover: none) { .album-card .album-card-play { opacity: 1; pointer-events: auto; } }
-@media (prefers-reduced-motion: reduce) { .album-card .album-card-play { transition: none; } }
+.album-card:hover :is(.album-card-play, .album-card-queue), .album-card:focus-within :is(.album-card-play, .album-card-queue) { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .album-card :is(.album-card-play, .album-card-queue) { opacity: 1; pointer-events: auto; } }
+@media (prefers-reduced-motion: reduce) { .album-card :is(.album-card-play, .album-card-queue) { transition: none; } }
+.album-card .album-card-queue { left: auto; right: 12px; }
 .album-card img.cover { width: 100%; height: auto; aspect-ratio: 1; margin-bottom: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); }
 .album-name, .album-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .album-artist, .album-year { color: var(--text-soft); font-size: 13px; }
@@ -130,6 +131,12 @@ button.discovery-video:hover, button.discovery-video.on { border-color: var(--ac
 .album-head { display: flex; gap: 26px; align-items: flex-end; margin: -22px -28px 0; padding: 40px 28px 22px;
   background: linear-gradient(to bottom, color-mix(in srgb, var(--tint, transparent) 45%, transparent), transparent); }
 .album-head img.cover { width: 220px; height: 220px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4); }
+.album-head img.cover.zoomable { cursor: zoom-in; transition: transform 0.15s; }
+.album-head img.cover.zoomable:hover, .album-head img.cover.zoomable:focus-visible { transform: scale(1.02); }
+.dialog.dialog-cover { width: auto; max-width: min(92vw, 900px); }
+.cover-viewer { display: grid; place-items: center; }
+.cover-big { display: block; max-width: 100%; max-height: 78vh; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .album-head img.cover.zoomable { transition: none; } }
 .cover-edit { position: relative; flex: none; }
 .cover-pencil { position: absolute; right: 8px; bottom: 8px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
   border-radius: 50%; border: 1px solid var(--button-line); background: var(--button-bg); color: var(--button-text); cursor: pointer; opacity: 0; transition: opacity 0.15s; }

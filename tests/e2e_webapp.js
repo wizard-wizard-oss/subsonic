@@ -179,6 +179,10 @@ function makeEventSource(jar) {
 
   // --- pochettes : la flèche existante lit l'album, la carte reste un lien séparé ---
   const homeAlbum = $$(".album-card").find(card => card.querySelector(".album-name").textContent === "Arrival");
+  check("accueil : « + » ajoute l'album à la file", (() => {
+    const before = w.eval("App.player.queue.length");
+    homeAlbum.querySelector(".album-card-queue").click(); return before;
+  })() >= 0 && await until(() => w.eval("App.player.queue.length") > 0));
   const homePlay = homeAlbum.querySelector(".album-card-play");
   check("accueil : même flèche de lecture sur les pochettes", $$(".album-card-play").length === $$(".album-card").length &&
         homePlay.querySelector("svg path").getAttribute("d") === w.eval("ICONS.play") &&
@@ -561,6 +565,13 @@ function makeEventSource(jar) {
     !$(".label-discovery form"));
   w.location.hash = "#/album/al1";
   await until(() => $(".album-info h1") && $(".album-info h1").textContent === "Arrival");
+  // --- pochette en grand : loupe au survol, clic = image agrandie, Échap ferme ---
+  check("album : pochette cliquable (loupe)", !!$(".album-head img.cover.zoomable") && $(".album-head img.cover.zoomable").title !== "");
+  $(".album-head img.cover.zoomable").click();
+  check("pochette : affichée en grand dans une fenêtre", !!$(".dialog-cover img.cover-big") &&
+        $(".dialog-cover img.cover-big").getAttribute("src").includes("size=1200"));
+  w.document.dispatchEvent(new w.KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+  check("pochette en grand : Échap ferme", !$(".dialog-cover"));
   // --- pochette : crayon, recherche Last.fm, choix d'une image ---
   check("album : crayon pour changer la pochette (droit « upload »)", !!$(".cover-edit button.cover-pencil"));
   $(".cover-pencil").click();

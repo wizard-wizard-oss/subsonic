@@ -36,6 +36,12 @@ const Versions = (() => {
     tag.textContent = tag.dataset.accountVersion ? t("nav.versions") : t("versions.tag", {version: latest.version});
     tag.title = t(fresh ? "versions.tag_new" : "versions.tag_title", {version: latest.version, date: day(latest.date)});
     tag.classList.toggle("fresh", fresh);
+    // Dans le menu du profil, une nouvelle version allume aussi le rond rouge de l'avatar (menu fermé).
+    const dot = document.getElementById("account-notifications-badge");
+    if (dot) {
+      dot.dataset.version = fresh && tag.dataset.accountVersion ? "1" : "";
+      dot.hidden = !(dot.dataset.version || dot.dataset.unread);
+    }
   }
 
   async function load() {

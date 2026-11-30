@@ -27,6 +27,10 @@ const Views = (() => {
         type: "button", title: App.t("album.play_named", {name: album.name}),
         "aria-label": App.t("album.play_named", {name: album.name}),
         onclick: e => { e.stopPropagation(); playAlbum(album, e.currentTarget); }}), "play", 16) : null;
+      const queue = App.can("stream") ? App.setIcon(el("button.play-big.album-card-queue", {
+        type: "button", title: App.t("album.queue_named", {name: album.name}),
+        "aria-label": App.t("album.queue_named", {name: album.name}),
+        onclick: e => { e.stopPropagation(); queueAlbum(album, e.currentTarget); }}), "plus", 16) : null;
       const card = el("div.album-card", {},
         el("a.album-link", {href: "#/album/" + encodeURIComponent(album.id), title: album.name},
           App.cover(album.coverId, 180, album.name),
@@ -34,15 +38,15 @@ const Views = (() => {
           options.hideArtist ? null : el("span.album-artist", {text: album.artist || ""}),
           album.year ? el("span.album-year", {text: album.year}) : null,
           album.uploadedBy ? el("span.album-uploader.muted", {text: App.t("upload.by", {name: album.uploadedBy.username})}) : null,
-          meta), play);
+          meta), play, queue);
       if (App.can("playlist")) Dnd.source(card, {albumId: album.id, label: album.name});      // vers une playlist
       grid.appendChild(card);
     }
     return grid;
   }
 
-  /** La flèche lit l'album sans navigation ; le lien de la carte ouvre toujours sa fiche. */
-  async function playAlbum(album, button) {
+  /** Titres d'un album (avec sa pochette) pour un bouton de carte ; le bouton reste occupé pendant la lecture de l'album. */
+  async function withAlbumSongs(album, button, use) {
     if (button.disabled) return;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
@@ -50,13 +54,23 @@ const Views = (() => {
       const data = await App.api.get("/api/album", {id: album.id});
       const songs = data.songs.map(song => Object.assign({}, song, {coverId: song.coverId || data.coverId}));
       if (!songs.length) { App.toast(App.t("mix.empty"), "error"); return; }
-      App.player.playList(songs, 0);
+      use(songs);
     } catch (error) {
       App.toast(App.errorText(error), "error");
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
     }
+  }
+
+  /** Le « + » de la carte ajoute tout l'album à la fin de la file en cours. */
+  function queueAlbum(album, button) {
+    return withAlbumSongs(album, button, songs => { App.player.add(songs); App.toast("+ " + album.name); });
+  }
+
+  /** La flèche lit l'album sans navigation ; le lien de la carte ouvre toujours sa fiche. */
+  function playAlbum(album, button) {
+    return withAlbumSongs(album, button, songs => App.player.playList(songs, 0));
   }
 
   /** « Écouté 18 719 fois », comme dans Subsonic. */
@@ -426,6 +440,7 @@ const Views = (() => {
         .filter(Boolean).join(" · ");
       const cover = App.cover(data.coverId, 220, data.name);
       cover.addEventListener("load", () => tintFromCover(cover), {once: true});
+      if (data.coverId) CoverViewer.enable(cover, () => data.coverId, data.name);
       const coverBox = App.can("upload") ? coverWithPencil(cover, data) : cover;
       this.table = songTable(songs, {albumArtist: data.artist});
       const credits = new DiscogsCredits.Album(data.folderId || data.id, route);

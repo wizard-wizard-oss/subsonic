@@ -6,6 +6,19 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.37"
+  date: 2026-11-30
+  title: "La pochette en grand"
+  changes:
+    - "Sur la page d'un album, un clic sur la pochette l'affiche en grand. Le curseur prend la forme d'une loupe et la pochette grossit légèrement au survol. Échap ou un clic à côté referme."
+
+- version: "1.36"
+  date: 2026-11-30
+  title: "Albums à la file depuis leur pochette, et un rond rouge pour les nouveautés"
+  changes:
+    - "Chaque pochette d'album a un bouton « + » à côté de la flèche de lecture : il ajoute tout l'album à la fin de la file en cours, sans ouvrir sa page."
+    - "Quand une nouvelle version du site n'a pas encore été vue, un petit rond rouge apparaît sur votre photo de profil et à côté de « Versions » dans le menu du profil. Il disparaît dès que vous ouvrez la page des versions."
+
 - version: "1.35"
   date: 2026-11-30
   title: "Redécouvrir dans vos styles, et plus de compilations"

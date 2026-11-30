@@ -66,6 +66,8 @@ async function session(username, password) {
     assert.equal($(".desktop-top-start .brand").closest("a,button"),null);
     assert.ok($(".account-menu-panel #version-tag"));
     assert.equal($(".topbar>.version-tag"),null);
+    await until(()=>$("#version-tag").classList.contains("fresh"),"nouvelle version non vue dans le menu du profil");
+    assert.equal($("#account-notifications-badge").hidden,false,"rond rouge de l'avatar pour une nouvelle version");
     assert.equal($("#sidebar a[href='#/albums/newest']").textContent,"Bibliothèque");
     assert.ok(requests.some(request=>request.url.startsWith("/api/news/releases/radar?")));
     assert.equal((await alice("/api/recommendation/status")).unread,true);

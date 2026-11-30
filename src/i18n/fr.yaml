@@ -303,6 +303,7 @@ webapp:
     play_next: "Lire juste après le titre en cours"
     song_radio: "Radio de ce titre"
     play_named: "Lire l’album « {name} »"
+    queue_named: "Ajouter {name} à la file"
     play_album_next: "Lire l'album juste après"
     more: "Plus d'actions"
     disc: "Disque {number}"
@@ -661,6 +662,7 @@ webapp:
     network: "Connexion perdue pendant l'envoi"
   cover:
     edit: "Changer la pochette"
+    enlarge: "Voir la pochette en grand"
     title: "Changer la jaquette"
     artist: "Artiste"
     album: "Album"
