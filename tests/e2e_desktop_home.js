@@ -225,7 +225,7 @@ try {
   assert.deepEqual(names,["Zed <b>x</b>","Alpha","Mid"],"ordre du serveur conservé, titre en texte");
   assert.equal(row.querySelector("b"),null,"aucun HTML dans les titres");
   assert.equal(row.querySelector(".votes-home-artist").textContent,"Band 11");
-  assert.equal(row.querySelector("img.cover").getAttribute("src"),"/api/votes/cover?campaign=7&album=11");
+  assert.equal(row.querySelector("img.cover").getAttribute("src"),"/api/votes/cover?campaign=7&album=11&v=s11","l’album Subsonic dans l’adresse : pas de vieille pochette en cache");
   assert.equal(row.querySelector("a.votes-home-vote").getAttribute("href"),"#/votes/7");
   assert.equal(row.querySelector("a.votes-home-vote").textContent,"Voter");
   assert.ok(d.querySelector(".home-recent"),"le reste de l'accueil est là");

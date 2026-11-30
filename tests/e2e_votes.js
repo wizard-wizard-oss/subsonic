@@ -133,6 +133,9 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.deepEqual(top(), [a2], "l'album absent du brouillon est ignoré");
     assert.match($(".votes-top-item").textContent, /3 points/);
     assert.match($(".votes-top h2").textContent, /Mon top 3/);
+    // Un identifiant d'album réutilisé ne ressert pas la pochette d'un autre album depuis le cache.
+    assert.equal(card(a1).querySelector("img").getAttribute("src"),
+      "/api/votes/cover?campaign=" + current.id + "&album=" + a1 + "&v=al1");
     console.log("OK menu, brouillon filtré");
 
     // Navigateur partagé : un autre compte (sans vote enregistré) ne voit pas le brouillon du premier.
@@ -317,6 +320,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     $(".votes-admin-result button").click();
     await until(() => albumRows().length === 1, "album ajouté");
     assert.match(albumRows()[0].textContent, /Arrival/);
+    assert.match(albumRows()[0].querySelector("img").getAttribute("src"), /&v=al1$/, "même adresse de pochette dans l'admin");
     $(".votes-admin-result button").click();
     await delay(300);
     assert.equal(albumRows().length, 1, "pas de doublon");

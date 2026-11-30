@@ -26,11 +26,15 @@ const VotesUI = (() => {
 
   function clearDraft(campaignId) { App.local.remove(key(campaignId)); }
 
-  /** Pochette copiée dans la campagne (aucun appel à Subsonic) ; case vide si l'album n'en a pas. */
+  /** Pochette copiée dans la campagne (aucun appel à Subsonic) ; case vide si l'album n'en a pas. La seule adresse de
+      pochette du vote : `v` (l'album Subsonic) change l'adresse si un identifiant d'album en lice est réutilisé,
+      sans quoi le cache du navigateur (un jour) montrerait l'ancienne pochette. */
   function cover(campaignId, album, size) {
     const img = App.el("img.cover", {alt: "", loading: "lazy", width: size, height: size});
     const empty = () => { img.removeAttribute("src"); img.classList.add("empty"); };
-    if (album.hasCover) img.src = "/api/votes/cover?" + new URLSearchParams({campaign: campaignId, album: album.id});
+    if (album.hasCover) {
+      img.src = "/api/votes/cover?" + new URLSearchParams({campaign: campaignId, album: album.id, v: album.subsonicId});
+    }
     else empty();
     img.addEventListener("error", empty, {once: true});
     return img;
