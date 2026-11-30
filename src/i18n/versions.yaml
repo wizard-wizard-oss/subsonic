@@ -6,6 +6,14 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.37.5"
+  date: 2026-11-30
+  title: "« Parce que vous avez écouté… » part de l’album, pas du titre"
+  changes:
+    - "Les rangées « Parce que vous avez écouté… » partent de l’album écouté et non plus du dernier titre : elles ne changent plus à chaque morceau d’une compilation, qui est présentée sous son artiste d’album."
+    - "Quand un album écouté ne donne aucune suggestion (titres sans style, artiste inconnu), l’accueil passe à l’album écouté suivant au lieu de laisser la rangée disparaître."
+    - "Quand le style exact d’un album compte peu d’albums, la rangée se complète avec les styles voisins de la même famille (par exemple les autres styles soul)."
+
 - version: "1.37.4"
   date: 2026-11-30
   title: "Vos anciennes écoutes restent visibles"
