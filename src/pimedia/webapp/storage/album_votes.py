@@ -128,6 +128,11 @@ class AlbumVotesRepository:
                              "ORDER BY id", (campaign_id,))
         return [CampaignAlbum.from_row(row) for row in rows]
 
+    def album_ids(self, campaign_id):
+        """Identifiants des albums de la campagne, par ordre croissant (aucune autre colonne, aucune pochette)."""
+        return [row[0] for row in self.db.query("SELECT id FROM vote_campaign_albums WHERE campaign_id = ? ORDER BY id",
+                                                (campaign_id,))]
+
     def cover(self, campaign_id, album_id):
         row = self.db.one("SELECT cover FROM vote_campaign_albums WHERE campaign_id = ? AND id = ?",
                           (campaign_id, album_id))

@@ -10,10 +10,12 @@ ADD_FOUND_BODY_LIMIT = FIND_CAP * 128
 
 
 def id_list(request, name):
-    """Identifiants séparés par des virgules (`ids=4,7`) ; None si le paramètre est absent, ValueError (400) si l'un
-    n'est pas un nombre."""
-    value = request.param(name)
-    return [int(part) for part in value.split(",")] if value else None
+    """Identifiants séparés par des virgules (`ids=4,7`) ; None si le paramètre est absent, liste vide s'il est vide,
+    ValueError (400) si l'un n'est pas un nombre."""
+    value = request.param(name, None)
+    if value is None:
+        return None
+    return [int(part) for part in value.split(",")] if value else []
 
 
 def page_start(request):
@@ -37,7 +39,7 @@ class AlbumVotesController:
                                     request.param("q"), id_list(request, "ids")).to_api())
 
     def results(self, request, user):
-        return ok(self.votes.results(user, int_param(request, "id", strict=True)).to_api())
+        return ok(self.votes.results(user, int_param(request, "id", strict=True), page_start(request)).to_api())
 
     def cover(self, request, user):
         image = self.votes.cover(user, int_param(request, "campaign", strict=True), int_param(request, "album", strict=True))

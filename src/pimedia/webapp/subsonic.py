@@ -1,4 +1,5 @@
 """Appels au serveur Subsonic au nom d'un utilisateur du site (son propre jeton : ses étoiles, ses favoris)."""
+import http.client
 import json
 import urllib.error
 import urllib.parse
@@ -20,6 +21,10 @@ class SubsonicError(Exception):
     def __init__(self, code, message=""):
         super().__init__(message or str(code))
         self.code = code
+
+
+# Ce que lève la lecture du corps d'une réponse coupée ou interrompue (OSError, ou HTTPException comme IncompleteRead).
+BODY_READ_ERRORS = (OSError, http.client.HTTPException)
 
 
 class SubsonicUnreachable(Exception):

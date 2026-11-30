@@ -218,6 +218,35 @@ class AlbumVotesPagesHttpTest(VotesCase):
         self.assertEqual(self.bob.post_json("/api/votes/admin/add-found", add, csrf=False).status, 403)
         self.assertEqual(self.bob.get(reads[0]).status, 200)
 
+    def test_empty_ids_parameter_means_an_empty_list_not_page_mode(self):
+        base = "/api/votes/albums?campaign=%d" % self.campaign
+        empty = self.bob.get(base + "&ids=").json()
+        self.assertEqual(([], 0, 0), (empty["albums"], empty["total"], empty["offset"]))
+        self.assertEqual(3, len(self.bob.get(base).json()["albums"]))
+
+    def test_results_are_paged_and_offset_is_strict(self):
+        self.bulk(37)
+        self.alice.post_json("/api/votes/admin/close", dict(id=self.campaign))
+        base = "/api/votes/results?id=%d" % self.campaign
+        first, last = self.bob.get(base).json(), self.bob.get(base + "&offset=20").json()
+        self.assertEqual((40, 0, 20, 20), (first["total"], first["offset"], first["pageSize"], len(first["standings"])))
+        self.assertEqual((20, 20, 21), (len(last["standings"]), last["offset"], last["standings"][0]["rank"]))
+        for path in (base + "&offset=abc", base + "&offset=-1", base + "&offset=41", base + "&offset=%C2%B2",
+                     base + "&offset=1.5"):
+            with self.subTest(path=path):
+                self.assertEqual(400, self.bob.get(path).status)
+
+    def test_hidden_results_show_no_standings_whatever_the_offset(self):
+        self.bob.post_json("/api/votes/ballot", dict(campaignId=self.campaign, albumIds=self.albums))
+        for offset in (0, 1, 10 ** 12):
+            hidden = self.bob.get("/api/votes/results?id=%d&offset=%d" % (self.campaign, offset)).json()
+            self.assertEqual((False, []), (hidden["visible"], hidden["standings"]))
+
+    def test_home_vote_row_has_album_count(self):
+        self.bulk(57)
+        home = self.bob.get("/api/home/votes").json()
+        self.assertEqual(("vote", 30, 60), (home["kind"], len(home["candidates"]), home["albumCount"]))
+
     def test_invalid_integers_are_a_400_never_a_500(self):
         base = "/api/votes/albums?campaign=%d" % self.campaign
         find = "/api/votes/admin/find?campaign=%d&genre=Pop" % self.campaign

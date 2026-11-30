@@ -101,7 +101,7 @@ class CampaignAdmin:
             campaign = self.lookup.existing(campaign_id)
             if self.repository.ballot_count(campaign.id):
                 raise AlbumVoteError("votes.albums_locked")
-            if self.lookup.status(campaign) in ACTIVE and len(self.repository.albums(campaign.id)) <= campaign.top_size:
+            if self.lookup.status(campaign) in ACTIVE and self.repository.album_count(campaign.id) <= campaign.top_size:
                 raise AlbumVoteError("votes.not_enough_albums", count=campaign.top_size)
             return is_identity(album_id) and self.repository.remove_album(campaign.id, album_id)
 
@@ -162,7 +162,7 @@ class CampaignAdmin:
             raise AlbumVoteError("votes.already_open", campaign=other.title)
 
     def _check_enough_albums(self, campaign_id, top_size):
-        if len(self.repository.albums(campaign_id)) < top_size:
+        if self.repository.album_count(campaign_id) < top_size:
             raise AlbumVoteError("votes.not_enough_albums", count=top_size)
 
     def _check_room(self, campaign_id, wanted):

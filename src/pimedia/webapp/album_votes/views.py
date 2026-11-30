@@ -1,7 +1,7 @@
 """Entités de lecture du vote annuel, renvoyées par le service : page de vote, résultats, éditions, accueil."""
 from dataclasses import dataclass
 
-from .entities import ALBUMS_PAGE, FIND_PAGE, Ballot, Campaign, CampaignAlbum, limits_api
+from .entities import ALBUMS_PAGE, FIND_PAGE, RESULTS_PAGE, Ballot, Campaign, CampaignAlbum, limits_api
 from .rules import Standing, points
 
 
@@ -60,16 +60,20 @@ class RankedAlbum:
 
 @dataclass(frozen=True)
 class Results:
-    """Classement ; `visible` False (résultats « à la clôture ») : aucun classement, seulement le nombre de votants."""
+    """Une page du classement ; `visible` False (résultats « à la clôture ») : aucun classement, seulement le nombre
+    de votants."""
     campaign: Campaign
     status: str
     visible: bool
     voters: int
-    standings: tuple = ()  # RankedAlbum, du premier au dernier
+    standings: tuple = ()  # RankedAlbum de la page, du mieux classé au moins bien
+    total: int = 0  # albums classés (0 si le classement est masqué)
+    offset: int = 0
 
     def to_api(self):
         return dict(campaign=self.campaign.to_api(), status=self.status, visible=self.visible, voters=self.voters,
-                    standings=[ranked.to_api() for ranked in self.standings])
+                    standings=[ranked.to_api() for ranked in self.standings], total=self.total, offset=self.offset,
+                    pageSize=RESULTS_PAGE)
 
 
 @dataclass(frozen=True)
@@ -98,12 +102,13 @@ class HomeState:
     campaign: Campaign | None = None
     days_left: int | None = None  # jours de vote restants, aujourd'hui compris
     voters: int = 0
-    candidates: tuple = ()  # albums en lice, ordre mélangé (kind = vote)
+    candidates: tuple = ()  # au plus HOME_CANDIDATES albums en lice, ordre mélangé (kind = vote)
+    album_count: int = 0  # albums en lice au total (kind = vote)
     winner: CampaignAlbum | None = None  # n°1 (kind = closed)
 
     def to_api(self):
         return dict(kind=self.kind, campaign=api_or_none(self.campaign), daysLeft=self.days_left, voters=self.voters,
-                    candidates=[album.to_api() for album in self.candidates], winner=api_or_none(self.winner))
+                    candidates=[album.to_api() for album in self.candidates], albumCount=self.album_count, winner=api_or_none(self.winner))
 
 
 @dataclass(frozen=True)

@@ -9,8 +9,9 @@ from zoneinfo import ZoneInfo
 
 from pimedia.storage.database import Database
 from pimedia.shared.text import normalize
-from pimedia.webapp.album_votes.entities import (ALBUMS_PAGE, COVER_MAX_BYTES, FIND_TEXT_MAX, MAX_ALBUMS,
-                                                 RECENT_CLOSED_DAYS, TITLE_MAX, AlbumDraftRow)
+from pimedia.webapp.album_votes.entities import (ALBUMS_PAGE, COVER_MAX_BYTES, FIND_TEXT_MAX,
+                                                 HOME_CANDIDATES, MAX_ALBUMS, RECENT_CLOSED_DAYS,
+                                                 RESULTS_PAGE, TITLE_MAX, AlbumDraftRow)
 from pimedia.webapp.album_votes.service import AlbumVotes
 from pimedia.webapp.controllers.replies import error_reply
 from pimedia.webapp.errors import AlbumVoteError, Forbidden
@@ -443,6 +444,74 @@ class AlbumVotesServiceTest(unittest.TestCase):
             orders.add(tuple(order(self.bob)))
         self.assertGreater(len(orders), 1)
         self.assertNotEqual(album_ids, morning)
+
+    # --- classement paginé et accueil limité ---
+    def ranked_campaign(self, extra):
+        """Campagne close : Arrival a 1 vote n°1 ; `extra` albums sans vote la complètent."""
+        campaign, (arrival, waterloo, post) = self.open_campaign()
+        self.fill(campaign.id, extra)
+        self.votes.vote(self.bob, campaign.id, [arrival, post, waterloo])
+        self.votes.close(self.alice, campaign.id)
+        return campaign, (arrival, waterloo, post)
+
+    def test_results_are_paged_with_total(self):
+        campaign, (arrival, waterloo, post) = self.ranked_campaign(37)
+        first = self.votes.results(self.bob, campaign.id).to_api()
+        self.assertEqual((40, 0, RESULTS_PAGE, RESULTS_PAGE), (first["total"], first["offset"], first["pageSize"],
+                                                              len(first["standings"])))
+        self.assertEqual([1, 2, 3], [s["rank"] for s in first["standings"][:3]])
+        self.assertEqual([arrival, post, waterloo], [s["album"]["id"] for s in first["standings"][:3]])
+        last = self.votes.results(self.bob, campaign.id, 20).to_api()
+        self.assertEqual((20, 20, 21, 40), (len(last["standings"]), last["offset"], last["standings"][0]["rank"],
+                                            last["standings"][-1]["rank"]))
+        self.assertEqual([], self.votes.results(self.bob, campaign.id, 40).to_api()["standings"])
+        for offset in (-1, 41, 10 ** 30, True, "0", None, 1.5):
+            with self.subTest(offset=offset):
+                self.assert_refused("votes.offset_invalid", lambda: self.votes.results(self.bob, campaign.id, offset))
+
+    def test_results_albums_without_votes_come_last(self):
+        campaign, (arrival, waterloo, post) = self.ranked_campaign(3)
+        standings = self.votes.results(self.bob, campaign.id).to_api()["standings"]
+        self.assertEqual([arrival, post, waterloo], [s["album"]["id"] for s in standings[:3]])
+        self.assertEqual([0, 0, 0], [s["points"] for s in standings[3:]])
+        self.assertEqual([0, 0, 0], [s["voters"] for s in standings[3:]])
+
+    def test_results_offset_for_hidden_results_leaks_nothing(self):
+        campaign, _ = self.ranked_campaign(37)
+        self.votes.reopen(self.alice, campaign.id, "2027-12-31")
+        for offset in (0, 20, 40, 10 ** 30):
+            with self.subTest(offset=offset):
+                hidden = self.votes.results(self.bob, campaign.id, offset).to_api()
+                self.assertEqual((False, []), (hidden["visible"], hidden["standings"]))
+                self.assertEqual(1, hidden["voters"])
+        self.assertEqual(20, len(self.votes.results(self.alice, campaign.id, 20).to_api()["standings"]))
+
+    def test_home_vote_state_limits_candidates_and_gives_album_count(self):
+        campaign, _ = self.open_campaign()
+        self.fill(campaign.id, 97)
+        invitation = self.votes.home(self.bob).to_api()
+        self.assertEqual((HOME_CANDIDATES, 100, "vote"), (len(invitation["candidates"]), invitation["albumCount"],
+                                                          invitation["kind"]))
+        self.assertEqual(HOME_CANDIDATES, len({album["id"] for album in invitation["candidates"]}))
+        self.assertEqual({"id", "subsonicId", "title", "artist", "year", "hasCover"}, set(invitation["candidates"][0]))
+        self.votes.vote(self.bob, campaign.id, [album.id for album in self.repository.albums(campaign.id)][:3])
+        self.assertEqual(0, self.votes.home(self.bob).to_api()["albumCount"])      # déjà voté : pas de rangée
+        self.day("2027-01-01")
+        self.assertEqual(0, self.votes.home(self.bob).to_api()["albumCount"])
+
+    def test_vote_reads_only_the_ballot_albums(self):
+        campaign, (a, b, c) = self.open_campaign()
+        self.fill(campaign.id, 50)
+        self.repository.albums = None                       # lire tous les albums casserait ici
+        self.votes.vote(self.bob, campaign.id, [a, b, c])
+        self.assert_refused("votes.ballot_unknown_album", lambda: self.votes.vote(self.bob, campaign.id, [a, b, 99999]))
+        self.assertEqual(53, self.repository.album_count(campaign.id))
+
+    def test_album_counts_do_not_read_every_album(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_album(self.alice, campaign.id, "al1")
+        self.repository.albums = None
+        self.assert_refused("votes.not_enough_albums", lambda: self.votes.open(self.alice, campaign.id))
 
     # --- recherche d'albums par filtres et import en bloc ---
     def fill(self, campaign_id, count):
