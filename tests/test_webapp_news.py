@@ -51,6 +51,16 @@ def numbered_feed(count):
 
 
 class FeedReadingTest(unittest.TestCase):
+    def test_publication_date_wins_over_update_regardless_of_xml_order(self):
+        for dates in (
+            '<updated>2026-11-28T12:00:00Z</updated><published>2026-10-20T08:00:00Z</published>',
+            '<date>2026-11-28T12:00:00Z</date><pubDate>Tue, 20 Oct 2026 08:00:00 +0000</pubDate>',
+            '<published>invalid</published><date>2026-10-20T08:00:00Z</date>',
+        ):
+            with self.subTest(dates=dates):
+                feed = ATOM.replace(b'<published>2026-10-20T08:00:00Z</published>', dates.encode())
+                self.assertEqual(parse_articles(feed)['articles'][0]['date'], 1792483200)
+
     def test_rss_with_undeclared_prefixes(self):
         feed = parse_articles(RSS)
         self.assertEqual((feed["title"], feed["site"]), ("Webzine", "https://webzine.example/"))
@@ -133,6 +143,56 @@ class NewsHttpTest(WebAppTestCase):
         self.assertEqual(about("Bjork"), ["https://webzine.example/bjork", "https://atom.example/post"])
         self.assertEqual(about("Personne"), [])
         self.assertEqual(bob.get("/api/news/artist?name=").status, 400)
+
+    def test_new_feed_is_interleaved_by_publication_across_pages(self):
+        bob = self.client("bob", "pw2")
+        self.add(bob, "webzine.example")
+        entries = ''.join(
+            '<entry><title>Bjork %d</title><link href="https://atom.example/%d"/>'
+            '<updated>2026-11-28T12:00:00Z</updated><published>%s</published></entry>' % (i, i, date)
+            for i, date in enumerate(['2026-10-25T12:00:00Z'] * 42 + ['2026-10-23T12:00:00Z']))
+        self.sites.pages['https://atom.example/feed'] = ('<feed><title>Atom</title>' + entries + '</feed>').encode()
+        self.add(bob, 'https://atom.example/feed')
+        first = bob.get('/api/news').json()
+        last = first['articles'][-1]
+        rest = bob.get('/api/news?beforeDate=%d&beforeId=%d' % (last['publishedAt'], last['id'])).json()
+        articles = first['articles'] + rest['articles']
+        self.assertTrue(first['more'])
+        self.assertFalse(rest['more'])
+        self.assertEqual(len({a['id'] for a in articles}), 46)
+        self.assertEqual([a['feed'] for a in articles], ['Webzine'] + ['Atom'] * 42 + ['Webzine'] * 2 + ['Atom'])
+        keys = [(a['publishedAt'], a['id']) for a in articles]
+        self.assertEqual(keys, sorted(keys, reverse=True))
+
+    def test_refresh_repairs_stored_dates_without_recreating_articles(self):
+        bob = self.client('bob', 'pw2')
+        self.add(bob, 'webzine.example')
+        atom = self.add(bob, 'https://atom.example/feed').json()['feed']
+        repository = self.app.news.repository
+        article = bob.get('/api/news?feed=%d' % atom['id']).json()['articles'][0]
+        original = repository.article(article['id'])
+        repository.db.execute('UPDATE news_articles SET published_at = ? WHERE id = ?', (2000000000, original.id))
+        self.assertEqual(self.app.news.refresh(), 0)
+        repaired = repository.article(original.id)
+        self.assertEqual(repaired.published_at, 1792483200)
+        self.assertEqual(repaired.link, original.link)
+        self.assertEqual(bob.get('/api/news').json()['articles'][-1]['id'], original.id)
+
+    def test_undated_articles_do_not_get_the_import_date(self):
+        bob = self.client('bob', 'pw2')
+        self.add(bob, 'webzine.example')
+        self.sites.pages['https://atom.example/feed'] = ATOM.replace(b'<published>2026-10-20T08:00:00Z</published>', b'')
+        self.add(bob, 'https://atom.example/feed')
+        articles = bob.get('/api/news').json()['articles']
+        self.assertEqual((articles[-1]['feed'], articles[-1]['publishedAt']), ('Blog Atom', 0))
+
+    def test_refresh_without_a_date_preserves_a_known_publication(self):
+        bob = self.client('bob', 'pw2')
+        self.add(bob, 'https://atom.example/feed')
+        before = bob.get('/api/news').json()['articles'][0]
+        self.sites.pages['https://atom.example/feed'] = ATOM.replace(b'<published>2026-10-20T08:00:00Z</published>', b'')
+        self.assertEqual(self.app.news.refresh(), 0)
+        self.assertEqual(bob.get('/api/news').json()['articles'][0], before)
 
     def test_one_feed_and_more(self):
         self.sites.pages["https://many.example/feed"] = numbered_feed(45)

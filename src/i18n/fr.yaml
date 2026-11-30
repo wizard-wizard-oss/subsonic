@@ -1688,6 +1688,7 @@ webapp:
     manage: "Ajouter un flux"
     read: "Lire l’article"
     image_missing: "{source}"
+    date_unknown: "Date inconnue"
     all: "Tout"
     add_placeholder: "Adresse d'un webzine ou de son flux RSS"
     add: "Ajouter"

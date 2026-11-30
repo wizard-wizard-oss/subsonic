@@ -8,6 +8,7 @@ const News = (() => {
   const el = App.el, t = App.t;
 
   function articleDate(epoch) {
+    if (!epoch) return t("news.date_unknown");
     return new Date(epoch * 1000).toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"});
   }
 
@@ -138,17 +139,29 @@ const News = (() => {
       const button = el("button.primary", {type: "submit", text: t("news.add")});
       return el("form.news-add", {onsubmit: async event => {
         event.preventDefault();
+        const list = this.list, route = this.route;
         button.disabled = true;
         App.toast(t("news.adding"));
         try {
           const feed = (await App.api.post("/api/news/feed/add", {address: input.value})).feed;
           App.toast(t("news.added", {title: feed.title}));
-          location.hash = "#/news/" + feed.id;
+          if (this.list !== list || route.stale) return;
+          input.value = "";
+          if (this.feedId) location.hash = "#/news";
+          else await this.refreshFeeds();
         } catch (error) {
           App.toast(App.errorText(error), "error");
         }
         button.disabled = false;
       }}, input, button);
+    },
+
+    async refreshFeeds() {
+      const list = this.list, route = this.route;
+      const feeds = await App.api.get("/api/news/feeds");
+      if (this.list !== list || route.stale) return;
+      list.parentElement.querySelector(".news-feeds").replaceWith(this.feedChips(feeds.feeds));
+      await this.refreshArticles();
     },
 
     async setShown(feed, shown) {

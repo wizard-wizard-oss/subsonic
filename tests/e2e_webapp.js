@@ -1225,8 +1225,8 @@ function makeEventSource(jar) {
   check("actualité : flux de départ, seul l'admin les retire", !$(".news-remove"));
   $(".news-address").value = "webzine.example";
   $(".news-add button").click();
-  check("actualité : site ajouté, son flux trouvé et lu", await until(() => /^#\/news\/\d+$/.test(w.location.hash) &&
-        $$(".news-article").length === 3) && $(".news-feed.on a").textContent === "Webzine");
+  check("actualité : site ajouté au fil commun, son flux trouvé et lu", await until(() => w.location.hash === "#/news" &&
+        $$(".news-article").length === 3) && $(".news-feed.on a").textContent === "Tout");
   const firstArticle = $(".news-article .news-link");
   check("actualité : lien vers le webzine, nouvel onglet", firstArticle.getAttribute("href") === "https://webzine.example/fontaines" &&
         firstArticle.target === "_blank" && firstArticle.rel === "noopener noreferrer" &&

@@ -7,12 +7,22 @@ image du flux au format paysage, webzine, date, titre et deux lignes de résumé
 chez le webzine dans un nouvel onglet. Image absente ou cassée : le nom du journal conserve sa place.
 La même carte, plus compacte, accompagne la section « Dans la presse » des artistes.
 
+Correctif 1.31.1 : le fil « Tout » mélange les sources par date de publication, y compris entre les pages.
+La priorité des dates est explicite : `pubDate`, `published`, `date`, puis `updated` en dernier recours,
+indépendamment de leur ordre dans le XML. Une date illisible laisse essayer la suivante.
+Une relecture corrige la date des articles déjà connus sans changer leur identifiant ; l'absence de date
+ne remplace pas une date connue. Les nouveaux articles sans date ont la valeur technique zéro, sont placés
+après les articles datés et affichent « Date inconnue », sans utiliser la date d'import.
+Après un ajout depuis « Tout », les pastilles et les pages déjà chargées sont actualisées sur place ;
+le formulaire, son état ouvert et les commandes sont conservés. Depuis un flux précis, l'ajout revient à « Tout ».
+Les anciennes dates ne peuvent être réparées que si l'article est encore fourni avec une date lisible par son flux.
+
 Les images sont extraites de Media RSS, des pièces jointes image et du HTML RSS/Atom, sans visiter les articles.
 Elles passent par un relais authentifié lié à l'identifiant de l'article, sans URL arbitraire fournie au navigateur
 ni élargissement de la CSP. HTTP commun : adresses publiques et redirections contrôlées, formats JPEG/PNG/WebP/GIF
 reconnus par leurs octets, 4 Mio au plus par image, cache mémoire de 16 Mio / 64 images pendant une heure et chargement paresseux.
 La migration 33 ajoute seulement `image_url`. La prochaine lecture enrichit les articles encore présents dans leurs
-flux sans changer leur identifiant ni leur date. Les articles plus anciens gardent le repli textuel.
+flux sans changer leur identifiant. Les articles plus anciens gardent le repli textuel.
 
 La 1.25 sépare Webzines et Sorties (`#/news/releases`) dans le menu de gauche. Les deux onglets de la page sont
 masqués sur ordinateur ; l’accueil montre aussi une rangée du radar des sorties existant. `e2e_desktop_page.js`
@@ -60,6 +70,13 @@ Routes : `GET /api/news[?feed=&beforeDate=&beforeId=]`, `GET /api/news/feeds`, `
 `test_news_images.py` couvre les formats de flux, les adresses refusées, le relais authentifié, le cache borné,
 la reprise des articles existants et la migration depuis une base 32 remplie. `e2e_news_cards.js` couvre les images
 cassées, les textes sûrs, la pagination et le maintien des commandes lors du masquage d'un flux.
+Ces tests couvrent aussi la priorité des dates, le mélange d'un nouveau flux avec les sources existantes sur
+deux pages (dates égales comprises), la réparation des dates gardées, les articles sans date et l'ajout sans
+quitter « Tout » ni perdre le formulaire ouvert.
+La 1.31.1 a été publiée le 29/11/2026 : service sain, code et ressources HTTPS conformes à l'instantané,
+base au schéma 33 intègre ; la première page consultée en lecture seule contient 40 articles de quatre sources.
+Sources et tests réintégrés au dépôt le 30/11/2026 : 45 tests ciblés, puis 1 145 tests Python et 28 parcours
+jsdom passent dans Docker avec les sélections 1.32. Les fichiers applicatifs correspondent à la production.
 
 ## N'existe pas / pas vérifié
 - Pas de recherche dans les archives des webzines (API WordPress `wp-json/wp/v2/posts?search=`, recherche en RSS

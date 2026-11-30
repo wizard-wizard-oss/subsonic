@@ -18,6 +18,27 @@ Calculs réels en lecture seule sur le compte témoin et le compte avec historiq
 au-delà de vingt albums (32/32 et 33/36), suite encore disponible, renouvellement d’une seule rangée et absence
 de doublons. Aucun favori, playlist, fichier musical ou historique réel modifié par les contrôles.
 
+## Correctif RSS 1.31.1 publié (29/11/2026)
+
+Publication autorisée par l'utilisateur : cinq fichiers applicatifs copiés depuis l'instantané testé,
+après comparaison des 353 fichiers de production avec la 1.31. Aucune configuration ni migration modifiée.
+Les 1 133 tests Python ont été exécutés : un seul échec de montage (`compose.yaml` absent dans le
+conteneur de test), résolu par un montage en lecture seule et un nouveau passage du test concerné.
+Les 28 parcours jsdom passent. Cette publication initiale avait précédé la PR.
+
+Sauvegarde cohérente code/configuration/SQLite, schéma 33, intégrité et clés étrangères vérifiées :
+`../pimedia-backups/pre-1.31.1-20261128T233441Z/`. Image de retour arrière :
+`pimedia-web:pre-1.31.1-20261128T233441Z`. Le retour au code précédent peut conserver la base courante.
+Image publiée `4344ac37129a` ; HTTPS 1.31.1, service sain, 353 fichiers applicatifs et 91 scripts/styles
+conformes à l'instantané testé ; `.env` et Compose inchangés. Première page : 40 articles, quatre sources.
+La relecture des flux au démarrage peut corriger les dates des articles encore disponibles.
+Rotation exécutée après publication : quatre instantanés conservés, la sauvegarde avant 1.29 retirée.
+
+Synchronisation Git du 30/11/2026 : les sources et tests du correctif publié sont réintégrés au dépôt avec
+leur documentation. Les 355 fichiers de la 1.32 restent conformes à l’instantané livré. Suite complète Docker
+verte : 1 145 tests Python et 28 parcours jsdom. La correction de date du jeu de test des sorties est isolée
+dans la PR 19. Cette synchronisation du dépôt ne demande aucune nouvelle bascule du service.
+
 ## Conservation des sauvegardes (28/11/2026)
 
 Décision utilisateur : **quatre instantanés SQLite maximum au total**, sauvegardes manuelles comprises,
