@@ -8,7 +8,10 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pimedia.storage.database import Database
-from pimedia.webapp.album_votes.entities import RECENT_CLOSED_DAYS, TITLE_MAX
+from pimedia.shared.text import normalize
+from pimedia.webapp.album_votes.entities import (ALBUMS_PAGE, COVER_MAX_BYTES, FIND_TEXT_MAX,
+                                                 HOME_CANDIDATES, MAX_ALBUMS, RECENT_CLOSED_DAYS,
+                                                 RESULTS_PAGE, TITLE_MAX, AlbumDraftRow)
 from pimedia.webapp.album_votes.service import AlbumVotes
 from pimedia.webapp.controllers.replies import error_reply
 from pimedia.webapp.errors import AlbumVoteError, Forbidden
@@ -68,7 +71,7 @@ class AlbumVotesServiceTest(unittest.TestCase):
                            c["status"]) for c in editions])
         draft = editions[0]["id"]
         view = self.votes.campaign(self.alice, draft).to_api()
-        self.assertEqual(("draft", [], 0), (view["status"], view["albums"], view["voters"]))
+        self.assertEqual(("draft", 0, 0), (view["status"], view["albumCount"], view["voters"]))
         self.assertIsNone(self.votes.campaign(self.bob).to_api()["campaign"])
         self.assertEqual([], self.votes.editions(self.bob, None).to_api()["campaigns"])
         with self.assertRaises(AlbumVoteError):
@@ -129,8 +132,30 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.fake.api_getCoverArt = lambda h, p: h.reply(500, b"panne", "text/plain")
         campaign = self.votes.create(self.alice, FIELDS)
         album = self.votes.add_album(self.alice, campaign.id, "al3")
-        self.assertEqual(("Post", "Björk", False), (album.title, album.artist, album.has_cover))
-        self.assertIsNone(self.votes.cover(self.alice, campaign.id, album.id))
+        # pas de vignette copiée, mais l'identifiant de pochette Subsonic est gardé (lue à la première demande)
+        self.assertEqual(("Post", "Björk", True, "al3"), (album.title, album.artist, album.has_cover, album.cover_ref))
+        self.assertIsNone(self.repository.cover(campaign.id, album.id))
+
+    def test_add_album_sets_cover_ref_sort_and_search_keys(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        for ident in ("al3", "al2", "al1"):
+            self.votes.add_album(self.alice, campaign.id, ident)
+        page = self.repository.albums_page(campaign.id, 0, 10)
+        self.assertEqual(["Arrival", "Waterloo", "Post"], [album.title for album in page])   # ABBA, puis Björk
+        self.assertEqual(["al1", "al2", "al3"], [album.cover_ref for album in page])
+        searched = self.repository.albums_page(campaign.id, 0, 10, normalize("Björk"))
+        self.assertEqual(["Post"], [album.title for album in searched])
+        self.assertEqual(["Waterloo"], [a.title for a in self.repository.albums_page(campaign.id, 0, 10, "waterl")])
+
+    def test_add_album_respects_the_album_cap(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.fill(campaign.id, MAX_ALBUMS - 1)
+        self.votes.add_album(self.alice, campaign.id, "al1")
+        self.assertEqual("al1", self.votes.add_album(self.alice, campaign.id, "al1").subsonic_id)   # déjà là : permis
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.add_album(self.alice, campaign.id, "al2")
+        self.assertEqual(("votes.too_many_albums", {"free": 0}), (refused.exception.code, refused.exception.params))
+        self.assertEqual(MAX_ALBUMS, self.repository.album_count(campaign.id))
 
     def test_open_needs_enough_albums(self):
         campaign = self.votes.create(self.alice, FIELDS)
@@ -358,7 +383,8 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.assertEqual((campaign.id, "open", [c, a, b], 1, [3, 5, 10]),
                          (view["campaign"]["id"], view["status"], view["ballot"]["albumIds"], view["voters"],
                           view["limits"]["topSizes"]))
-        self.assertEqual(["Arrival", "Waterloo", "Post"], [album["title"] for album in view["albums"]])
+        self.assertEqual(["Arrival", "Waterloo", "Post"],
+                         [album.title for album in self.votes.albums(self.bob, campaign.id, 0, "", None).albums])
         self.assertIsNone(self.votes.campaign(self.alice).to_api()["ballot"])
         self.day("2027-01-01")
         self.votes.create(self.alice, dict(FIELDS, title="Brouillon suivant"))
@@ -418,6 +444,307 @@ class AlbumVotesServiceTest(unittest.TestCase):
             orders.add(tuple(order(self.bob)))
         self.assertGreater(len(orders), 1)
         self.assertNotEqual(album_ids, morning)
+
+    # --- classement paginé et accueil limité ---
+    def ranked_campaign(self, extra):
+        """Campagne close : Arrival a 1 vote n°1 ; `extra` albums sans vote la complètent."""
+        campaign, (arrival, waterloo, post) = self.open_campaign()
+        self.fill(campaign.id, extra)
+        self.votes.vote(self.bob, campaign.id, [arrival, post, waterloo])
+        self.votes.close(self.alice, campaign.id)
+        return campaign, (arrival, waterloo, post)
+
+    def test_results_are_paged_with_total(self):
+        campaign, (arrival, waterloo, post) = self.ranked_campaign(37)
+        first = self.votes.results(self.bob, campaign.id).to_api()
+        self.assertEqual((40, 0, RESULTS_PAGE, RESULTS_PAGE), (first["total"], first["offset"], first["pageSize"],
+                                                              len(first["standings"])))
+        self.assertEqual([1, 2, 3], [s["rank"] for s in first["standings"][:3]])
+        self.assertEqual([arrival, post, waterloo], [s["album"]["id"] for s in first["standings"][:3]])
+        last = self.votes.results(self.bob, campaign.id, 20).to_api()
+        self.assertEqual((20, 20, 21, 40), (len(last["standings"]), last["offset"], last["standings"][0]["rank"],
+                                            last["standings"][-1]["rank"]))
+        self.assertEqual([], self.votes.results(self.bob, campaign.id, 40).to_api()["standings"])
+        for offset in (-1, 41, 10 ** 30, True, "0", None, 1.5):
+            with self.subTest(offset=offset):
+                self.assert_refused("votes.offset_invalid", lambda: self.votes.results(self.bob, campaign.id, offset))
+
+    def test_results_albums_without_votes_come_last(self):
+        campaign, (arrival, waterloo, post) = self.ranked_campaign(3)
+        standings = self.votes.results(self.bob, campaign.id).to_api()["standings"]
+        self.assertEqual([arrival, post, waterloo], [s["album"]["id"] for s in standings[:3]])
+        self.assertEqual([0, 0, 0], [s["points"] for s in standings[3:]])
+        self.assertEqual([0, 0, 0], [s["voters"] for s in standings[3:]])
+
+    def test_results_offset_for_hidden_results_leaks_nothing(self):
+        campaign, _ = self.ranked_campaign(37)
+        self.votes.reopen(self.alice, campaign.id, "2027-12-31")
+        for offset in (0, 20, 40, 10 ** 30):
+            with self.subTest(offset=offset):
+                hidden = self.votes.results(self.bob, campaign.id, offset).to_api()
+                self.assertEqual((False, []), (hidden["visible"], hidden["standings"]))
+                self.assertEqual(1, hidden["voters"])
+        self.assertEqual(20, len(self.votes.results(self.alice, campaign.id, 20).to_api()["standings"]))
+
+    def test_home_vote_state_limits_candidates_and_gives_album_count(self):
+        campaign, _ = self.open_campaign()
+        self.fill(campaign.id, 97)
+        invitation = self.votes.home(self.bob).to_api()
+        self.assertEqual((HOME_CANDIDATES, 100, "vote"), (len(invitation["candidates"]), invitation["albumCount"],
+                                                          invitation["kind"]))
+        self.assertEqual(HOME_CANDIDATES, len({album["id"] for album in invitation["candidates"]}))
+        self.assertEqual({"id", "subsonicId", "title", "artist", "year", "hasCover"}, set(invitation["candidates"][0]))
+        self.votes.vote(self.bob, campaign.id, [album.id for album in self.repository.albums(campaign.id)][:3])
+        self.assertEqual(0, self.votes.home(self.bob).to_api()["albumCount"])      # déjà voté : pas de rangée
+        self.day("2027-01-01")
+        self.assertEqual(0, self.votes.home(self.bob).to_api()["albumCount"])
+
+    def test_vote_reads_only_the_ballot_albums(self):
+        campaign, (a, b, c) = self.open_campaign()
+        self.fill(campaign.id, 50)
+        self.repository.albums = None                       # lire tous les albums casserait ici
+        self.votes.vote(self.bob, campaign.id, [a, b, c])
+        self.assert_refused("votes.ballot_unknown_album", lambda: self.votes.vote(self.bob, campaign.id, [a, b, 99999]))
+        self.assertEqual(53, self.repository.album_count(campaign.id))
+
+    def test_album_counts_do_not_read_every_album(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_album(self.alice, campaign.id, "al1")
+        self.repository.albums = None
+        self.assert_refused("votes.not_enough_albums", lambda: self.votes.open(self.alice, campaign.id))
+
+    # --- recherche d'albums par filtres et import en bloc ---
+    def fill(self, campaign_id, count):
+        self.repository.add_albums_bulk(campaign_id, [AlbumDraftRow("x%d" % i, "Album %d" % i, "Artiste", 2026, "",
+                                                                    "artiste %d" % i, "album%d artiste" % i)
+                                                      for i in range(count)])
+
+    def test_find_marks_albums_already_in_campaign(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_album(self.alice, campaign.id, "al2")
+        page = self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, 0).to_api()
+        self.assertEqual({"total": 2, "truncated": False, "offset": 0, "pageSize": 50},
+                         {key: page[key] for key in ("total", "truncated", "offset", "pageSize")})
+        self.assertEqual([{"subsonicId": "al2", "title": "Waterloo", "artist": "ABBA", "year": 1974, "genre": "Pop",
+                           "coverId": "al2", "inCampaign": True},
+                          {"subsonicId": "al1", "title": "Arrival", "artist": "ABBA", "year": 1976, "genre": "Pop",
+                           "coverId": "al1", "inCampaign": False}], page["albums"])
+        self.assertEqual([], self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, 2).to_api()["albums"])
+        self.assertEqual(["Electronic", "Pop"], sorted(self.votes.genres(self.alice).to_api()["genres"]))
+
+    def test_non_admin_cannot_find_or_add(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        operations = (lambda: self.votes.find(self.bob, campaign.id, {"genre": "Pop"}, 0),
+                      lambda: self.votes.add_found(self.bob, campaign.id, {"genre": "Pop", "all": True}),
+                      lambda: self.votes.genres(self.bob))
+        for operation in operations:
+            with self.assertRaises(Forbidden):
+                operation()
+        self.assertEqual(0, self.repository.album_count(campaign.id))
+
+    def test_add_found_by_ids_ignores_ids_not_in_results(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        body = {"yearFrom": 1970, "yearTo": 1979, "ids": ["al1", "al3", "forged", "al1"]}
+        result = self.votes.add_found(self.alice, campaign.id, body)
+        self.assertEqual({"added": 1, "already": 0, "totalAlbums": 1}, result.to_api())
+        self.assertEqual(["al1"], [album.subsonic_id for album in self.repository.albums(campaign.id)])
+
+    def test_add_found_all_minus_exclude(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True, "exclude": ["al2"]})
+        self.assertEqual((1, 0, 1), (result.added, result.already, result.total_albums))
+        [album] = self.repository.albums(campaign.id)
+        self.assertEqual(("al1", "Arrival", "ABBA", 1976, "al1", True),
+                         (album.subsonic_id, album.title, album.artist, album.year, album.cover_ref, album.has_cover))
+        self.assertEqual([album], self.repository.albums_page(campaign.id, 0, 10, normalize("Arrival")))
+
+    def test_add_found_twice_adds_only_missing(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "ids": ["al1"]})
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True})
+        self.assertEqual({"added": 1, "already": 1, "totalAlbums": 2}, result.to_api())
+        self.assertEqual(["al1", "al2"], sorted(self.repository.known_subsonic_ids(campaign.id)))
+
+    def test_add_found_over_cap_adds_nothing(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.fill(campaign.id, MAX_ALBUMS - 1)
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True})
+        self.assertEqual(("votes.too_many_albums", {"free": 1}), (refused.exception.code, refused.exception.params))
+        self.assertEqual(MAX_ALBUMS - 1, self.repository.album_count(campaign.id))
+        result = self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True, "exclude": ["al2"]})
+        self.assertEqual((1, MAX_ALBUMS), (result.added, result.total_albums))
+
+    def test_add_found_makes_no_cover_calls(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        covers = self.fake.calls["getCoverArt"]
+        self.votes.add_found(self.alice, campaign.id, {"yearFrom": 1900, "yearTo": 2026, "all": True})
+        self.assertEqual(3, self.repository.album_count(campaign.id))
+        self.assertEqual(covers, self.fake.calls["getCoverArt"])
+
+    def test_filters_validation_errors_are_albumvote_errors(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        bad_filters = (None, [], {}, {"q": "  "}, {"q": 3}, {"q": "x" * 101}, {"genre": ["Pop"]},
+                       {"yearFrom": "deux mille"}, {"yearFrom": "²"}, {"yearFrom": True},
+                       {"yearFrom": 2027, "yearTo": 2026}, {"yearFrom": 99999})
+        for body in bad_filters:
+            for operation in (lambda: self.votes.find(self.alice, campaign.id, body, 0),
+                              lambda: self.votes.add_found(self.alice, campaign.id, dict(body or {}, all=True)
+                                                           if isinstance(body, dict) else body)):
+                with self.subTest(body=body), self.assertRaises(AlbumVoteError):
+                    operation()
+        for offset in (-1, 10 ** 9, "0", None, True, 1.5):
+            with self.subTest(offset=offset), self.assertRaises(AlbumVoteError):
+                self.votes.find(self.alice, campaign.id, {"genre": "Pop"}, offset)
+        bad_selections = ({}, {"ids": "al1"}, {"ids": [1]}, {"all": "yes"}, {"all": True, "ids": ["al1"]},
+                          {"all": True, "exclude": "al2"}, {"ids": ["al1"] * 1001})
+        for index, selection in enumerate(bad_selections):
+            with self.subTest(selection=index), self.assertRaises(AlbumVoteError):
+                self.votes.add_found(self.alice, campaign.id, dict(selection, genre="Pop"))
+        with self.assertRaises(AlbumVoteError):
+            self.votes.find(self.alice, 999, {"genre": "Pop"}, 0)
+        self.assertEqual(0, self.repository.album_count(campaign.id))
+
+    # --- albums d'une campagne par pages, et pochettes copiées à la première demande ---
+    def page(self, user, campaign_id, offset=0, query="", ids=None):
+        return self.votes.albums(user, campaign_id, offset, query, ids).to_api()
+
+    def assert_refused(self, code, operation):
+        with self.assertRaises(AlbumVoteError) as refused:
+            operation()
+        self.assertEqual(code, refused.exception.code)
+
+    def test_albums_page_paginates_and_searches_accent_insensitively(self):
+        campaign, (arrival, waterloo, post) = self.open_campaign()
+        first = self.page(self.bob, campaign.id)
+        self.assertEqual(([arrival, waterloo, post], 3, 0, ALBUMS_PAGE),
+                         ([a["id"] for a in first["albums"]], first["total"], first["offset"], first["pageSize"]))
+        self.assertEqual({"id": post, "subsonicId": "al3", "title": "Post", "artist": "Björk", "year": 1995,
+                          "hasCover": True}, first["albums"][2])
+        for query in ("bjork", " BJÖRK ", "post"):
+            with self.subTest(query=query):
+                found = self.page(self.bob, campaign.id, query=query)
+                self.assertEqual(([post], 1), ([a["id"] for a in found["albums"]], found["total"]))
+        self.assertEqual(3, self.page(self.bob, campaign.id, query="   ")["total"])
+        self.assertEqual([waterloo, post], [a["id"] for a in self.page(self.bob, campaign.id, offset=1)["albums"]])
+
+    def test_bulk_imported_campaign_reads_in_pages_of_48(self):
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.fill(campaign.id, 120)
+        pages = [self.page(self.alice, campaign.id, offset) for offset in (0, 48, 96)]
+        self.assertEqual([(48, 120), (48, 120), (24, 120)], [(len(p["albums"]), p["total"]) for p in pages])
+        titles = [album["title"] for page in pages for album in page["albums"]]
+        self.assertEqual(120, len(set(titles)))
+        self.assertEqual(sorted(titles, key=lambda title: "artiste " + title.split()[1]), titles)   # sort_key
+        self.assertEqual([], self.page(self.alice, campaign.id, 120)["albums"])
+        self.assertEqual(31, self.page(self.alice, campaign.id, query="album 1")["total"])   # 1, 10…19, 100…119
+
+    def test_albums_page_draft_hidden_from_non_admin(self):
+        draft = self.votes.create(self.alice, FIELDS)
+        album = self.votes.add_album(self.alice, draft.id, "al1")
+        for operation in (lambda: self.page(self.bob, draft.id), lambda: self.page(self.bob, draft.id, ids=[album.id])):
+            self.assert_refused("votes.unknown_campaign", operation)
+        self.assertEqual([album.id], [a["id"] for a in self.page(self.alice, draft.id)["albums"]])
+        self.assert_refused("votes.unknown_campaign", lambda: self.page(self.alice, 999))
+
+    def test_albums_ids_limited_to_top_size(self):
+        campaign, (a, b, c) = self.open_campaign()
+        other = self.votes.create(self.alice, dict(FIELDS, title="Autre"))
+        foreign = self.votes.add_album(self.alice, other.id, "al1").id
+        chosen = self.page(self.bob, campaign.id, ids=[c, a, foreign])
+        self.assertEqual(([a, c], 2, 0),
+                         ([album["id"] for album in chosen["albums"]], chosen["total"], chosen["offset"]))
+        self.assertEqual([], self.page(self.bob, campaign.id, ids=[])["albums"])
+        for ids in ([a, b, c, a], "1,2", [str(a)], [True], [0], [-1], [2 ** 63], [1.5], (a,)):
+            with self.subTest(ids=ids):
+                self.assert_refused("votes.ids_invalid", lambda: self.page(self.bob, campaign.id, ids=ids))
+
+    def test_albums_offset_out_of_range_and_negative(self):
+        campaign, _ = self.open_campaign()
+        self.assertEqual([], self.page(self.bob, campaign.id, 3)["albums"])           # juste après le dernier
+        for offset in (-1, 4, 10 ** 30, True, "0", None, 1.5):
+            with self.subTest(offset=offset):
+                self.assert_refused("votes.offset_invalid", lambda: self.page(self.bob, campaign.id, offset))
+        for query in ("%", "_", "%%", "Arr_val"):     # jamais des jokers SQL (seuls les signes restent dans la clé)
+            with self.subTest(query=query):
+                self.assertEqual(0, self.page(self.bob, campaign.id, query=query)["total"])
+        for query in (3, ["post"], "x" * (FIND_TEXT_MAX + 1)):
+            with self.subTest(query=query):
+                self.assert_refused("votes.search_invalid", lambda: self.page(self.bob, campaign.id, query=query))
+        self.assertEqual(3, self.page(self.bob, campaign.id, query=None)["total"])
+
+    def test_campaign_view_has_no_album_list_but_count_and_ballot_albums(self):
+        campaign, (a, b, c) = self.open_campaign()
+        self.votes.vote(self.bob, campaign.id, [c, a, b])
+        view = self.votes.campaign(self.bob, campaign.id).to_api()
+        self.assertNotIn("albums", view)
+        self.assertEqual((3, [c, a, b], ALBUMS_PAGE), (view["albumCount"], view["ballot"]["albumIds"],
+                                                       view["limits"]["albumsPage"]))
+        self.assertEqual([("Post", "Björk"), ("Arrival", "ABBA"), ("Waterloo", "ABBA")],
+                         [(album["title"], album["artist"]) for album in view["ballot"]["albums"]])
+        self.assertEqual({"campaignId", "albumIds", "updatedAt", "albums"}, set(view["ballot"]))
+        self.assertIsNone(self.votes.campaign(self.alice, campaign.id).to_api()["ballot"])
+        self.assertEqual(0, self.votes.campaign(self.alice, self.seeded[0].id).to_api()["albumCount"])
+
+    def cover_requests(self, reply):
+        """Remplace la réponse de getCoverArt ; renvoie la liste des (id, taille) demandés."""
+        asked = []
+
+        def answer(h, p):
+            asked.append((p.get("id"), p.get("size")))
+            reply(h)
+        self.fake.api_getCoverArt = answer
+        return asked
+
+    def found_campaign(self):
+        """Brouillon d'Arrival et Waterloo ajoutés en bloc : identifiant de pochette connu, aucune vignette en base."""
+        campaign = self.votes.create(self.alice, FIELDS)
+        self.votes.add_found(self.alice, campaign.id, {"genre": "Pop", "all": True})
+        ids = {album.subsonic_id: album.id for album in self.repository.albums(campaign.id)}
+        return campaign, [ids["al1"], ids["al2"]]
+
+    def test_cover_fetched_on_demand_then_served_from_db(self):
+        campaign, (arrival, waterloo) = self.found_campaign()
+        self.assertIsNone(self.repository.cover(campaign.id, arrival))
+        asked = self.cover_requests(lambda h: h.reply(200, PNG, "image/png; charset=binary"))
+        self.assertEqual(PNG, self.votes.cover(self.alice, campaign.id, arrival))
+        self.assertEqual(PNG, self.repository.cover(campaign.id, arrival))
+        self.assertEqual(PNG, self.votes.cover(self.alice, campaign.id, arrival))
+        self.assertEqual([("al1", "300")], asked)
+        self.assertIsNone(self.repository.cover(campaign.id, waterloo))
+
+    def test_cover_failure_or_non_image_returns_404_and_stores_nothing(self):
+        campaign, (arrival, _) = self.found_campaign()
+        failures = (lambda h: h.reply(500, b"panne", "text/plain"),
+                    lambda h: h.reply(200, b"<html>pas une image</html>", "text/html"),
+                    lambda h: h.reply(200, PNG, "application/octet-stream"),
+                    lambda h: h.reply(200, b"", "image/png"),
+                    lambda h: h.reply(200, b"x" * (COVER_MAX_BYTES + 1), "image/jpeg"))
+        for index, failure in enumerate(failures):
+            with self.subTest(failure=index):
+                asked = self.cover_requests(failure)
+                self.assertIsNone(self.votes.cover(self.alice, campaign.id, arrival))
+                self.assertIsNone(self.repository.cover(campaign.id, arrival))
+                self.assertEqual(1, len(asked))
+        unreachable = AlbumVotes(self.repository, None, SubsonicServer("http://127.0.0.1:9"), clock=lambda: self.now)
+        self.assertIsNone(unreachable.cover(self.alice, campaign.id, arrival))
+        self.assertIsNone(self.repository.cover(campaign.id, arrival))
+        biggest = b"y" * COVER_MAX_BYTES
+        self.cover_requests(lambda h: h.reply(200, biggest, "image/jpeg"))      # nouvel essai à la visite suivante
+        self.assertEqual(biggest, self.votes.cover(self.alice, campaign.id, arrival))
+        self.fill(campaign.id, 1)                                                  # sans identifiant de pochette
+        asked = self.cover_requests(lambda h: h.reply(200, PNG, "image/png"))
+        [bare] = [album.id for album in self.repository.albums(campaign.id) if not album.cover_ref]
+        self.assertIsNone(self.votes.cover(self.alice, campaign.id, bare))
+        self.assertIsNone(self.votes.cover(self.bob, campaign.id, arrival))       # brouillon : admins seulement
+        self.assertEqual([], asked)
+
+    def test_add_album_keeps_no_thumbnail_that_is_not_an_image(self):
+        self.cover_requests(lambda h: h.reply(200, b"<html></html>", "text/html"))
+        campaign = self.votes.create(self.alice, FIELDS)
+        album = self.votes.add_album(self.alice, campaign.id, "al1")
+        self.assertIsNone(self.repository.cover(campaign.id, album.id))
+        self.assertEqual("al1", album.cover_ref)
 
     def test_album_vote_error_is_a_400_with_its_code(self):
         reply = error_reply(AlbumVoteError("votes.already_open", campaign="Top 2025"))

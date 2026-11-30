@@ -698,9 +698,12 @@ MIGRATIONS = [
         title TEXT NOT NULL,
         artist TEXT NOT NULL,
         year INTEGER,
-        cover BLOB
+        cover BLOB,
+        cover_ref TEXT NOT NULL DEFAULT '',
+        sort_key TEXT NOT NULL DEFAULT '',
+        search_key TEXT NOT NULL DEFAULT ''
     );
-    CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id);
+    CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id, sort_key, id);
     CREATE TABLE vote_ballots (
         id INTEGER PRIMARY KEY,
         campaign_id INTEGER NOT NULL REFERENCES vote_campaigns (id) ON DELETE CASCADE,

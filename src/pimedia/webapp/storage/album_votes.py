@@ -1,11 +1,19 @@
 """SQLite persistence for the annual album vote: campaigns, their albums and the members' ballots."""
+import json
 import sqlite3
 
-from ..album_votes.entities import Ballot, Campaign, CampaignAlbum
+from ..album_votes.entities import AlbumDraftRow, Ballot, Campaign, CampaignAlbum
 
 CAMPAIGN_COLUMNS = "id, title, year, top_size, opens_on, closes_on, results_visibility, state, created_at"
-ALBUM_COLUMNS = "id, campaign_id, subsonic_id, title, artist, year, (cover IS NOT NULL) AS has_cover"
+ALBUM_COLUMNS = ("id, campaign_id, subsonic_id, title, artist, year, (cover IS NOT NULL OR cover_ref != '') "
+                 "AS has_cover, cover_ref")
 EDITABLE = ("title", "year", "top_size", "opens_on", "closes_on", "results_visibility", "state")
+
+
+def _contains(text):
+    """LIKE pattern matching `text` as a plain substring (the queries use ESCAPE '\\')."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return "%" + escaped + "%"
 
 
 class AlbumVotesRepository:
@@ -42,17 +50,70 @@ class AlbumVotesRepository:
                              "ORDER BY id DESC")
         return [Campaign.from_row(row) for row in rows]
 
-    def add_album(self, campaign_id, subsonic_id, title, artist, year, cover):
+    def add_album(self, campaign_id, subsonic_id, title, artist, year, cover, cover_ref="", sort_key="",
+                  search_key=""):
         with self.db.transaction() as connection:
             row = connection.execute("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums "
                                      "WHERE campaign_id = ? AND subsonic_id = ?", (campaign_id, subsonic_id)).fetchone()
             if row is None:
                 cursor = connection.execute(
-                    "INSERT INTO vote_campaign_albums (campaign_id, subsonic_id, title, artist, year, cover) "
-                    "VALUES (?, ?, ?, ?, ?, ?)", (campaign_id, subsonic_id, title, artist, year, cover))
+                    "INSERT INTO vote_campaign_albums (campaign_id, subsonic_id, title, artist, year, cover, "
+                    "cover_ref, sort_key, search_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (campaign_id, subsonic_id, title, artist, year, cover, cover_ref, sort_key, search_key))
                 row = connection.execute("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums WHERE id = ?",
                                          (cursor.lastrowid,)).fetchone()
         return CampaignAlbum.from_row(row)
+
+    def add_albums_bulk(self, campaign_id, rows: list[AlbumDraftRow]):
+        """Adds the albums not yet in the campaign, all or none; returns how many were added."""
+        with self.db.transaction() as connection:
+            added = 0
+            for row in rows:
+                added += connection.execute(
+                    "INSERT INTO vote_campaign_albums (campaign_id, subsonic_id, title, artist, year, cover_ref, "
+                    "sort_key, search_key) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS "
+                    "(SELECT 1 FROM vote_campaign_albums WHERE campaign_id = ? AND subsonic_id = ?)",
+                    (campaign_id, row.subsonic_id, row.title, row.artist, row.year, row.cover_ref, row.sort_key,
+                     row.search_key, campaign_id, row.subsonic_id)).rowcount
+        return added
+
+    def album_count(self, campaign_id):
+        return self.db.one("SELECT COUNT(*) FROM vote_campaign_albums WHERE campaign_id = ?", (campaign_id,))[0]
+
+    def known_subsonic_ids(self, campaign_id):
+        rows = self.db.query("SELECT subsonic_id FROM vote_campaign_albums WHERE campaign_id = ?", (campaign_id,))
+        return {row[0] for row in rows}
+
+    def albums_page(self, campaign_id, offset, size, query_key=""):
+        """Albums in `sort_key` order; `query_key` is a substring of `search_key` (already normalized).
+        Negative bounds are refused: SQLite reads `LIMIT -1` as no limit."""
+        if offset < 0 or size < 0:
+            raise ValueError("offset and size must not be negative")
+        if size == 0:
+            return []
+        rows = self.db.query("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums WHERE campaign_id = ? "
+                             "AND search_key LIKE ? ESCAPE '\\' ORDER BY sort_key, id LIMIT ? OFFSET ?",
+                             (campaign_id, _contains(query_key), size, offset))
+        return [CampaignAlbum.from_row(row) for row in rows]
+
+    def albums_matching_count(self, campaign_id, query_key):
+        return self.db.one("SELECT COUNT(*) FROM vote_campaign_albums WHERE campaign_id = ? "
+                           "AND search_key LIKE ? ESCAPE '\\'", (campaign_id, _contains(query_key)))[0]
+
+    def albums_by_ids(self, campaign_id, ids):
+        """The listed albums of this campaign, in id order; unknown or foreign ids are ignored."""
+        rows = self.db.query("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums WHERE campaign_id = ? "
+                             "AND id IN (SELECT value FROM json_each(?)) ORDER BY id", (campaign_id, json.dumps(list(ids))))
+        return [CampaignAlbum.from_row(row) for row in rows]
+
+    def save_cover(self, campaign_id, album_id, blob):
+        self.db.execute("UPDATE vote_campaign_albums SET cover = ? WHERE campaign_id = ? AND id = ?",
+                        (blob, campaign_id, album_id))
+
+    def cover_ref(self, campaign_id, album_id):
+        row = self.db.one("SELECT cover_ref FROM vote_campaign_albums WHERE campaign_id = ? AND id = ?",
+                          (campaign_id, album_id))
+        return row[0] if row else None
 
     def remove_album(self, campaign_id, album_id):
         """False when nothing was removed: unknown album, or already picked in a ballot."""
@@ -66,6 +127,11 @@ class AlbumVotesRepository:
         rows = self.db.query("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums WHERE campaign_id = ? "
                              "ORDER BY id", (campaign_id,))
         return [CampaignAlbum.from_row(row) for row in rows]
+
+    def album_ids(self, campaign_id):
+        """Identifiants des albums de la campagne, par ordre croissant (aucune autre colonne, aucune pochette)."""
+        return [row[0] for row in self.db.query("SELECT id FROM vote_campaign_albums WHERE campaign_id = ? ORDER BY id",
+                                                (campaign_id,))]
 
     def cover(self, campaign_id, album_id):
         row = self.db.one("SELECT cover FROM vote_campaign_albums WHERE campaign_id = ? AND id = ?",
