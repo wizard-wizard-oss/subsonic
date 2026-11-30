@@ -129,6 +129,16 @@ Code : `personal_home/compilations.py`, entité `CompilationPick`, `GET /api/hom
 `controllers/personal_home.py`, `Folders.child_albums` et `fill_covers`, rangée dans `desktop-home.js`.
 Tests : `tests/test_home_compilations.py` (tirage, goûts, dossier absent, HTTP) et `tests/e2e_desktop_home.js`.
 
+## Redécouvrir dans les grands styles · 1.35
+
+Dans les rangées par grand style (`SelectionCursor` en mode `family`), chaque page de genre lue dans Subsonic est
+triée par écoutes croissantes après la rotation du jour : les albums jamais écoutés passent devant, puis les moins
+écoutés ; à écoutes égales, l’ordre du jour reste. Le compteur est celui de Subsonic, pour tout le serveur, pas par
+compte (choix de l’utilisateur du 30/11/2026). Le tri se fait page par page (40 albums de la bibliothèque) : un album
+jamais écouté d’une page lointaine ne remonte pas avant les albums écoutés des premières pages. Les rangées autour
+d’un album (mode `related`) gardent l’ordre de la bibliothèque. Pas de requête supplémentaire : `plays` vient des listes
+d’albums déjà lues (`Album.plays`, absent de `to_api`). Tests : `tests/test_home_catalog_selections.py`.
+
 ## Enregistrement
 
 Le lecteur enregistre une écoute d’un titre de la bibliothèque après la moitié de sa durée (à partir de 30 secondes)

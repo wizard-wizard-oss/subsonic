@@ -40,11 +40,12 @@ class Album:
     cover_id: str = ""
     genre: str = ""
     year: Optional[int] = None
+    plays: int = 0                      # écoutes de tout le serveur (Subsonic ne compte pas par compte)
 
     @classmethod
     def of(cls, data):
         return cls(str(data["id"]), data["name"], data.get("artist", ""), str(data.get("artistId") or ""),
-                   data.get("coverId") or "", data.get("genre") or "", data.get("year"))
+                   data.get("coverId") or "", data.get("genre") or "", data.get("year"), int(data.get("plays") or 0))
 
     def to_api(self):
         return dict(id=self.id, name=self.name, artist=self.artist, artistId=self.artist_id,

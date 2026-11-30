@@ -30,7 +30,8 @@ class CandidatePages:
                     pending.appendleft(source)
                     break
                 try:
-                    chunks[key] = self.catalog.source_batch(user, source, chunk, cursor.rotation)
+                    chunks[key] = self.catalog.source_batch(user, source, chunk, cursor.rotation,
+                                                             least_played_first=cursor.mode == 'family')
                 except (SubsonicError, SubsonicUnreachable) as error:
                     if isinstance(error, SubsonicError) and error.code == 70:
                         chunks[key] = CandidateBatch(())
