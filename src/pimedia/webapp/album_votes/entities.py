@@ -31,6 +31,10 @@ class Campaign:
         return cls(*(row[key] for key in ("id", "title", "year", "top_size", "opens_on", "closes_on",
                                           "results_visibility", "state", "created_at")))
 
+    def to_api(self):
+        return dict(id=self.id, title=self.title, year=self.year, topSize=self.top_size, opensOn=self.opens_on,
+                    closesOn=self.closes_on, resultsVisibility=self.results_visibility, state=self.state)
+
 
 @dataclass(frozen=True)
 class CampaignAlbum:
@@ -47,6 +51,10 @@ class CampaignAlbum:
         return cls(row["id"], row["campaign_id"], row["subsonic_id"], row["title"], row["artist"], row["year"],
                    bool(row["has_cover"]))
 
+    def to_api(self):
+        return dict(id=self.id, subsonicId=self.subsonic_id, title=self.title, artist=self.artist, year=self.year,
+                    hasCover=self.has_cover)
+
 
 @dataclass(frozen=True)
 class Ballot:
@@ -58,7 +66,7 @@ class Ballot:
     @classmethod
     def from_row(cls, row):
         """`album_ids` : suite d'identifiants déjà classés, ou texte « 4,3 » (GROUP_CONCAT)."""
-        ids = row["album_ids"]
+        ids = row["album_ids"] or ()
         if isinstance(ids, str):
             ids = [int(part) for part in ids.split(",") if part]
         return cls(row["campaign_id"], row["user_id"], tuple(ids), row["updated_at"])

@@ -7,6 +7,7 @@ import unittest
 from pimedia.storage.database import Database
 from pimedia.webapp.album_votes import entities
 from pimedia.webapp.schema import MIGRATIONS
+from pimedia.webapp.storage.album_votes import AlbumVotesRepository
 
 
 def seed_vote(db):
@@ -94,6 +95,130 @@ class AlbumVotesEntitiesTest(unittest.TestCase):
         self.assertEqual(ballot.to_api(), dict(campaignId=1, albumIds=[4, 3], updatedAt=9))
         self.assertEqual(entities.Ballot.from_row(dict(campaign_id=1, user_id=2, album_ids="4,3", updated_at=9)),
                          ballot)
+
+    def test_ballot_from_row_without_picks(self):
+        row = dict(campaign_id=1, user_id=2, album_ids=None, updated_at=9)
+        self.assertEqual(entities.Ballot.from_row(row), entities.Ballot(1, 2, (), 9))
+
+    def test_campaign_to_api(self):
+        campaign = entities.Campaign(1, "Top", 2026, 5, "2026-12-01", "2026-12-31", "on_close", "open", 0)
+        self.assertEqual(campaign.to_api(), dict(id=1, title="Top", year=2026, topSize=5, opensOn="2026-12-01",
+                                                 closesOn="2026-12-31", resultsVisibility="on_close", state="open"))
+
+    def test_campaign_album_to_api(self):
+        album = entities.CampaignAlbum(3, 1, "a1", "Un", "Artiste", None, True)
+        self.assertEqual(album.to_api(), dict(id=3, subsonicId="a1", title="Un", artist="Artiste", year=None,
+                                              hasCover=True))
+
+
+FIELDS = dict(title="Top 2026", year=2026, top_size=5, opens_on="2026-12-01", closes_on="2026-12-31",
+              results_visibility="on_close", state="draft")
+
+
+class AlbumVotesRepositoryTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.db = Database(os.path.join(directory.name, "webapp.db"), MIGRATIONS)
+        self.addCleanup(self.db.close)
+        self.db.execute("INSERT INTO users (username, subsonic_salt, subsonic_token, created_at, last_seen_at) "
+                        "VALUES ('alice', 's', 't', 0, 0), ('bob', 's', 't', 0, 0)")
+        self.repo = AlbumVotesRepository(self.db)
+
+    def campaign_with_albums(self, count=3, **fields):
+        campaign = self.repo.create_campaign(dict(FIELDS, **fields), 10)
+        albums = [self.repo.add_album(campaign.id, "a%d" % number, "Album %d" % number, "Artiste", 2026, None)
+                  for number in range(count)]
+        return campaign, albums
+
+    def test_create_and_read_back(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.assertEqual(campaign, entities.Campaign(campaign.id, "Top 2026", 2026, 5, "2026-12-01", "2026-12-31",
+                                                     "on_close", "draft", 10))
+        self.assertEqual(self.repo.campaign(campaign.id), campaign)
+        self.assertIsNone(self.repo.campaign(999))
+
+    def test_update_and_set_state(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        updated = self.repo.update_campaign(campaign.id, dict(FIELDS, title="Autre", top_size=3))
+        self.assertEqual((updated.title, updated.top_size, updated.created_at), ("Autre", 3, 10))
+        self.assertEqual(self.repo.set_state(campaign.id, "open").state, "open")
+        self.assertEqual(self.repo.campaign(campaign.id).title, "Autre")
+
+    def test_open_campaigns_are_the_stored_open_ones(self):
+        draft = self.repo.create_campaign(FIELDS, 1)
+        opened = self.repo.set_state(self.repo.create_campaign(FIELDS, 2).id, "open")
+        self.repo.set_state(self.repo.create_campaign(FIELDS, 3).id, "closed")
+        self.assertEqual(self.repo.open_campaigns(), [opened])
+        self.assertNotIn(draft, self.repo.open_campaigns())
+
+    def test_campaigns_are_paginated_by_descending_id(self):
+        first, second, third = (self.repo.create_campaign(FIELDS, n) for n in range(3))
+        page = self.repo.campaigns(None, 2)
+        self.assertEqual(page, [third, second])
+        self.assertEqual(self.repo.campaigns(page[-1].id, 2), [first])
+
+    def test_add_album_ignores_a_duplicate_subsonic_id(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        one = self.repo.add_album(campaign.id, "a1", "Un", "Artiste", 2026, b"img")
+        again = self.repo.add_album(campaign.id, "a1", "Un bis", "Artiste", 2026, None)
+        self.assertEqual(again, one)
+        other = self.repo.create_campaign(FIELDS, 11)
+        self.repo.add_album(other.id, "a1", "Un", "Artiste", 2026, None)
+        self.assertEqual(len(self.repo.albums(campaign.id)), 1)
+
+    def test_albums_report_covers_without_reading_them(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        with_cover = self.repo.add_album(campaign.id, "a1", "Un", "Artiste", None, b"img")
+        without = self.repo.add_album(campaign.id, "a2", "Deux", "Artiste", 2026, None)
+        self.assertEqual(self.repo.albums(campaign.id), [with_cover, without])
+        self.assertEqual((with_cover.has_cover, without.has_cover), (True, False))
+        self.assertEqual(self.repo.cover(campaign.id, with_cover.id), b"img")
+        self.assertIsNone(self.repo.cover(campaign.id, without.id))
+        self.assertIsNone(self.repo.cover(campaign.id + 1, with_cover.id))
+
+    def test_remove_album(self):
+        campaign, (first, second, _) = self.campaign_with_albums()
+        self.repo.save_ballot(campaign.id, 1, (first.id,), 5)
+        self.assertFalse(self.repo.remove_album(campaign.id, first.id))
+        self.assertEqual(len(self.repo.albums(campaign.id)), 3)
+        self.assertTrue(self.repo.remove_album(campaign.id, second.id))
+        self.assertFalse(self.repo.remove_album(campaign.id, second.id))
+        self.assertEqual(len(self.repo.albums(campaign.id)), 2)
+
+    def test_save_ballot_replaces_picks_in_rank_order(self):
+        campaign, (first, second, third) = self.campaign_with_albums()
+        self.assertIsNone(self.repo.ballot(campaign.id, 1))
+        self.assertEqual(self.repo.save_ballot(campaign.id, 1, (third.id, first.id), 5),
+                         entities.Ballot(campaign.id, 1, (third.id, first.id), 5))
+        saved = self.repo.save_ballot(campaign.id, 1, (second.id, third.id, first.id), 6)
+        self.assertEqual(saved, entities.Ballot(campaign.id, 1, (second.id, third.id, first.id), 6))
+        self.assertEqual(self.repo.ballot(campaign.id, 1), saved)
+        self.assertEqual(self.repo.ballot_count(campaign.id), 1)
+        self.repo.save_ballot(campaign.id, 2, (first.id,), 7)
+        self.assertEqual(self.repo.ballot_count(campaign.id), 2)
+
+    def test_a_ballot_without_picks_is_readable(self):
+        campaign, _ = self.campaign_with_albums()
+        self.assertEqual(self.repo.save_ballot(campaign.id, 1, (), 5), entities.Ballot(campaign.id, 1, (), 5))
+        self.assertEqual(self.repo.ballot(campaign.id, 1), entities.Ballot(campaign.id, 1, (), 5))
+
+    def test_a_failed_save_keeps_the_previous_ballot(self):
+        campaign, (first, second, _) = self.campaign_with_albums()
+        foreign_campaign, (foreign,) = self.campaign_with_albums(1)
+        before = self.repo.save_ballot(campaign.id, 1, (first.id, second.id), 5)
+        with self.assertRaises(Exception):
+            self.repo.save_ballot(campaign.id, 1, (second.id, foreign.id), 6)
+        self.assertEqual(self.repo.ballot(campaign.id, 1), before)
+
+    def test_all_picks_in_one_query(self):
+        campaign, (first, second, third) = self.campaign_with_albums()
+        self.repo.save_ballot(campaign.id, 1, (second.id, first.id), 5)
+        self.repo.save_ballot(campaign.id, 2, (third.id,), 6)
+        ballot_ids = {row[0]: row[1] for row in self.db.query("SELECT id, user_id FROM vote_ballots")}
+        picks = self.repo.all_picks(campaign.id)
+        self.assertEqual(sorted((ballot_ids[ballot], rank, album) for ballot, rank, album in picks),
+                         [(1, 1, second.id), (1, 2, first.id), (2, 1, third.id)])
 
 
 if __name__ == "__main__":
