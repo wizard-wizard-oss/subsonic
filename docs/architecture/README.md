@@ -81,7 +81,7 @@ anciens noms ; sa lecture XML et son cache de podcasts restent côté Pi. Les si
 L'exploration des labels et collaborations est propre au site (`webapp/exploration*`) ; toutes ses requêtes passent par
 la classe `shared/providers/musicbrainz`, qui garde aussi la cadence (1,05 seconde entre départs).
 Les fonctionnalités récentes sont rangées en paquets (`webapp/tags/`, `notifications/`, `recommendations/`,
-`listen_later/`, `weekly_releases/`, `personal_home/`) ; chaque contrôleur déclare ses routes (`routes()`), `app.py` assemble seulement.
+`listen_later/`, `weekly_releases/`, `personal_home/`, `album_votes/`) ; chaque contrôleur déclare ses routes (`routes()`), `app.py` assemble seulement.
 
 Dépôts (SQL seulement) → services (règles) → contrôleurs (HTTP seulement), assemblés à **un seul endroit**
 (`webapp/app.py` pour le site, `server/app.py` pour le Pi). Détail et règles de code : `docs/CONVENTIONS.md`.

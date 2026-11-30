@@ -6,6 +6,15 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.38"
+  date: 2026-11-30
+  title: "Le vote annuel des meilleurs albums"
+  changes:
+    - "Une fois par an, vous pouvez voter pour vos meilleurs albums de l'année : choisissez parmi les albums en lice, classez votre top (3, 5 ou 10 selon la campagne) et changez d'avis autant que vous voulez jusqu'à la clôture."
+    - "Un classement est publié avec les points de chaque album et le détail des votes, soit à la clôture, soit en direct selon la campagne. Les classements des années passées restent consultables."
+    - "Sur l'accueil, une rangée vous invite à voter tant que la campagne est ouverte, puis vous montre l'album gagnant après la clôture."
+    - "Les administrateurs créent la campagne de l'année eux-mêmes, choisissent les albums en lice, ouvrent et clôturent le vote depuis la page « Votes »."
+
 - version: "1.37.1"
   date: 2026-11-30
   title: "Un accueil plus rapide"

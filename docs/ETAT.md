@@ -1,5 +1,17 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Vote annuel des meilleurs albums · 1.38 (30/11/2026, branche feat/votes-annuels, non déployé)
+
+Un administrateur crée la campagne de l'année depuis le site (titre, taille du top 3/5/10, dates, visibilité des
+résultats, albums en lice). Chaque compte classe son top, le modifie jusqu'à la clôture ; classement par points avec
+détail des votes, éditions passées lisibles (titre, artiste, pochette copiés) ; rangée d'invitation sur l'accueil
+ordinateur. Migration web 34 (quatre tables). Voir [Vote annuel](features/votes-annuels.md).
+Tests : tests Python dédiés (stockage, règles, service, HTTP) et parcours jsdom `e2e_votes.js` et accueil.
+Pas vérifié : aucun essai avec un vrai compte Subsonic ; rangée d'accueil et écrans d'administration vus seulement
+avec le faux Subsonic et jsdom (pas de contrôle visuel) ; non déployé, ni PR. Limites connues listées dans la fiche
+(pas de dates par défaut du formulaire, boutons d'état sans enregistrer les modifications, compteur de votants,
+30 jours comptés depuis la date de clôture prévue).
+
 ## Publication 1.35 vérifiée (30/11/2026)
 
 Production https://music2.foos.fr passée de 1.34 (déployée plus tôt par la session lecteur, sans sauvegarde
