@@ -48,6 +48,9 @@ def main():
     app = WebApplication(PROJECT, environ=dict(KEYS, PI_MEDIA_WEB_SUBSONIC_URL=fake.url, PI_MEDIA_WEB_MUSIC_DIR=music,
                                                PI_MEDIA_WEB_SUBSONIC_STATISTICS_FILE=statistics),
                          data_dir=tempfile.mkdtemp(prefix="pmw-e2e-"))
+    # Pas de dossier Compilations dans le faux Subsonic : sans ça, la rangée de l'accueil ordinateur peut demander la liste
+    # des artistes avant la barre et prendre à sa place le seul échec prévu (le « Réessayer » n'apparaîtrait jamais).
+    app.personal_home.random_compilations.folder_name = ""
     app.lyrics.finder.http = FakeLyricsSites()
     use_fake_musicbrainz(app)
     app.discogs.api_key = "discogs-test"
