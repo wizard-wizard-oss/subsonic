@@ -37,10 +37,12 @@ App.translate = function (root) {
 
 /* ---------- serveur ---------- */
 class ApiError extends Error {
-  constructor(status, code) {
+  /** params : valeurs du texte de l'erreur (ex. {count: 5} pour « votes.not_enough_albums »). */
+  constructor(status, code, params) {
     super(code);
     this.status = status;
     this.code = code;
+    this.params = params || {};
   }
 }
 
@@ -54,7 +56,7 @@ App.errorText = function (error) {
   const special = {"subsonic.error": "errors.subsonic", "subsonic.unreachable": "errors.unreachable",
                    "request.invalid": "errors.invalid", "server.error": "errors.server", "chat.empty": "chat.empty_message"};
   if (!(error instanceof ApiError)) return App.t("errors.network");
-  return App.t(special[error.code] || error.code);
+  return App.t(special[error.code] || error.code, error.params);
 };
 
 /* Jeton d'une requête rejouable (32 caractères hexadécimaux, format attendu par le serveur) : fonctionne aussi en HTTP
@@ -78,7 +80,7 @@ App.api = {
     let data = {};
     try { data = await response.json(); } catch (e) { /* réponse vide */ }
     if (!response.ok) {
-      const error = new ApiError(response.status, data.error || "server.error");
+      const error = new ApiError(response.status, data.error || "server.error", data.params);
       if (response.status === 401 && path !== "/api/login") App.onSessionLost(error);
       throw error;
     }

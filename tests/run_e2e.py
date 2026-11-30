@@ -23,6 +23,7 @@ JOURNEYS = [   # (parcours, serveur de test)
     ("e2e_listen_later.js", PC_HARNESS),
     ("e2e_notifications.js", PC_HARNESS),
     ("e2e_album_tags.js", PC_HARNESS),
+    ("e2e_votes.js", PC_HARNESS),
 ]
 TIMEOUT = 300
 

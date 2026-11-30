@@ -163,7 +163,7 @@ reste si le dossier est petit. Sans signal ou sans genre reconnu, le tirage est 
 compte sont gardées 10 minutes (`TASTE_SECONDS`) pour que ↻ reste rapide. Seules les compilations tirées
 cherchent une pochette dans leurs disques (`Folders.fill_covers`).
 
-Le bouton ↻ « D’autres compilations » remplace uniquement les cartes de la rangée. Le titre ouvre le dossier entier
+Le bouton ↻ « D’autres compilations » (icône `refresh`) remplace uniquement les cartes de la rangée. Le titre ouvre le dossier entier
 (`#/artist/<dossier>`). Sans dossier réglé ou présent pour le compte, la rangée reste cachée. Pas de rangée sur la
 disposition mobile ; pas d’exclusion des albums déjà proposés par les autres rangées ni d’un tirage à l’autre.
 
@@ -260,3 +260,10 @@ Une panne réseau au moment de la confirmation peut faire perdre ce signalement 
 Le profil porte sur des échantillons bornés et sur les écoutes confirmées par ce site ; il ne représente pas
 l’historique complet de toutes les applications. Le classement des familles est une table explicite, pas une
 reconnaissance musicale : les styles inconnus ne sont pas regroupés automatiquement.
+
+## Lecture aléatoire d'une rangée
+
+Chaque rangée d'albums de la bibliothèque (récents, sélections, derniers ajoutés, compilations) a un bouton aléatoire
+(`HomePage.addRandom`, `AlbumRail.action`) : il tire au plus 8 albums de la rangée, garde 2 titres par album
+(`/api/album`) et lance la file mélangée. Les rangées « Recommandations reçues » et « Sorties de la semaine » n'en ont pas
+(leurs cartes ne sont pas des albums de la bibliothèque). Test : `tests/e2e_desktop_home.js`.

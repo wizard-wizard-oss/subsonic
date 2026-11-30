@@ -30,6 +30,10 @@ w.get = async (url,params) => {
     if (w.noCompilations) return {available:false,folderId:"",albums:[],families:[]};
     return {available:true,folderId:"fcomp",albums:[album("comp"+w.compilationDraws,"Comp "+w.compilationDraws)],families:["rock"]};
   }
+  if (url === "/api/home/votes") {
+    if (w.votesFail) { w.votesFail = false; throw new Error("votes indisponibles"); }
+    return w.votesState || {kind:"none",campaign:null,daysLeft:null,voters:0,candidates:[],winner:null};
+  }
   if (url === "/api/news/releases/radar") return new Promise(resolve => {releaseRadar=resolve;});
   if (url === "/api/album") return {id:params.id,coverId:"cover",songs:[{id:"s1",title:"Song"}]};
   throw new Error("Unexpected request " + url);
@@ -43,16 +47,22 @@ w.post = async (url,body) => {
   return {};
 };
 try {
-  for (const file of ["core","icons","album-rail","home-resume","weekly-releases","weekly-radar"]) load(file);
+  for (const file of ["core","icons","album-rail","home-resume","weekly-releases","weekly-radar","votes-shared","home-votes"]) load(file);
   run(`
     const Views={listen:{link:(artist,title)=>"#/listen/"+encodeURIComponent(artist)+"/"+encodeURIComponent(title)}};
     App.user={id:1,roles:["stream"]}; App.preferences={}; App.texts={
       "home.resume":"Reprendre l’écoute","home.continue":"Reprendre à {position}","home.personal_recent":"Écoutés récemment",
       "home.because":"Parce que vous avez écouté {artist}","home.selection_history":"Parce que vous avez écouté {album} — {artist}","home.style_selection":"Du {style} pour vous","home.family_hiphop":"hip-hop","home.family_metal":"metal","home.recommendations":"Recommandations reçues",
       "weekly.title":"Sorties de la semaine","home.newest":"Derniers albums ajoutés","home.see_all":"Tout voir",
-      "home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
+      "votes.home.title":"{title}","votes.home.vote":"Voter","votes.home.add":"Ajouter {title} à mon top",
+      "votes.home.days_left":"{count} jours restants","votes.home.days_left_one":"Dernier jour","votes.voters":"{count} votants","votes.voters_one":"1 votant",
+      "votes.home.voted":"Vote enregistré","votes.home.edit":"Modifier mon vote","votes.home.closed":"Vote clos : le n°1 de {title} est {album}, de {artist}",
+      "votes.home.results":"Voir le classement","home.retry":"Réessayer",
+      "home.random_play":"Écouter au hasard : {title}","home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
     App.api.get=window.get;App.api.post=window.post;App.live={on(){return ()=>{};}};
     App.player={current:{id:"s1",title:"Song",artist:"Daft Punk",coverId:"c"},position:42,playing:false,toggle(){this.playing=!this.playing;App.bus.emit("player");}};
+    const Player={shuffled:list=>list.slice().reverse()};window.played=[];window.toasts=[];App.toast=text=>window.toasts.push(text);
+    App.player.playList=(songs,start,shuffle)=>window.played.push({songs,start,shuffle});
     App.music={queueMemory:{ready:Promise.resolve()}};
     App.layout="desktop";
     const ListenLaterUI={load:async()=>({recommendations:window.noAdvice?[]:[{target:{title:"Received"}}]}),
@@ -110,6 +120,21 @@ try {
   assert.equal(compilations.textContent.includes('Comp 1'),false);
   assert.equal(compilations.querySelectorAll('.album-card').length,1);
   assert.equal(d.querySelector('.home-recent h2'),keptHeading,'le reste de la page ne bouge pas');
+  // Chaque rangée d'albums a un bouton aléatoire (playlist tirée de ses albums) et un bouton rafraîchir circulaire.
+  assert.equal(compilations.querySelector('.home-compilations-refresh svg path').getAttribute('d').startsWith('M20 11'),true,'icône circulaire');
+  const randoms=[...d.querySelectorAll('.home-random')];
+  assert.equal(randoms.length,7,'récents, quatre sélections, derniers ajoutés et compilations');
+  const newestRandom=d.querySelector('.home-newest .home-random');
+  assert.ok(newestRandom.getAttribute('aria-label').includes('Derniers albums ajoutés'));
+  const albumCalls=calls.length;
+  newestRandom.click();await settle();
+  assert.equal(w.played.length,1);
+  assert.equal(w.toasts.length,1);
+  assert.equal(w.played[0].shuffle,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.played[0].songs.map(song=>song.id))),['s1']);
+  assert.equal(w.played[0].songs[0].coverId,'cover');
+  assert.equal(calls.slice(albumCalls).filter(call=>call.url==='/api/album').length,1);
+  assert.equal(newestRandom.disabled,false,'le bouton redevient disponible');
   d.querySelector(".personal-resume button").click();
   assert.ok(d.querySelector(".personal-resume button").getAttribute("aria-label").length);
 
@@ -191,6 +216,92 @@ try {
   await settle();
   assert.equal(d.querySelectorAll('.home-suggestions').length,0);
   run('window.deferSelections=false;');
+
+  // Rangée d'invitation au vote : quatre états, sans retarder le reste de l'accueil.
+  const votesCard=(id,title)=>({id,subsonicId:"s"+id,title,artist:"Band "+id,year:2026,hasCover:true});
+  const votesOf=extra=>Object.assign({kind:"none",campaign:{id:7,title:"Top 2026",topSize:3},daysLeft:null,voters:0,candidates:[],winner:null},extra);
+  const homeVotes=()=>d.querySelectorAll(".home-votes");
+  const votesCalls=()=>calls.filter(c=>c.url==="/api/home/votes").length;
+  const renderHome=async state=>{
+    run("DesktopHome.destroy();App.user={id:1,roles:[\"stream\"]};");
+    w.votesState=state;calls.length=0;w.localStorage.clear();w.location.hash="";
+    run('DesktopHome.render(document.querySelector("main"),{})');await settle();
+  };
+  await renderHome(votesOf({kind:"none"}));
+  assert.equal(homeVotes().length,0,"kind=none ne crée aucun nœud");
+  assert.equal(d.querySelector("main").innerHTML.includes("votes-home"),false);
+  assert.equal(votesCalls(),1,"une seule requête /api/home/votes");
+
+  await renderHome(votesOf({kind:"vote",daysLeft:2,voters:5,candidates:[votesCard(11,"Zed <b>x</b>"),votesCard(12,"Alpha"),votesCard(13,"Mid")]}));
+  const row=d.querySelector(".home-votes");
+  assert.ok(row.classList.contains("home-rail"),"la rangée réutilise AlbumRail");
+  assert.equal(d.querySelector(".desktop-home").children[1],row,"juste sous la reprise, avant les recommandations");
+  assert.equal(votesCalls(),1);
+  assert.ok(row.textContent.includes("Top 2026") && row.textContent.includes("2 jours restants") && row.textContent.includes("5 votants"));
+  const names=[...row.querySelectorAll(".votes-home-title")].map(n=>n.textContent);
+  assert.deepEqual(names,["Zed <b>x</b>","Alpha","Mid"],"ordre du serveur conservé, titre en texte");
+  assert.equal(row.querySelector("b"),null,"aucun HTML dans les titres");
+  assert.equal(row.querySelector(".votes-home-artist").textContent,"Band 11");
+  assert.equal(row.querySelector("img.cover").getAttribute("src"),"/api/votes/cover?campaign=7&album=11&v=s11","l’album Subsonic dans l’adresse : pas de vieille pochette en cache");
+  assert.equal(row.querySelector("a.votes-home-vote").getAttribute("href"),"#/votes/7");
+  assert.equal(row.querySelector("a.votes-home-vote").textContent,"Voter");
+  assert.ok(d.querySelector(".home-recent"),"le reste de l'accueil est là");
+  row.querySelectorAll(".votes-home-add")[1].click();
+  assert.equal(w.location.hash,"#/votes/7");
+  assert.deepEqual(JSON.parse(w.localStorage.getItem("pmw.votes.draft.1.7")),[12],"le + ajoute au brouillon du compte");
+  row.querySelectorAll(".votes-home-add")[1].click();
+  row.querySelectorAll(".votes-home-add")[0].click();
+  assert.deepEqual(JSON.parse(w.localStorage.getItem("pmw.votes.draft.1.7")),[12,11],"sans doublon, dans l'ordre");
+
+  // Top déjà complet : le + n'ajoute rien mais mène à la page de vote, qui le dira une fois.
+  await renderHome(votesOf({kind:"vote",daysLeft:2,voters:5,candidates:[11,12,13,14].map(id=>votesCard(id,"T"+id))}));
+  w.localStorage.setItem("pmw.votes.draft.1.7",JSON.stringify([11,12,13]));
+  d.querySelectorAll(".home-votes .votes-home-add")[3].click();
+  assert.equal(w.location.hash,"#/votes/7","le + mène quand même à la page de vote");
+  assert.deepEqual(JSON.parse(w.localStorage.getItem("pmw.votes.draft.1.7")),[11,12,13],"top complet : rien n'est ajouté");
+  assert.equal(run("VotesUI.takeFullNotice(7)"),true,"la page de vote saura que le top était complet");
+  assert.equal(run("VotesUI.takeFullNotice(7)"),false,"une seule fois");
+
+  await renderHome(votesOf({kind:"vote",daysLeft:1,voters:1,candidates:[votesCard(11,"Solo")]}));
+  assert.ok(d.querySelector(".home-votes").textContent.includes("Dernier jour"));
+  assert.ok(d.querySelector(".home-votes").textContent.includes("1 votant"));
+
+  await renderHome(votesOf({kind:"voted",daysLeft:3,voters:4}));
+  const voted=d.querySelector(".home-votes");
+  assert.equal(voted.classList.contains("home-rail"),false,"un simple encadré");
+  assert.ok(voted.textContent.includes("Vote enregistré") && voted.textContent.includes("4 votants") && voted.textContent.includes("3 jours restants"));
+  assert.equal(voted.querySelector("a").getAttribute("href"),"#/votes/7");
+  assert.equal(voted.querySelector("a").textContent,"Modifier mon vote");
+
+  await renderHome(votesOf({kind:"closed",voters:9,winner:votesCard(21,"Champion <i>1</i>")}));
+  const closed=d.querySelector(".home-votes");
+  assert.ok(closed.textContent.includes("Champion <i>1</i>") && closed.textContent.includes("Band 21"));
+  assert.equal(closed.querySelector("i"),null);
+  assert.equal(closed.querySelector("img"),null,"texte seulement");
+  assert.equal(closed.querySelector("a").getAttribute("href"),"#/votes/7");
+  assert.equal(closed.querySelector("a").textContent,"Voir le classement");
+
+  // Une erreur ne touche que cette rangée ; « Réessayer » relance la requête.
+  await renderHome(votesOf({kind:"voted",daysLeft:3,voters:4}));
+  w.votesFail=true;
+  run('DesktopHome.destroy();DesktopHome.render(document.querySelector("main"),{})');await settle();
+  assert.equal(homeVotes().length,1);
+  assert.ok(d.querySelector(".home-recent").textContent.includes("Recent"),"les autres rangées restent");
+  const recentKept=d.querySelector(".home-recent h2");
+  const retry=homeVotes()[0].querySelector("button.link-button");
+  assert.equal(retry.textContent,"Réessayer");
+  retry.click();await settle();
+  assert.equal(homeVotes().length,1);
+  assert.ok(homeVotes()[0].textContent.includes("Modifier mon vote"));
+  assert.equal(d.querySelector(".home-recent h2"),recentKept);
+
+  // Un compte qui change avant la réponse n'affiche rien.
+  w.votesState=votesOf({kind:"voted",daysLeft:3,voters:4});
+  run('DesktopHome.destroy();App.user={id:1,roles:["stream"]};DesktopHome.render(document.querySelector("main"),{});App.user={id:2,roles:["stream"]};');
+  await settle();
+  assert.equal(homeVotes().length,0);
+  run('App.user={id:1,roles:["stream"]};');
+  w.votesState=null;
 
   // La restauration de file ne réveille pas un point de reprise déjà détruit.
   run('App.music.queueMemory.ready=new Promise(resolve=>window.restoreQueue=resolve);window.oldResume=new HomeResume({});oldResume.destroy();restoreQueue();');

@@ -676,4 +676,50 @@ MIGRATIONS = [
     """
     ALTER TABLE news_articles ADD COLUMN image_url TEXT NOT NULL DEFAULT ''
     """,
+    # 34 : campagnes de vote annuel d'albums. Les albums candidats sont copiés (titre, artiste, pochette) pour que la
+    # campagne reste lisible si le catalogue change ; un album déjà classé ne peut pas être retiré (RESTRICT).
+    # Prépare aussi le vote 2026 en brouillon, sans album : un admin choisit les albums puis l'ouvre.
+    """
+    CREATE TABLE vote_campaigns (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        year INTEGER NOT NULL,
+        top_size INTEGER NOT NULL,
+        opens_on TEXT NOT NULL,
+        closes_on TEXT NOT NULL,
+        results_visibility TEXT NOT NULL,
+        state TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+    );
+    CREATE TABLE vote_campaign_albums (
+        id INTEGER PRIMARY KEY,
+        campaign_id INTEGER NOT NULL REFERENCES vote_campaigns (id) ON DELETE CASCADE,
+        subsonic_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL,
+        year INTEGER,
+        cover BLOB
+    );
+    CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id);
+    CREATE TABLE vote_ballots (
+        id INTEGER PRIMARY KEY,
+        campaign_id INTEGER NOT NULL REFERENCES vote_campaigns (id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        updated_at INTEGER NOT NULL,
+        UNIQUE (campaign_id, user_id)
+    );
+    CREATE TABLE vote_ballot_picks (
+        ballot_id INTEGER NOT NULL REFERENCES vote_ballots (id) ON DELETE CASCADE,
+        rank INTEGER NOT NULL,
+        album_id INTEGER NOT NULL REFERENCES vote_campaign_albums (id) ON DELETE RESTRICT,
+        PRIMARY KEY (ballot_id, rank),
+        UNIQUE (ballot_id, album_id)
+    );
+    CREATE INDEX vote_ballot_picks_album ON vote_ballot_picks (album_id);
+    -- Valeurs figées au moment de la migration (taille 5, résultats à la clôture, brouillon : les défauts de
+    -- album_votes/entities.py, qu'une migration n'importe pas), created_at en secondes comme create_campaign.
+    INSERT INTO vote_campaigns (title, year, top_size, opens_on, closes_on, results_visibility, state, created_at)
+    VALUES ('Meilleurs albums 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'draft',
+            CAST(strftime('%s', 'now') AS INTEGER))
+    """,
 ]

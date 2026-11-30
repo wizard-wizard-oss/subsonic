@@ -37,6 +37,8 @@ from .controllers.facts import FactsController
 from .controllers.exploration import ExplorationController
 from .controllers.discogs import DiscogsController
 from .controllers.listening import ListeningController
+from .album_votes.service import AlbumVotes
+from .controllers.album_votes import AlbumVotesController
 from .controllers.listen_later import ListenLaterController
 from .controllers.lyrics import LyricsController
 from .controllers.mixes import MixController
@@ -75,6 +77,7 @@ from .controllers.personal_home import PersonalHomeController
 from .listen_later.service import ListenLater
 from .recommendations.service import Recommendations
 from .listen_later.targets import ListeningTargets
+from .storage.album_votes import AlbumVotesRepository
 from .storage.listen_later import ListenLaterRepository
 from .storage.recommendations import RecommendationRepository
 from .storage.recommendation_comments import RecommendationCommentRepository
@@ -219,6 +222,7 @@ class WebApplication:
         targets = ListeningTargets(self.folders, self.discogs, self.artist_discogs.library_key, self.library)
         self.listening_history, self.personal_home = personal_home.build(self, targets)
         self.listen_later = ListenLater(ListenLaterRepository(self.db), targets)
+        self.album_votes = AlbumVotes(AlbumVotesRepository(self.db), self.library, self.subsonic)
         self.recommendations = Recommendations(RecommendationRepository(self.db), RecommendationCommentRepository(self.db),
                                              targets, self.users, self.hub)
 
@@ -273,10 +277,11 @@ class WebApplication:
         tags = TagController(self.album_tags)
         notifications = NotificationController(self.notifications)
         imports = ImportController(self.imports)
+        album_votes = AlbumVotesController(self.album_votes)
         return (PersonalHomeController(self.personal_home, self.listening_history),
                 PlaylistGalleryController(self.playlist_gallery),
                 auth, library, chat, mixes, playlists, listening, listen_later, profile, lyrics, facts, exploration,
-                discogs, extmusic, uploads, news, releases, covers, tags, notifications, imports)
+                discogs, extmusic, uploads, news, releases, covers, tags, notifications, imports, album_votes)
 
     def _page(self, request):
         return Reply.from_web_file(self.files.index(request.header("If-None-Match")))

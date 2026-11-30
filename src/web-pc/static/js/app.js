@@ -185,7 +185,8 @@ class MusicApp {
 
   /** #/  #/artist/<id>  #/album/<id>  #/playlist/<id>  #/search/<texte>  #/listen/<artiste>/<titre>  #/favorites
       #/albums/<onglet>[/<décennie ou genre>]
-      #/mix[/<artiste de départ>]  #/news[/<flux>]  #/whatsnew  #/versions  #/account  #/import[/guide] */
+      #/mix[/<artiste de départ>]  #/news[/<flux>]  #/whatsnew  #/versions  #/account  #/import[/guide]
+      #/votes[/<campagne>]  #/votes/admin[/<campagne>] */
   static parse(hash) {
     const [, view, ...rest] = (hash || "#/").replace(/^#/, "").split("/");
     const id = decodeURIComponent(rest.join("/") || "");
@@ -195,6 +196,8 @@ class MusicApp {
     if (view === "listen") return rest.length > 1 ? {view, artist: decodeURIComponent(rest[0]),
                                                      id: decodeURIComponent(rest.slice(1).join("/"))} : {view: "home"};
     if (view === "listen-later") return {view: "listenLater", id};
+    if (view === "votes") return rest[0] === "admin" ? {view, id: rest[1] || "", admin: true}
+                                                     : {view, id: rest[0] || "", admin: false};
     if (view === "whatsnew" && id) return {view, id};
     if (view === "playlists" || view === "favorites" || view === "upload" || view === "whatsnew" || view === "versions" ||
         view === "account" || view === "notifications") return {view};

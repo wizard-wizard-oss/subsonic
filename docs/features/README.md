@@ -26,6 +26,7 @@ Exploitation : [sauvegardes et place disque](exploitation.md) — quatre instant
 | [navigation-labels](navigation-labels.md) | **brouillon** : index des labels de la bibliothèque, pages avec histoire/logo, catalogue et compléments YouTube | non | non implémenté |
 | [listen-later](listen-later.md) | artistes, albums et morceaux à écouter, recommandations regroupées, lecture de tous les morceaux et retrait individuel | oui | simulations locales et Chrome |
 | [notes-et-commentaires](notes-et-commentaires.md) | étoiles, cœur, commentaires d'album | oui | en partie |
+| [votes-annuels](votes-annuels.md) | vote annuel des meilleurs albums : campagne créée par un administrateur, top classé par chaque compte, classement, invitation sur l'accueil | oui | tests locaux (faux Subsonic, jsdom), non déployé |
 | [salon](salon.md) | discussion temps réel | oui | oui (Traefik) |
 | [lecteur](lecteur.md) | lecteur, file, raccourcis | oui | jsdom seulement |
 | [paroles](paroles.md) | LRCLIB / lyrics.ovh | oui | oui (LRCLIB) |

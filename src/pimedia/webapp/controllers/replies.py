@@ -7,7 +7,7 @@ from ..avatars import InvalidAvatar
 from ..chat import ChatError
 from ..covers import CoverError
 from ..discogs_catalogs import CatalogError
-from ..errors import Forbidden, MissingRight, Unauthorized
+from ..errors import AlbumVoteError, Forbidden, MissingRight, Unauthorized
 from ..extmusic import ExtMusicError
 from ..import_readers import ImportFailed
 from ..library.folders import FolderNotFound
@@ -57,6 +57,8 @@ def error_reply(error):
         return Reply.error(503, "subsonic.unreachable")
     if isinstance(error, (MixError, PlaylistError, InvalidAvatar, ExtMusicError, UploadError, NewsError, ImportFailed, CoverError, ListenLaterError)) and error.args:
         return Reply.error(400, error.args[0])             # clé de texte précise (« mix.no_lastfm »…)
+    if isinstance(error, AlbumVoteError):                # clé de texte et ses valeurs ({campaign} déjà ouverte…)
+        return Reply.json({"error": error.code, "params": error.params}, 400)
     if isinstance(error, (InvalidRating, InvalidPreference, ValueError)):
         return Reply.error(400, "request.invalid")
     import traceback

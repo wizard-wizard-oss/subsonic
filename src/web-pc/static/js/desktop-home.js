@@ -2,6 +2,8 @@
 /* Accueil ordinateur : cartes et sources existantes, une rangée par thème. */
 const DesktopHome = (() => {
   let page = null;
+  const RANDOM_ALBUMS = 8;           // albums tirés au hasard dans la rangée
+  const RANDOM_TRACKS_PER_ALBUM = 2; // titres gardés par album
 
   class HomePage {
     constructor(main, route) {
@@ -12,6 +14,7 @@ const DesktopHome = (() => {
       this.selectionKeys = new Set();
       this.selectionPending = Promise.resolve();
       this.resume = new HomeResume(route);
+      this.invitation = new HomeVotes(this);
       this.root = App.el("div.desktop-home", {}, this.resume.root);
       App.clear(main).append(this.root);
     }
@@ -25,7 +28,33 @@ const DesktopHome = (() => {
       return rail;
     }
 
-    albumNodes(albums) { return albums.length ? Array.from(Views.albumGrid(albums).children) : []; }
+    albumNodes(albums) {
+      const nodes = albums.length ? Array.from(Views.albumGrid(albums).children) : [];
+      nodes.forEach((node, index) => { node.dataset.albumId = albums[index].id; });
+      return nodes;
+    }
+
+    /** Bouton « lecture aléatoire » d'une rangée d'albums : quelques titres piochés parmi les albums présentés. */
+    addRandom(rail, title) {
+      if (!App.can("stream")) return;
+      const label = App.t("home.random_play", {title});
+      rail.action("home-random", "shuffle", label, () => this.playRandom(rail));
+    }
+
+    async playRandom(rail) {
+      const cards = Array.from(rail.track.querySelectorAll("[data-album-id]"));
+      const ids = Player.shuffled(cards.map(card => card.dataset.albumId)).slice(0, RANDOM_ALBUMS);
+      if (!ids.length) { App.toast(App.t("home.random_empty"), "error"); return; }
+      try {
+        const albums = await Promise.all(ids.map(id => App.api.get("/api/album", {id})));
+        if (!this.current()) return;
+        const songs = albums.flatMap(data => Player.shuffled(data.songs).slice(0, RANDOM_TRACKS_PER_ALBUM)
+          .map(song => Object.assign({}, song, {coverId: song.coverId || data.coverId})));
+        if (!songs.length) { App.toast(App.t("mix.empty"), "error"); return; }
+        App.player.playList(songs, 0, true);
+        App.toast(App.plural("album.tracks", songs.length));
+      } catch (error) { App.toast(App.errorText(error), "error"); }
+    }
 
     async load(rail, request, show) {
       rail.empty(App.t("home.loading"));
@@ -38,6 +67,7 @@ const DesktopHome = (() => {
     }
 
     start() {
+      this.invitation.load(); // sans attendre : la rangée du vote arrive sous la reprise, le reste ne l'attend pas
       this.recommendations();
       this.personal();
       this.releases();
@@ -73,6 +103,7 @@ const DesktopHome = (() => {
           if (this.current()) show(next);
         });
       };
+      this.addRandom(recent, App.t("home.personal_recent"));
       this.load(recent, () => App.api.get("/api/home/personal"), show);
       this.personalSelections(recent);
     }
@@ -108,9 +139,10 @@ const DesktopHome = (() => {
               try { await this.selectionRequest(rail, {family: row.family, refresh: App.requestId()}, artists, true); }
               catch (error) { if (this.current()) rail.error(error, () => refresh.click()); }
               finally { refresh.disabled = false; rail.loading = false; rail.update(); }
-            }}), "shuffle", 18);
+            }}), "refresh", 18);
           rail.root.querySelector(".home-rail-controls").prepend(refresh);
         }
+        this.addRandom(rail, title);
         after.after(rail.root);
         after = rail.root;
       }
@@ -159,6 +191,7 @@ const DesktopHome = (() => {
 
     newest() {
       const rail = this.rail(App.t("home.newest"), {href: "#/albums/newest", className: ".home-newest"});
+      this.addRandom(rail, App.t("home.newest"));
       this.load(rail, () => App.api.get("/api/home"), data => {
         rail.append(this.albumNodes(data.newest));
         if (!data.newest.length) rail.empty(App.t("home.empty"));
@@ -184,14 +217,16 @@ const DesktopHome = (() => {
         "aria-label": label, onclick: async () => {
           refresh.disabled = true;
           try { await draw(); } finally { refresh.disabled = false; }
-        }}), "shuffle", 18);
+        }}), "refresh", 18);
       rail.root.querySelector(".home-rail-controls").prepend(refresh);
+      this.addRandom(rail, title);
       draw();
     }
 
     destroy() {
       this.alive = false;
       this.resume.destroy();
+      this.invitation.destroy();
       this.rails.forEach(rail => rail.destroy());
       if (this.offRecommendations) this.offRecommendations();
     }
