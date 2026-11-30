@@ -125,6 +125,9 @@ Les quatre rangées elles-mêmes coûtaient environ 0,35 s chacune ; les albums 
   `SONG_SECONDS`) ; seuls favoris et envois restent gardés. Chaque écoute enregistrée (`ListeningHistory.on_record`)
   fait reconstruire le plan en arrière-plan (`HomeSelections.refresh`, ~0,6 s en prod) : au retour sur l’accueil, les
   rangées partent déjà de ce qui vient d’être écouté. En 1.37.1, une écoute n’y comptait qu’après dix minutes.
+- 1.37.4 : « Écoutés récemment » lit les pages d’historique suivantes (au plus `RECENT_HISTORY_PAGES`, 8 × 12
+  titres) jusqu’à douze albums différents ; avant, douze titres d’un même album remplissaient la page et la rangée
+  n’affichait que lui.
 - 1.37.3 : une lecture Subsonic ratée pendant le calcul (artistes proches, genres, pages d’un style) marque la page
   `AlbumPage.complete = False` et le plan `SelectionPlan.complete = False`. Un plan incomplet est servi une fois puis
   refait en arrière-plan dès la visite suivante, au lieu de rester dix minutes sans ses rangées (vu en prod juste après
