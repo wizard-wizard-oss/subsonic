@@ -1,12 +1,25 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
-## Redécouvrir dans les grands styles · 1.35 (30/11/2026, non déployée)
+## Publication 1.35 vérifiée (30/11/2026)
+
+Production https://music2.foos.fr passée de 1.34 (déployée plus tôt par la session lecteur, sans sauvegarde
+préalable) à 1.35 depuis une copie propre de main `f1f3324` (PR 21, 22, 24), par `deploy/pc/push.sh`.
+Sauvegarde avant publication : `../pimedia-backups/pre-1.35-20261130T163334Z/` (webapp.db par l'API de sauvegarde
+SQLite, intégrité ok, clés étrangères valides, schéma 33 ; code-config.tgz), image `pimedia-web:pre-1.35-20261130T163334Z`.
+Rotation : quatre instantanés gardés, `manual-webapp-20261128T214645475668Z` retiré. Après publication : conteneur
+sain, aucune erreur au démarrage, `/api/versions` en 1.35, `/api/home/compilations` servie (401 sans session),
+`desktop-home.js` servi avec la rangée, schéma 33 intègre, dossier « Compilations » présent dans la liste des
+artistes. Aucune migration. Pas vérifié avec un compte connecté (rangée et tri affichés).
+Suites : 1 159 tests Python verts ; parcours jsdom verts sur un passage complet, échecs intermittents ailleurs
+(YouTube connu, Bibliothèque, haute fidélité) qui passent seuls, sans lien avec ces changements.
+
+## Redécouvrir dans les grands styles · 1.35 (30/11/2026, publiée)
 
 Les rangées « Du … pour vous » placent d’abord les albums jamais écoutés dans le sub (compteur Subsonic du serveur),
 puis les moins écoutés. Rangées autour d’un album inchangées. Aucune migration ni requête en plus. Voir
 [Accueil personnel](features/accueil-personnel.md).
 
-## Compilations au hasard sur l’accueil · 1.33 (30/11/2026, non déployée)
+## Compilations au hasard sur l’accueil · 1.33, vingt albums en 1.35 (30/11/2026, publiée)
 
 Rangée « Compilations au hasard » en fin d’accueil ordinateur, avec ↻ qui ne remplace que ses cartes. Deux tiers du
 tirage dans les grandes familles du compte (mêmes signaux que les sélections), le reste au hasard. Réglage
