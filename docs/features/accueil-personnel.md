@@ -1,7 +1,7 @@
 # Accueil personnel du site · 1.25
 
 Sur ordinateur, l’accueil présente la reprise de la file puis une grande rangée défilante par thème : recommandations
-reçues, albums écoutés personnellement sur le site, sélections personnelles par album et par grand style, sorties de la semaine et derniers ajouts.
+reçues, albums écoutés personnellement sur le site, sélections personnelles par album et par grand style, sorties de la semaine, derniers ajouts et compilations au hasard.
 Les écrans tactiles sans survol jusqu’à 1100 px conservent la disposition mobile ; une fenêtre étroite sur ordinateur
 garde le menu du bureau. IBM Plex Mono et le choix du thème s’appliquent à tout le site.
 
@@ -110,6 +110,24 @@ Le nombre de lectures par requête, la taille d’un lot et les bornes de transp
 Tests : `test_home_selection_paging.py`, `test_personal_home_http.py`, `e2e_desktop_home.js` et
 `e2e_home_suggestions.js` (95 albums accessibles, pagination au-delà de vingt, doublons, génération stable,
 renouvellement, reprise après panne, CSRF, requêtes simultanées et conservation des rangées).
+
+## Compilations au hasard · 1.33
+
+Dernière rangée de l’accueil ordinateur : douze albums tirés du dossier réglé par `COMPILATIONS_FOLDER`
+(`Compilations` par défaut), cherché dans la liste des artistes du compte et comparé par `normalize`. Environ deux tiers
+du tirage (`COMPILATION_STYLE_SHARE`) viennent des deux grandes familles du compte, calculées par `favorite_families`
+sur les mêmes signaux que les sélections (écoutes, favoris, envois) ; le reste vient des autres familles, puis de ce qui
+reste si le dossier est petit. Sans signal ou sans genre reconnu, le tirage est entièrement au hasard. Les familles d’un
+compte sont gardées 10 minutes (`TASTE_SECONDS`) pour que ↻ reste rapide. Seules les douze compilations tirées
+cherchent une pochette dans leurs disques (`Folders.fill_covers`).
+
+Le bouton ↻ « D’autres compilations » remplace uniquement les cartes de la rangée. Le titre ouvre le dossier entier
+(`#/artist/<dossier>`). Sans dossier réglé ou présent pour le compte, la rangée reste cachée. Pas de rangée sur la
+disposition mobile ; pas d’exclusion des albums déjà proposés par les autres rangées ni d’un tirage à l’autre.
+
+Code : `personal_home/compilations.py`, entité `CompilationPick`, `GET /api/home/compilations` dans
+`controllers/personal_home.py`, `Folders.child_albums` et `fill_covers`, rangée dans `desktop-home.js`.
+Tests : `tests/test_home_compilations.py` (tirage, goûts, dossier absent, HTTP) et `tests/e2e_desktop_home.js`.
 
 ## Enregistrement
 

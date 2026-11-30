@@ -3,8 +3,9 @@ from .entities import PersonalPage, SelectionPlan
 
 
 class PersonalHome:
-    def __init__(self, history, catalog, selections):
+    def __init__(self, history, catalog, selections, compilations):
         self.history, self.catalog, self.selections = history, catalog, selections
+        self.random_compilations = compilations
 
     def page(self, user, before=None):
         history = self.history.page(user, before)
@@ -23,3 +24,6 @@ class PersonalHome:
 
     def selection_page(self, user, body):
         return self.selections.page(user, body)
+
+    def compilations(self, user):
+        return self.random_compilations.pick(user)

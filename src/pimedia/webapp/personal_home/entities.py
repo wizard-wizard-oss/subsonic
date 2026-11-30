@@ -13,6 +13,8 @@ SOURCE_PAGES = 2
 UPLOAD_SAMPLE = 16
 CATALOG_PARALLEL = 4
 ROTATION_SECONDS = 86400
+COMPILATION_STYLE_SHARE = 2 / 3      # part des compilations tirées dans les styles écoutés, le reste au hasard
+TASTE_SECONDS = 600                  # goûts relus au plus toutes les 10 minutes pour les tirages suivants
 SELECTION_KEY_BYTES = 16
 MAX_SELECTION_KEYS = 65536
 MAX_SELECTION_SOURCES = 1024
@@ -175,3 +177,16 @@ class PersonalPage:
                     suggestions=[album.to_api() for album in self.suggestions], nextBefore=self.next_before,
                     selections=[row.to_api() for row in self.selections],
                     selectionExclusions=list(self.selection_exclusions))
+
+
+@dataclass(frozen=True)
+class CompilationPick:
+    """Compilations tirées au hasard ; available est faux quand le dossier des compilations n'existe pas."""
+    available: bool = False
+    folder_id: str = ""
+    albums: tuple = ()
+    families: tuple = ()
+
+    def to_api(self):
+        return dict(available=self.available, folderId=self.folder_id, albums=list(self.albums),
+                    families=list(self.families))

@@ -281,6 +281,8 @@ webapp:
     recommendations: "Recommandations reçues"
     for_you: "Pour vous"
     other_selection: "Autre sélection"
+    compilations: "Compilations au hasard"
+    other_compilations: "D’autres compilations"
     no_other_selection: "Pas d’autres albums à proposer pour le moment."
     selection_search_more: "Continuez vers la droite pour chercher parmi les albums suivants."
     see_all: "Tout voir"

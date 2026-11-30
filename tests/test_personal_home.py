@@ -42,7 +42,7 @@ class PersonalHomeTest(unittest.TestCase):
             songs=[seed.to_api() for seed in self.favorites(user)], albums=[], artists=[], has_more=False))
         uploads = SimpleNamespace(library_key='library', history=SimpleNamespace(user_origins=lambda *args: ()))
         sources = HomeSources(self.history, self.catalog, favorites, uploads, None, None)
-        self.home = PersonalHome(self.history, self.catalog, HomeSelections(self.catalog, sources))
+        self.home = PersonalHome(self.history, self.catalog, HomeSelections(self.catalog, sources), None)
 
     def current(self, user):
         self.calls.append("queue")

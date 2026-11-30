@@ -1,5 +1,11 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Compilations au hasard sur l’accueil · 1.33 (30/11/2026, non déployée)
+
+Rangée « Compilations au hasard » en fin d’accueil ordinateur, avec ↻ qui ne remplace que ses cartes. Deux tiers du
+tirage dans les grandes familles du compte (mêmes signaux que les sélections), le reste au hasard. Réglage
+`COMPILATIONS_FOLDER`. Aucune migration. Voir [Accueil personnel](features/accueil-personnel.md).
+
 ## Sources RSS publiées réintégrées au dépôt (30/11/2026)
 
 Le correctif RSS 1.31.1, déjà conservé dans la production 1.32, rejoint le dépôt avec ses tests et ses notes.
