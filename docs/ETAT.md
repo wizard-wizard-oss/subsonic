@@ -1,18 +1,29 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
-## Sélections renouvelables et paginées · 1.32 en préparation (29/11/2026)
+## Sélections renouvelables et paginées · 1.32 publiée et vérifiée (29/11/2026)
 
-Retour utilisateur : les rangées de styles restent identiques et s’arrêtent après le premier lot. Les albums sont
-maintenant renouvelés par génération quotidienne ; « Autre sélection » renouvelle la seule rangée choisie.
 Les quatre rangées personnelles poursuivent leurs candidats au défilement, avec une pagination commune aux
-proches Last.fm, au genre exact et aux familles de styles. Les positions sont explicites, les exclusions communes
-sont calculées côté serveur, et les demandes sont sérialisées côté navigateur. Aucun catalogue ni session de
-navigation en base ; aucune migration. Les autres travaux déjà présents dans le dossier restent conservés.
+proches Last.fm, au genre exact et aux familles de styles. Une génération quotidienne renouvelle les albums ;
+« Autre sélection » renouvelle la seule rangée de style choisie. Les exclusions calculées côté serveur et les
+requêtes sérialisées conservent un artiste par rangée et aucun album répété entre les sélections. Cartes et
+défilements restent en place. Aucun catalogue ni session de navigation en base ; aucune migration.
+
 Tests unitaires et parcours jsdom écrits et vus en échec avant le code. Suite complète Docker verte :
-1 140 tests Python et 28 parcours jsdom, dont pagination de toute la bibliothèque de test, renouvellement,
-reprise après panne et conservation des rangées. Pas de publication de cette évolution à ce stade :
-la clé SSH de déploiement est reconnue par le serveur mais reste verrouillée sur le Mac ; déverrouillage
-demandé à l’utilisateur, sans recherche d’une autre identité. Détails : `docs/features/accueil-personnel.md`.
+1 140 tests Python et 28 parcours jsdom. PR 16 fusionnée (`2f2892b`). Publication autorisée le 29/11/2026 ;
+47 tests ciblés passent aussi sur la livraison exacte composée avec le correctif RSS 1.31.1 déjà publié.
+Les 353 fichiers de la production précédente ont été vérifiés avant bascule. Livraison ciblée de onze fichiers
+applicatifs, avec conservation des corrections RSS et des quatre fichiers de configuration.
+
+Production vérifiée : HTTPS 1.32, conteneur sain, image `9db7a2d97142`, 355 fichiers exécutés et 91 scripts/styles
+publics conformes à l’instantané livré. Schéma 33 intègre, clés étrangères valides. Sauvegarde cohérente du code,
+de la configuration et de SQLite : `../pimedia-backups/pre-1.32-20261129T072438Z/`, image de retour arrière
+`pimedia-web:pre-1.32-20261129T072438Z`. Rotation appliquée : quatre sauvegardes conservées.
+
+Contrôles réels en lecture seule : après trois lots, les grands styles du compte témoin atteignent 32/32 albums,
+ceux du compte avec historique 33/36, avec une suite disponible dans chaque cas. « Autre sélection » donne
+respectivement sept et onze nouveaux albums, sans doublons. La sélection autour d’Ulcerate conserve onze artistes
+puis s’épuise ; les autres rangées poursuivent leurs candidats. Aucun état musical réel modifié par les contrôles.
+Détails : `docs/features/accueil-personnel.md`.
 
 
 ## Portraits persistants 1.31 publiés et vérifiés (28/11/2026)

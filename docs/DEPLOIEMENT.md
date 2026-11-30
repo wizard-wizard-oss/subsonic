@@ -1,5 +1,23 @@
 # Déployer le projet
 
+## Sélections personnelles 1.32 publiées (29/11/2026)
+
+PR 16 fusionnée (`2f2892b`), publication demandée par l’utilisateur. Suite complète Docker verte : 1 140 tests
+Python et 28 parcours jsdom ; 47 tests ciblés passent sur la livraison exacte, composée avec la 1.31.1 réelle.
+Les 353 fichiers exécutés avant bascule correspondent aux sources sur disque. Seuls onze fichiers applicatifs
+sont copiés ; le correctif RSS 1.31.1 et les quatre fichiers de configuration sont conservés.
+Aucune dépendance, migration ou configuration nouvelle ; reconstruction du seul service web.
+
+Sauvegarde cohérente code/configuration/SQLite vérifiée : `../pimedia-backups/pre-1.32-20261129T072438Z/`,
+image de retour arrière `pimedia-web:pre-1.32-20261129T072438Z`. Le retour au code précédent peut conserver la base
+courante, au schéma 33. Rotation appliquée après publication saine : quatre instantanés conservés.
+Production : HTTPS 1.32, conteneur sain, image `9db7a2d97142`, 355 fichiers applicatifs et 91 scripts/styles
+publics conformes à la livraison. Intégrité SQLite et clés étrangères valides.
+
+Calculs réels en lecture seule sur le compte témoin et le compte avec historique : pagination des grands styles
+au-delà de vingt albums (32/32 et 33/36), suite encore disponible, renouvellement d’une seule rangée et absence
+de doublons. Aucun favori, playlist, fichier musical ou historique réel modifié par les contrôles.
+
 ## Conservation des sauvegardes (28/11/2026)
 
 Décision utilisateur : **quatre instantanés SQLite maximum au total**, sauvegardes manuelles comprises,
