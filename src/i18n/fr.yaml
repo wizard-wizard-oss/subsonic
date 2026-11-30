@@ -384,6 +384,8 @@ webapp:
     other_selection: "Autre sélection"
     compilations: "Compilations au hasard"
     other_compilations: "D’autres compilations"
+    random_play: "Écouter au hasard : {title}"
+    random_empty: "Aucun album à piocher dans cette rangée."
     no_other_selection: "Pas d’autres albums à proposer pour le moment."
     selection_search_more: "Continuez vers la droite pour chercher parmi les albums suivants."
     see_all: "Tout voir"

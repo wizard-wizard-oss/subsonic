@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.39"
+  date: 2026-11-30
+  title: "Lecture aléatoire sur chaque rangée de l'accueil"
+  changes:
+    - "Chaque rangée d'albums de l'accueil (écoutés récemment, sélections, derniers ajoutés, compilations) a un bouton aléatoire : il lance une playlist de quelques titres piochés au hasard parmi les albums présentés."
+    - "Le bouton qui renouvelle une rangée prend une icône circulaire (rafraîchir) au lieu de l'icône aléatoire, pour ne plus le confondre avec la lecture aléatoire."
+
 - version: "1.38"
   date: 2026-11-30
   title: "Le vote annuel des meilleurs albums"

@@ -58,9 +58,11 @@ try {
       "votes.home.days_left":"{count} jours restants","votes.home.days_left_one":"Dernier jour","votes.voters":"{count} votants","votes.voters_one":"1 votant",
       "votes.home.voted":"Vote enregistré","votes.home.edit":"Modifier mon vote","votes.home.closed":"Vote clos : le n°1 de {title} est {album}, de {artist}",
       "votes.home.results":"Voir le classement","home.retry":"Réessayer",
-      "home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
+      "home.random_play":"Écouter au hasard : {title}","home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
     App.api.get=window.get;App.api.post=window.post;App.live={on(){return ()=>{};}};
     App.player={current:{id:"s1",title:"Song",artist:"Daft Punk",coverId:"c"},position:42,playing:false,toggle(){this.playing=!this.playing;App.bus.emit("player");}};
+    const Player={shuffled:list=>list.slice().reverse()};window.played=[];window.toasts=[];App.toast=text=>window.toasts.push(text);
+    App.player.playList=(songs,start,shuffle)=>window.played.push({songs,start,shuffle});
     App.music={queueMemory:{ready:Promise.resolve()}};
     App.layout="desktop";
     const ListenLaterUI={load:async()=>({recommendations:window.noAdvice?[]:[{target:{title:"Received"}}]}),
@@ -118,6 +120,21 @@ try {
   assert.equal(compilations.textContent.includes('Comp 1'),false);
   assert.equal(compilations.querySelectorAll('.album-card').length,1);
   assert.equal(d.querySelector('.home-recent h2'),keptHeading,'le reste de la page ne bouge pas');
+  // Chaque rangée d'albums a un bouton aléatoire (playlist tirée de ses albums) et un bouton rafraîchir circulaire.
+  assert.equal(compilations.querySelector('.home-compilations-refresh svg path').getAttribute('d').startsWith('M20 11'),true,'icône circulaire');
+  const randoms=[...d.querySelectorAll('.home-random')];
+  assert.equal(randoms.length,7,'récents, quatre sélections, derniers ajoutés et compilations');
+  const newestRandom=d.querySelector('.home-newest .home-random');
+  assert.ok(newestRandom.getAttribute('aria-label').includes('Derniers albums ajoutés'));
+  const albumCalls=calls.length;
+  newestRandom.click();await settle();
+  assert.equal(w.played.length,1);
+  assert.equal(w.toasts.length,1);
+  assert.equal(w.played[0].shuffle,true);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.played[0].songs.map(song=>song.id))),['s1']);
+  assert.equal(w.played[0].songs[0].coverId,'cover');
+  assert.equal(calls.slice(albumCalls).filter(call=>call.url==='/api/album').length,1);
+  assert.equal(newestRandom.disabled,false,'le bouton redevient disponible');
   d.querySelector(".personal-resume button").click();
   assert.ok(d.querySelector(".personal-resume button").getAttribute("aria-label").length);
 

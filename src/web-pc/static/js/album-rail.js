@@ -31,6 +31,19 @@ class AlbumRail {
       "aria-label": App.t("home." + direction, {title}), onclick: () => this.move(step)}), step < 0 ? "chevronLeft" : "chevronRight", 18);
   }
 
+  /** Bouton d'action en tête des contrôles de la rangée ; occupé tant que l'action tourne. */
+  action(className, icon, label, run) {
+    const button = App.setIcon(App.el("button.icon-button." + className, {type: "button", title: label,
+      "aria-label": label, onclick: async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        try { await run(); } finally { button.disabled = false; button.removeAttribute("aria-busy"); }
+      }}), icon, 18);
+    this.root.querySelector(".home-rail-controls").prepend(button);
+    return button;
+  }
+
   append(nodes) {
     this.track.append(...nodes);
     this.status.textContent = "";
