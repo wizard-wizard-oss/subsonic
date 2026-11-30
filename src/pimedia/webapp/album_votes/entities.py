@@ -4,6 +4,7 @@ from dataclasses import dataclass
 TOP_SIZES = (3, 5, 10)
 DEFAULT_TOP_SIZE = 5
 TITLE_MAX = 120
+STATES = ("draft", "open", "closed")  # états stockés d'une campagne
 VISIBILITIES = ("on_close", "live")
 RECENT_CLOSED_DAYS = 30
 TIMEZONE = "Europe/Paris"
