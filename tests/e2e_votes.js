@@ -133,6 +133,8 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.deepEqual(top(), [a2], "l'album absent du brouillon est ignoré");
     assert.match($(".votes-top-item").textContent, /3 points/);
     assert.match($(".votes-top h2").textContent, /Mon top 3/);
+    assert.equal($(".votes-top p.muted").textContent,
+      "Choisissez les albums dans l’ordre de votre préférence ; un clic sur un album classé le retire.");
     // Un identifiant d'album réutilisé ne ressert pas la pochette d'un autre album depuis le cache.
     assert.equal(card(a1).querySelector("img").getAttribute("src"),
       "/api/votes/cover?campaign=" + current.id + "&album=" + a1 + "&v=al1");
@@ -158,7 +160,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.deepEqual([...VotesUI.draft(current.id)], [a1, a2, a3]);
     await navigate("#/versions", () => !$(".votes-grid"));
     await navigate("#/votes", () => card(a1) && top().length === 3);
-    assert.equal(message(), "Ton top 3 est complet : retire un album pour en choisir un autre.");
+    assert.equal(message(), "Votre top 3 est complet : retirez un album pour en choisir un autre.");
     await navigate("#/versions", () => !$(".votes-grid"));
     await navigate("#/votes", () => card(a1) && top().length === 3);
     assert.equal(message(), "", "le message ne s'affiche qu'une fois");
@@ -197,22 +199,23 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     const before = posts.length;
     $(".votes-validate").click();
     await delay(50);
-    assert.equal(message(), "Il manque 2 albums pour compléter ton top 3");
+    assert.equal(message(), "Il manque 2 albums pour compléter votre top 3");
     assert.equal(posts.length, before, "aucun appel réseau");
     card(a2).click();
     $(".votes-validate").click();
     await delay(50);
-    assert.equal(message(), "Il manque 1 album pour compléter ton top 3");
+    assert.equal(message(), "Il manque 1 album pour compléter votre top 3");
     assert.equal(posts.length, before);
     card(a3).click();
     card(EXTRA).click();
-    assert.match(message(), /complet/, "au-delà de N : top complet");
+    assert.equal(message(), "Votre top 3 est complet : retirez un album pour en choisir un autre.", "au-delà de N");
     assert.deepEqual(top(), [a1, a2, a3]);
     console.log("OK top incomplet refusé sans réseau, top complet");
 
     // (c) Validation complète : albumIds dans l'ordre.
     $(".votes-validate").click();
     await until(() => /enregistré/.test(message()), "vote enregistré");
+    assert.equal(message(), "Vote enregistré. Vous pouvez le modifier jusqu’à la clôture.");
     const sent = posts.filter(call => call.url === "/api/votes/ballot");
     assert.equal(sent.length, 1);
     assert.deepEqual(sent[0].body, {campaignId: current.id, albumIds: [a1, a2, a3]});
