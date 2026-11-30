@@ -66,13 +66,13 @@ async function campaign(alice, title, year, ballots = [], close = true) {
   const [a1, a2, a3] = current.albums;
 
   const errors = [], posts = [];
-  let extraAlbum = true;
+  let extraAlbum = true, actor = bob;
   const dom = await JSDOM.fromURL(base + "/#/versions", {
     runScripts: "dangerously", resources: "usable", pretendToBeVisual: true,
     beforeParse(window) {
       window.fetch = (url, options = {}) => {
         if (options.method === "POST") posts.push({url: String(url), body: JSON.parse(options.body || "{}")});
-        const answer = bob.request(url, options);
+        const answer = actor.request(url, options);
         if (!extraAlbum || !String(url).startsWith("/api/votes/campaign")) return answer;
         return answer.then(response => Object.assign({}, response, {json: async () => {
           const data = await response.json();
@@ -232,12 +232,121 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     // Erreur du serveur avec paramètres, et l'écran admin absent ne casse pas la page.
     assert.equal(window.eval('App.errorText(new ApiError(400, "votes.not_enough_albums", {count: 5}))'),
       "Il faut au moins 5 albums en lice");
-    await navigate("#/votes/admin", () => $(".votes-head h1") && $(".votes-head h1").textContent === "Top <b>x</b>");
+    // Un compte non admin n'a ni lien ni accès.
+    assert.equal($(".votes-admin-link"), null, "pas de lien Administrer pour un non-admin");
+    await navigate("#/votes/admin", () => $(".votes-admin-forbidden"));
+    assert.match($(".votes-admin-forbidden").textContent, /réservé aux administrateurs/);
+    await navigate("#/votes/admin/" + current.id, () => $(".votes-admin-forbidden"));
+    await navigate("#/votes", () => $(".votes-head h1") && $(".votes-head h1").textContent === "Top <b>x</b>");
     await alice.post("/api/votes/admin/close", {id: current.id});
     $(".votes-validate").click();
     await until(() => /pas ouvert/.test(message()), "vote refusé après la clôture");
     assert.deepEqual(errors, []);
     console.log("OK erreurs du serveur");
+
+    // ---- Administration ----
+    const other = await campaign(alice, "Autre campagne", 2026, [], false);
+    const limits = (await (await alice.request("/api/votes/campaign")).json()).limits;
+    actor = alice;
+    window.eval("App.user = Object.assign({}, App.user, {isAdmin: true})");
+    await navigate("#/versions", () => !$(".votes-head"));
+    await navigate("#/votes", () => $(".votes-admin-link"));
+    $(".votes-admin-link").click();
+    await until(() => window.location.hash === "#/votes/admin" && $$(".votes-admin-row").length, "liste admin");
+    assert.match($(".votes-admin-row").textContent, /Autre campagne/);
+    assert.match($(".votes-admin-row .votes-admin-state").textContent, /Ouverte/);
+    assert.ok($(".votes-admin-new"), "bouton Nouvelle campagne");
+    console.log("OK liste d'administration");
+
+    $(".votes-admin-new").click();
+    await until(() => $(".votes-admin-form"), "formulaire de création");
+    const sizes = $$(".votes-admin-top-size option").map(option => Number(option.value));
+    assert.deepEqual(sizes, limits.topSizes, "tailles du top envoyées par le serveur");
+    assert.deepEqual($$(".votes-admin-visibility option").map(option => option.value), limits.visibilities);
+    assert.equal($(".votes-admin-albums"), null, "albums après la première sauvegarde");
+    const fill = (selector, value) => { $(selector).value = value; };
+    fill(".votes-admin-title", "Top 2027"); fill(".votes-admin-year", "2027"); fill(".votes-admin-top-size", "3");
+    fill(".votes-admin-opens", day(-1)); fill(".votes-admin-closes", day(20)); fill(".votes-admin-visibility", "on_close");
+    posts.length = 0;
+    $(".votes-admin-save").click();
+    await until(() => /^#\/votes\/admin\/\d+$/.test(window.location.hash) && $(".votes-admin-albums"), "campagne créée");
+    const created = Number(window.location.hash.split("/").pop());
+    assert.deepEqual(posts[0].body, {title: "Top 2027", year: 2027, topSize: 3, opensOn: day(-1), closesOn: day(20),
+      resultsVisibility: "on_close"}, "champs envoyés tels quels");
+    assert.equal(posts[0].url, "/api/votes/admin/create");
+    assert.equal($(".votes-admin-title").value, "Top 2027");
+    assert.match($(".votes-admin-state").textContent, /Brouillon/);
+    console.log("OK création");
+
+    // Albums : recherche, ajout sans doublon, retrait.
+    const formNode = $(".votes-admin-form");
+    const search = async term => {
+      $(".votes-admin-search-input").value = term;
+      $(".votes-admin-search-button").click();
+      await until(() => $$(".votes-admin-result").length && $(".votes-admin-results").textContent.includes(term), "résultats " + term);
+    };
+    const albumRows = () => $$(".votes-admin-album");
+    await search("Arrival");
+    $(".votes-admin-result button").click();
+    await until(() => albumRows().length === 1, "album ajouté");
+    assert.match(albumRows()[0].textContent, /Arrival/);
+    $(".votes-admin-result button").click();
+    await delay(300);
+    assert.equal(albumRows().length, 1, "pas de doublon");
+    posts.length = 0;
+    albumRows()[0].querySelector("button").click();
+    await until(() => albumRows().length === 0, "album retiré");
+    assert.equal(posts[0].url, "/api/votes/admin/album/remove");
+    assert.equal(posts[0].body.id, created);
+    for (const [index, term] of ["Arrival", "Waterloo", "Post"].entries()) {
+      await search(term);
+      $(".votes-admin-result button").click();
+      await until(() => albumRows().length === index + 1, "ajout " + term);
+    }
+    assert.equal($(".votes-admin-form"), formNode, "le formulaire n'est pas redessiné");
+    assert.equal($(".votes-admin-title").value, "Top 2027");
+    console.log("OK albums : ajout, doublon, retrait");
+
+    // Ouvrir : l'erreur du serveur s'affiche à côté du bouton.
+    $(".votes-admin-open").click();
+    await until(() => /déjà ouverte/.test($(".votes-admin-message").textContent), "refus campagne déjà ouverte");
+    assert.match($(".votes-admin-message").textContent, /Autre campagne/);
+    await alice.post("/api/votes/admin/close", {id: other.id});
+    $(".votes-admin-open").click();
+    await until(() => /Ouverte/.test($(".votes-admin-state").textContent), "campagne ouverte");
+    assert.equal($(".votes-admin-open").hidden, true);
+    assert.equal($(".votes-admin-close").hidden, false);
+    assert.equal($(".votes-admin-top-size").disabled, false, "taille libre tant qu'aucun vote");
+    assert.equal($(".votes-admin-form"), formNode);
+    console.log("OK ouverture refusée puis acceptée");
+
+    // Retrait sous le top refusé par le serveur.
+    albumRows()[0].querySelector("button").click();
+    await until(() => /au moins 3 albums/.test($(".votes-admin-message").textContent), "retrait refusé");
+    assert.equal(albumRows().length, 3);
+
+    // Après un vote : taille du top verrouillée ; clôture puis réouverture.
+    const ids = albumRows().map(row => Number(row.dataset.albumId));
+    await bob.post("/api/votes/ballot", {campaignId: created, albumIds: ids});
+    $(".votes-admin-title").value = "Top 2027 bis";
+    posts.length = 0;
+    $(".votes-admin-save").click();
+    await until(() => /Enregistré/.test($(".votes-admin-message").textContent), "enregistré");
+    assert.equal(posts[0].url, "/api/votes/admin/update");
+    assert.equal(posts[0].body.id, created);
+    assert.equal(posts[0].body.title, "Top 2027 bis");
+    assert.equal($(".votes-admin-top-size").disabled, true, "taille verrouillée après un vote");
+    $(".votes-admin-close").click();
+    await until(() => /Clôturée/.test($(".votes-admin-state").textContent), "clôturée");
+    assert.equal($(".votes-admin-reopen").hidden, false);
+    posts.length = 0;
+    $(".votes-admin-reopen").click();
+    await until(() => /Ouverte/.test($(".votes-admin-state").textContent), "rouverte");
+    assert.deepEqual(posts[0].body, {id: created, closesOn: day(20)});
+    assert.equal($(".votes-admin-top-size").disabled, true);
+    assert.equal($(".votes-admin-form"), formNode);
+    console.log("OK verrou de la taille, clôture, réouverture");
+    assert.deepEqual(errors, []);
   } finally {
     window.close();
     agent.destroy();

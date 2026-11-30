@@ -70,3 +70,21 @@
   .votes-standing img.cover { width: 44px; height: 44px; }
 }
 @media (max-width: 340px) { .votes-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Administration : liste des campagnes, formulaire, albums en lice et recherche. */
+.votes-admin { display: grid; gap: 14px; max-width: 720px; }
+.votes-admin-link { display: inline-block; margin-top: 4px; }
+.votes-admin-list, .votes-admin-album-list, .votes-admin-results { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.votes-admin-row { display: flex; align-items: center; gap: 12px; }
+.votes-admin-row a { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.votes-admin-state { margin: 0; color: var(--text-soft); }
+.votes-admin-form { display: grid; gap: 12px; }
+.votes-admin-field { display: grid; gap: 4px; }
+.votes-admin-field input, .votes-admin-field select { max-width: 100%; }
+.votes-admin-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.votes-admin-message:empty { display: none; }
+.votes-admin-album, .votes-admin-result { display: flex; align-items: center; gap: 10px; }
+.votes-admin-album img.cover, .votes-admin-result img.cover { width: 40px; height: 40px; flex: none; }
+.votes-admin-album-name { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.votes-admin-search { display: flex; gap: 8px; margin: 12px 0; }
+.votes-admin-search input { flex: 1; min-width: 0; }

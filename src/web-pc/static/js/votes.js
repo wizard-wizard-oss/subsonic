@@ -38,7 +38,8 @@ class VotesPage {
     return App.el("header.votes-head", {},
       App.el("h1", {text: view.campaign.title}),
       App.el("p.votes-dates.muted", {text: VotesPage.statusText(view)}),
-      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}));
+      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}),
+      App.user.isAdmin ? App.el("a.votes-admin-link", {href: "#/votes/admin", text: App.t("votes.admin.link")}) : null);
   }
 
   static statusText(view) {
