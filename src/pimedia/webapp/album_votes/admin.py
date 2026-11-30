@@ -16,9 +16,12 @@ def require_admin(user):
 
 
 class CampaignAdmin:
-    def __init__(self, repository, library, subsonic, lookup, clock):
+    """`lock` : le verrou des écritures du vote (cf. AlbumVotes) ; chaque changement d'état, de taille ou de retrait
+    d'album vérifie ses règles et écrit sous ce verrou, pour qu'aucune autre écriture ne se glisse entre les deux."""
+
+    def __init__(self, repository, library, subsonic, lookup, clock, lock):
         self.repository, self.library, self.subsonic = repository, library, subsonic
-        self.lookup, self.clock = lookup, clock
+        self.lookup, self.clock, self.lock = lookup, clock, lock
 
     def create(self, user, sent):
         require_admin(user)
@@ -27,11 +30,12 @@ class CampaignAdmin:
     def update(self, user, campaign_id, sent):
         """Réglages envoyés (noms de l'API) par-dessus les actuels ; l'état ne change pas ici."""
         require_admin(user)
-        campaign = self.lookup.existing(campaign_id)
-        fields = campaign_fields(sent, campaign)
-        self._check_top_size(campaign, fields["top_size"])
-        self._check_alone(campaign, replace(campaign, **fields))
-        return self.repository.update_campaign(campaign.id, dict(fields, state=campaign.state))
+        with self.lock:
+            campaign = self.lookup.existing(campaign_id)
+            fields = campaign_fields(sent, campaign)
+            self._check_top_size(campaign, fields["top_size"])
+            self._check_alone(campaign, replace(campaign, **fields))
+            return self.repository.update_campaign(campaign.id, dict(fields, state=campaign.state))
 
     def add_album(self, user, campaign_id, subsonic_id):
         """Copie titre, artiste, année et vignette : la campagne ne dépend plus de Subsonic ensuite."""
@@ -45,38 +49,42 @@ class CampaignAdmin:
         """Retrait permis tant qu'aucun vote n'existe, sans descendre sous `top_size` albums si la campagne est ouverte
         (ou à venir) ; False si l'album n'est pas dans la campagne."""
         require_admin(user)
-        campaign = self.lookup.existing(campaign_id)
-        if self.repository.ballot_count(campaign.id):
-            raise AlbumVoteError("votes.albums_locked")
-        if self.lookup.status(campaign) in ACTIVE and len(self.repository.albums(campaign.id)) <= campaign.top_size:
-            raise AlbumVoteError("votes.not_enough_albums", count=campaign.top_size)
-        return self.repository.remove_album(campaign.id, album_id)
+        with self.lock:
+            campaign = self.lookup.existing(campaign_id)
+            if self.repository.ballot_count(campaign.id):
+                raise AlbumVoteError("votes.albums_locked")
+            if self.lookup.status(campaign) in ACTIVE and len(self.repository.albums(campaign.id)) <= campaign.top_size:
+                raise AlbumVoteError("votes.not_enough_albums", count=campaign.top_size)
+            return self.repository.remove_album(campaign.id, album_id)
 
     def open(self, user, campaign_id):
         """Ouverture manuelle d'un brouillon (jamais automatique)."""
         require_admin(user)
-        campaign = self.lookup.existing(campaign_id)
-        if campaign.state != "draft":
-            raise AlbumVoteError("votes.not_draft")
-        self._check_can_open(campaign, campaign.closes_on)
-        return self.repository.set_state(campaign.id, "open")
+        with self.lock:
+            campaign = self.lookup.existing(campaign_id)
+            if campaign.state != "draft":
+                raise AlbumVoteError("votes.not_draft")
+            self._check_can_open(campaign, campaign.closes_on)
+            return self.repository.set_state(campaign.id, "open")
 
     def close(self, user, campaign_id):
         require_admin(user)
-        campaign = self.lookup.existing(campaign_id)
-        if campaign.state != "open":
-            raise AlbumVoteError("votes.not_open")
-        return self.repository.set_state(campaign.id, "closed")
+        with self.lock:
+            campaign = self.lookup.existing(campaign_id)
+            if campaign.state != "open":
+                raise AlbumVoteError("votes.not_open")
+            return self.repository.set_state(campaign.id, "closed")
 
     def reopen(self, user, campaign_id, closes_on):
         """Rouvre une campagne close jusqu'à `closes_on` (aujourd'hui ou plus tard) ; les votes restent valables."""
         require_admin(user)
-        campaign = self.lookup.existing(campaign_id)
-        if self.lookup.status(campaign) != "closed":
-            raise AlbumVoteError("votes.not_closed")
-        fields = campaign_fields({"closesOn": day(closes_on)}, campaign)
-        self._check_can_open(campaign, fields["closes_on"])
-        return self.repository.update_campaign(campaign.id, dict(fields, state="open"))
+        with self.lock:
+            campaign = self.lookup.existing(campaign_id)
+            if self.lookup.status(campaign) != "closed":
+                raise AlbumVoteError("votes.not_closed")
+            fields = campaign_fields({"closesOn": day(closes_on)}, campaign)
+            self._check_can_open(campaign, fields["closes_on"])
+            return self.repository.update_campaign(campaign.id, dict(fields, state="open"))
 
     def _check_top_size(self, campaign, top_size):
         if top_size == campaign.top_size:

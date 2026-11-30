@@ -2,6 +2,7 @@
 import hashlib
 import os
 import tempfile
+import threading
 import unittest
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -130,6 +131,42 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.assertEqual("draft", self.repository.campaign(second.id).state)
         self.votes.close(self.alice, first.id)
         self.assertEqual("open", self.votes.open(self.alice, second.id).state)
+
+    def test_two_concurrent_opens_leave_one_campaign_open(self):
+        drafts = []
+        for title in ("Top A", "Top B"):
+            campaign = self.votes.create(self.alice, dict(FIELDS, title=title))
+            for ident in ("al1", "al2", "al3"):
+                self.votes.add_album(self.alice, campaign.id, ident)
+            drafts.append(campaign.id)
+        self.day(FIELDS["opensOn"])
+        both_checked, read_open = threading.Barrier(2), self.repository.open_campaigns
+
+        def open_campaigns():
+            """Sans verrou, chaque ouverture lit « aucune autre ouverte » avant que l'autre n'écrive."""
+            found = read_open()
+            try:
+                both_checked.wait(timeout=0.5)
+            except threading.BrokenBarrierError:
+                pass
+            return found
+
+        self.repository.open_campaigns = open_campaigns
+        outcomes = []
+
+        def open_draft(campaign_id):
+            try:
+                outcomes.append(self.votes.open(self.alice, campaign_id).state)
+            except AlbumVoteError as error:
+                outcomes.append(error.code)
+
+        threads = [threading.Thread(target=open_draft, args=(campaign_id,)) for campaign_id in drafts]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+        self.assertEqual(["open", "votes.already_open"], sorted(outcomes))
+        self.assertEqual(1, len(read_open()))
 
     def test_update_cannot_revive_a_campaign_beside_the_open_one(self):
         first, _ = self.open_campaign(closesOn="2026-12-10")

@@ -1,5 +1,6 @@
 """Vote annuel des albums : vote, résultats, éditions et accueil ; l'administration est déléguée à CampaignAdmin."""
 import random
+import threading
 import time
 from datetime import date
 
@@ -28,7 +29,10 @@ class AlbumVotes:
     def __init__(self, repository, library, subsonic, clock=time.time):
         self.repository, self.clock = repository, clock
         self.lookup = CampaignLookup(repository, clock)
-        self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock)
+        # Un seul processus (serveur à fils) : ce verrou rend atomiques « vérifier puis écrire » des opérations qui
+        # changent l'état, la taille du top ou les albums d'une campagne, et l'enregistrement d'un vote.
+        self.lock = threading.Lock()
+        self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock, self.lock)
 
     # --- administration (Forbidden si le compte n'est pas admin) ---
     def create(self, user, fields):
@@ -62,13 +66,15 @@ class AlbumVotes:
                             self.repository.ballot(campaign.id, user.id), self.repository.ballot_count(campaign.id))
 
     def vote(self, user, campaign_id, album_ids):
-        """Remplace le vote de la personne ; un refus laisse l'ancien vote intact."""
-        campaign = self.lookup.visible(user, campaign_id)
-        if self.lookup.status(campaign) != "open":
-            raise AlbumVoteError("votes.not_open")
-        candidates = {album.id for album in self.repository.albums(campaign.id)}
-        ballot = checked_ballot(album_ids, campaign.top_size, candidates)
-        return self.repository.save_ballot(campaign.id, user.id, ballot, int(self.clock()))
+        """Remplace le vote de la personne ; un refus laisse l'ancien vote intact. Sous le verrou : la taille du top
+        et les albums lus restent ceux de la campagne au moment de l'écriture."""
+        with self.lock:
+            campaign = self.lookup.visible(user, campaign_id)
+            if self.lookup.status(campaign) != "open":
+                raise AlbumVoteError("votes.not_open")
+            candidates = {album.id for album in self.repository.albums(campaign.id)}
+            ballot = checked_ballot(album_ids, campaign.top_size, candidates)
+            return self.repository.save_ballot(campaign.id, user.id, ballot, int(self.clock()))
 
     def results(self, user, campaign_id):
         """Résultats « à la clôture » : rien avant la clôture, sauf pour un admin (le serveur décide)."""
