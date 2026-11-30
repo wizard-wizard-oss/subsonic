@@ -7,7 +7,7 @@ import random
 
 from ...shared.text import normalize
 from ..library.cache import TtlCache
-from .entities import COMPILATION_STYLE_SHARE, PAGE_SIZE, TASTE_SECONDS, CompilationPick
+from .entities import COMPILATION_COUNT, COMPILATION_STYLE_SHARE, TASTE_SECONDS, CompilationPick
 from .families import family_of
 from .selections import favorite_families
 
@@ -41,10 +41,10 @@ class HomeCompilations:
         """Un tirage : la part des styles écoutés, puis les autres styles, complétés par ce qui reste, mélangés."""
         liked = [album for album in albums if family_of(album["genre"]) in families]
         others = [album for album in albums if family_of(album["genre"]) not in families]
-        chosen = self._sample(liked, round(PAGE_SIZE * COMPILATION_STYLE_SHARE))
-        chosen += self._sample(others, PAGE_SIZE - len(chosen))
+        chosen = self._sample(liked, round(COMPILATION_COUNT * COMPILATION_STYLE_SHARE))
+        chosen += self._sample(others, COMPILATION_COUNT - len(chosen))
         taken = {album["id"] for album in chosen}
-        chosen += self._sample([album for album in albums if album["id"] not in taken], PAGE_SIZE - len(chosen))
+        chosen += self._sample([album for album in albums if album["id"] not in taken], COMPILATION_COUNT - len(chosen))
         self.rng.shuffle(chosen)
         return chosen
 
