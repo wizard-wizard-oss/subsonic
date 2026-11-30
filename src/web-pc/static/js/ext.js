@@ -124,24 +124,7 @@ const ExtMusic = {
     }}, input, button);
   },
 
-  heart(song) {
-    const on = this.favorites.has(song.id);
-    const button = App.el("button.heart" + (on ? ".on" : ""), {type: "button", title: App.t("ext.favorite"),
-                                                             onclick: () => this.toggleFavorite(song, button)});
-    return App.setIcon(button, "heart", 16, on);
-  },
-
-  async toggleFavorite(song, button) {
-    const on = !this.favorites.has(song.id);
-    try {
-      await App.api.post("/api/ext/favorite", {item: song, on});
-      if (on) this.favorites.add(song.id); else this.favorites.delete(song.id);
-      button.classList.toggle("on", on);
-      App.setIcon(button, "heart", 16, on);
-    } catch (error) {
-      App.toast(App.errorText(error), "error");
-    }
-  },
+  heart(song) { return SongHeart.button(song, 16); },
 
   /** Titres d'ailleurs : lecture (double-clic ou bouton), cœur (favoris d'ailleurs de la personne), ajout à la file ou
       à une playlist (bouton, ou glissé vers la barre de gauche). */

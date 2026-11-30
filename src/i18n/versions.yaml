@@ -6,6 +6,15 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.34"
+  date: 2026-11-30
+  title: "Un lecteur aussi complet que dans Subsonic"
+  changes:
+    - "Le lecteur gagne un cœur pour mettre le titre en cours dans vos favoris, un bouton pour mélanger la suite de la file et une répétition à trois états : désactivée, toute la file, ou ce titre seul."
+    - "Un clic sur le haut-parleur coupe le son ; un second rend le volume d’avant. Raccourcis : S pour mélanger, R pour la répétition, M pour le son."
+    - "Dans la file d’attente, chaque titre a son cœur et une case à cocher. Maj + clic coche toute une plage ; les titres choisis se retirent d’un coup ou s’ajoutent à une playlist."
+    - "Le bouton « Enregistrer » fait de toute la file une nouvelle playlist."
+
 - version: "1.33"
   date: 2026-11-30
   title: "Des compilations au hasard sur l’accueil"

@@ -89,6 +89,7 @@ const Dialogs = (() => {
   function shortcuts() {
     const rows = [["Espace", "shortcuts.play"], ["N", "shortcuts.next"], ["P", "shortcuts.previous"],
                   ["← / →", "shortcuts.seek"], ["/", "shortcuts.search"], ["A", "shortcuts.sidebar"],
+                  ["S", "shortcuts.shuffle"], ["R", "shortcuts.repeat"], ["M", "shortcuts.mute"],
                   ["C", "shortcuts.chat"], ["L", "shortcuts.lyrics"], ["?", "shortcuts.help"], ["Échap", "shortcuts.close"]];
     open(App.t("shortcuts.title"), el("table.shortcuts", {}, el("tbody", {}, rows.map(([key, text]) =>
       el("tr", {}, el("td", {}, el("kbd", {text: key})), el("td", {text: App.t(text)}))))));

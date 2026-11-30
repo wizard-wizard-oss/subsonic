@@ -53,7 +53,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) await tick(); };
 const radarCalls = () => calls.filter(c => c.url.endsWith("/radar"));
 const button = text => [...doc.querySelectorAll("button")].find(node => node.textContent === text);
 (async () => {
-  win.eval(src("core") + '\n' + src("icons") + '\n' + src("weekly-week") + '\n' + src("weekly-source-picker") + '\n' + src("weekly-filters") + '\nconst Views={};\n' + src("ext") + '\n' + src("news") + '\n' + src("weekly-releases") + '\n' + src("weekly-sources") +
+  win.eval(src("core") + '\n' + src("icons") + '\n' + src("weekly-week") + '\n' + src("weekly-source-picker") + '\n' + src("weekly-filters") + '\nconst Views={};\n' + src("song-heart") + '\n' + src("ext") + '\n' + src("news") + '\n' + src("weekly-releases") + '\n' + src("weekly-sources") +
     '\n' + src("weekly-radar") + '\n' + src("weekly-listen") + `
     App.api.get=window.fakeGet; App.api.post=window.fakePost; App.toast=()=>{};
     Object.assign(App.texts, {"weekly.reason_label": "label {name}", "weekly.reason_similar": "proche de {name}",

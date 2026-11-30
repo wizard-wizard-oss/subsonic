@@ -2,7 +2,8 @@
 
 ## Ce que ça fait
 - Barre du bas : précédent/lecture/suivant, position, volume (gardé dans le navigateur), pochette et titre, boutons file
-  et paroles. Raccourcis : Espace, N, P, ← →, / (recherche), A (barre), C (salon), L (paroles), ? (aide), Échap.
+  et paroles. Raccourcis : Espace, N, P, ← →, S (mélanger), R (répétition), M (son), / (recherche), A (barre),
+  C (salon), L (paroles), ? (aide), Échap.
 - Moteur (`engine.js`) : audio du navigateur (flux Subsonic relayé par le site `/api/stream`, droit `stream`), son Jamendo,
   ou lecteur officiel YouTube, vidéo en haut du panneau de droite. Media Session (touches multimédia).
 - **File d'attente** (`queue.js`) : s'ouvre au survol du lecteur (0,7 s) ou au bouton ☰ ; colonnes pochette (27/10/2026), titre, album, artiste,
@@ -10,6 +11,21 @@
   lignes (poignée ⋮⋮) ou Alt+↑/↓ ; Entrée lit, Suppr retire ; fermeture au clic ailleurs, Échap.
 - **Écoute signalée à Subsonic** : « en cours » au démarrage de chaque titre Subsonic, « écoutée » après la moitié du titre
   ou 4 minutes réellement écoutées (un saut en avant ne compte pas). Voir `ecoute-en-cours.md`.
+
+## Commandes comme dans Subsonic (1.34)
+- Barre (`player-bar.js`) : cœur du titre en cours, mélanger la suite, répétition à trois états (désactivée, toute la
+  file, ce titre ; gardée dans le navigateur), haut-parleur qui coupe le son puis rend le volume d'avant.
+  « Répéter ce titre » relance le titre en fin de lecture (une nouvelle écoute comptée) ; « Suivant » passe quand même
+  au titre d'après. Mélanger ne touche ni au titre en cours ni à ceux déjà passés, et s'annule avec « Annuler ».
+- Cœurs (`song-heart.js`) : un seul composant pour les titres Subsonic (`/api/favorite`) et d'ailleurs
+  (`/api/ext/favorite`), utilisé par le lecteur, la file et les tableaux de titres. Tous les cœurs d'un même titre
+  changent ensemble, y compris ses doublons dans la file.
+- File : une case par ligne (`queue-selection.js`), Maj + clic pour une plage, case « tout » ; « Retirer (n) » (un seul
+  « Annuler » remet tout ; le titre en cours n'est jamais retiré) et « Ajouter à une playlist (n) ». Les cases suivent
+  le rang : un déplacement ou un retrait décoche les rangs changés, le passage au titre suivant ne touche à rien.
+- « Enregistrer » crée une playlist avec toute la file, nom proposé « File du <date> ». Les titres Subsonic y entrent
+  dans l'ordre, puis les titres d'ailleurs à la suite (ils sont gardés à part par le site, voir `playlists.md`).
+- Test : `tests/e2e_player_controls.js` (composants réels dans jsdom, sans serveur).
 
 ## Colonnes configurables (1.12)
 
@@ -47,7 +63,8 @@ en attente conserve sa priorité. Tests : `tests/e2e_webapp.js` et `tests/e2e_we
   disponibles depuis l'API 1.12.0 ; déjà exposées par le serveur du projet, désormais branchées au lecteur web.
 
 ## Où
-`web-pc/static/js/player.js`, `engine.js`, `queue.js`, `queue-memory.js`, `app.js`, `css/player.css` ;
+`web-pc/static/js/player.js`, `player-bar.js`, `song-heart.js`, `engine.js`, `queue.js`, `queue-selection.js`,
+`queue-memory.js`, `app.js`, `css/player.css` ;
 serveur : `controllers/library.py` (`/api/stream`), `webapp/listening.py`, `controllers/listening.py` (file).
 
 ## Tests
@@ -79,5 +96,7 @@ aucune file ni identité de production utilisée pour ces contrôles.
   et à la reconnexion ; le dernier envoi gagne. Les changements de position non sauvegardés peuvent représenter
   jusqu'à 15 secondes si le navigateur se ferme brutalement sans événement de départ.
 - Marque-pages : routes prêtes, pas branchées dans la page.
-- Pas de répétition (boucle) ni de mode aléatoire sur la file en cours (le mélange se fait au lancement d'un album).
+- Pas de bouton « Partager » ni de tri de la file par artiste ou album, contrairement à Subsonic.
+- Une file qui mêle titres Subsonic et d'ailleurs, enregistrée en playlist, ne garde pas leur ordre mélangé : les titres
+  d'ailleurs passent après ceux de Subsonic.
 - Pas vérifié : lecture avec un vrai Subsonic derrière le proxy, YouTube avec de vraies clés.

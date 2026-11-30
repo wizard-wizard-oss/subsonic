@@ -25,7 +25,7 @@ const load = file => run(fs.readFileSync(path.join(__dirname, "../src/web-pc/sta
       {artists:[{id:"f123",name:"<ABBA>"},{id:"f124",name:"Sans photo"},{id:"f125",name:"Image absente"}],
         albums:Array.from({length:40},(_,i)=>({id:"album"+i,name:"Album "+i})),songs:Array.from({length:40},(_,i)=>({id:"song"+i,title:"Titre"})),hasMore:true,
         portraitParallelism:2,pagination:{artists:{total:4,hasMore:true},albums:{total:225,hasMore:true},songs:{total:794,hasMore:true}}};};`);
-  load("views");
+  load("song-heart"); load("views");
   run('Views.songTable=songs=>App.el("div.test-song-table",{},songs.map(song=>App.el("span.test-song",{text:song.title})));');
   if (fs.existsSync(path.join(__dirname, "../src/web-pc/static/js/artist-images.js"))) load("artist-images");
   if (fs.existsSync(path.join(__dirname, "../src/web-pc/static/js/favorites.js"))) load("favorites");

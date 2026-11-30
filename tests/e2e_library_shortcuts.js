@@ -18,7 +18,7 @@ const load=file=>run(fs.readFileSync(path.join(__dirname,"../src/web-pc/static/j
   run('collections.destroy();App.music.sidebar.shortcutItems=[];App.bus.emit("artist-index",{});');
   assert.ok(d.querySelector(".library-shortcuts a"));
   run('App.music.sidebar.shortcutItems=[{id:"fdir-comp",name:"Compilations"}];App.api.get=async()=>({albums:[],hasMore:false});');
-  load("views");
+  load("song-heart"); load("views");
   await run('Views.albums.render(document.querySelector("main"),{kind:"newest"})');
   assert.equal(d.querySelector('.tabs').firstElementChild.nextElementSibling.className,"library-shortcuts");
   assert.equal(d.querySelector('.library-shortcuts a').textContent,"Compilations");

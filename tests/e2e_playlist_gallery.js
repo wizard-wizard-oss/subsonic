@@ -18,7 +18,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 400));
     const Dnd={target:(node,allowed,drop)=>drops.push({node,allowed,drop})};
     App.api.get=async(url,params)=>{calls.push({url,params});if(url==="/api/playlist")return {...cards[0],songs:[{id:"song"}]};
       return {playlists:params.page?[cards[1]]:[cards[0]],hasMore:!params.page,sorts:["name","recent"],sort:"name"};};`);
-  load("views"); load("playlists"); load("playlist-artwork"); load("playlist-card"); load("playlist-gallery");
+  load("song-heart"); load("views"); load("playlists"); load("playlist-artwork"); load("playlist-card"); load("playlist-gallery");
   await run('Views.playlists.render(document.getElementById("main"),route)');
   const main = d.getElementById("main"), first = main.querySelector(".playlist-card");
   assert.ok(first); assert.equal(first.querySelectorAll(".playlist-artwork img").length,4);

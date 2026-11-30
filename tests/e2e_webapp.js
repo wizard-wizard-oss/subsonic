@@ -629,7 +629,7 @@ function makeEventSource(jar) {
   rows[1].dispatchEvent(new w.MouseEvent("drop", {bubbles: true, cancelable: true, clientY: 10}));
   check("glisser-déposer : ordre changé, la lecture continue", titlesInQueue() === "Knowing Me,Dancing Queen" &&
         w.eval("App.player.index") === 0 && w.eval("App.player.current.title") === "Knowing Me");
-  $(".queue-actions .link-button:last-child").click();
+  $(".queue-undo").click();
   check("« Annuler » : ordre d'avant", titlesInQueue() === "Dancing Queen,Knowing Me" && w.eval("App.player.index") === 1);
   key($$(".queue-row")[0], "ArrowDown", {altKey: true});
   check("Alt+↓ : titre descendu", titlesInQueue() === "Knowing Me,Dancing Queen");

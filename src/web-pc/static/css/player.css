@@ -18,6 +18,13 @@
 .progress:hover .progress-fill { background: var(--accent-strong); }
 .player-extra { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .volume { width: 110px; padding: 0; accent-color: var(--accent); }
+.player-favorite-slot { flex: none; }
+.player-shuffle, .player-repeat { width: 30px; height: 30px; color: var(--text-dim); }
+.player-shuffle:hover, .player-repeat:hover, .player-mute:hover { color: var(--text); }
+.player-repeat { position: relative; }
+.player-repeat[aria-pressed="true"], .player-mute[aria-pressed="true"] { color: var(--accent-strong); }
+.player-repeat[aria-pressed="true"]::after { content: ""; position: absolute; left: 50%; bottom: 1px; width: 4px; height: 4px;
+                                             border-radius: 50%; background: currentColor; transform: translateX(-50%); }
 /* Survol du lecteur : bande de détails au-dessus (album, année, genre, format) */
 .player-details {
   position: absolute; left: 0; right: 0; bottom: 100%; height: var(--player-more-height); z-index: 26;
@@ -73,6 +80,10 @@ body[data-queue="open"] .queue-toggle { color: var(--accent); }
 .queue-table .col-genre { width: 110px; color: var(--text-soft); }
 .queue-table .col-format { width: 120px; color: var(--text-soft); }
 .queue-table .col-tool { width: 32px; text-align: center; }
+.queue-table .col-select { width: 30px; text-align: center; }
+.queue-table .col-select input { margin: 0; cursor: pointer; }
+.queue-table .col-fav { width: 34px; text-align: center; }
+.queue-actions .link-button[hidden] { display: none; }
 .queue-row .col-tool .link-button { opacity: 0; }
 .queue-row:hover .col-tool .link-button, .queue-row:focus-within .col-tool .link-button { opacity: 1; }
 .queue-table tr.empty td { color: var(--text-dim); padding: 18px; max-width: none; }

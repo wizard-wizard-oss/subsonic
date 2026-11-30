@@ -29,11 +29,26 @@ App.playlists = {
     return (await App.api.get("/api/album", {id: payload.albumId})).songs.map(s => s.id);
   },
 
-  /** Ajout de titres Subsonic ({songIds} ou {albumId}) ou de titres d'ailleurs ({extItems}). */
+  /** Ce qu'on envoie pour une liste de titres mêlés (file d'attente) : ceux de Subsonic, puis ceux d'ailleurs. */
+  payloadOf(songs, label) {
+    const extItems = songs.filter(song => song.ext);
+    return {songIds: songs.filter(song => !song.ext).map(song => song.id), extItems: extItems.length ? extItems : null, label};
+  },
+
+  /** Ajout de titres Subsonic ({songIds} ou {albumId}) puis de titres d'ailleurs ({extItems}). */
   async send(playlistId, payload) {
-    if (payload.extItems) return (await App.api.post("/api/playlist/add-ext", {id: playlistId, items: payload.extItems})).added;
+    return await this.sendSubsonic(playlistId, payload) + await this.sendExt(playlistId, payload);
+  },
+
+  async sendSubsonic(playlistId, payload) {
+    if (!payload.songIds && !payload.albumId) return 0;
     const ids = await this.songIds(payload);
     return ids.length ? (await App.api.post("/api/playlist/add", {id: playlistId, songIds: ids})).added : 0;
+  },
+
+  async sendExt(playlistId, payload) {
+    if (!payload.extItems || !payload.extItems.length) return 0;
+    return (await App.api.post("/api/playlist/add-ext", {id: playlistId, items: payload.extItems})).added;
   },
 
   async add(playlist, payload) {
@@ -53,10 +68,10 @@ App.playlists = {
     const choice = await Dialogs.newPlaylist(payload && payload.label);
     if (!choice) return null;
     try {
-      const ids = payload && !payload.extItems ? await this.songIds(payload) : [];
+      const ids = payload && (payload.songIds || payload.albumId) ? await this.songIds(payload) : [];
       const created = (await App.api.post("/api/playlist/create", {name: choice.name, songIds: ids,
                                                                    community: choice.community})).playlist;
-      if (payload && payload.extItems && created.id) await this.send(created.id, payload);
+      if (payload && created.id) await this.sendExt(created.id, payload);
       App.toast(App.t("playlist.created", {name: created.name}));
       await this.load();
       return created;
