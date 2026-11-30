@@ -88,7 +88,8 @@ class AlbumVotesMigrationTest(unittest.TestCase):
 class AlbumVotesEntitiesTest(unittest.TestCase):
     def test_limits_are_sent_to_the_front(self):
         self.assertEqual(entities.limits_api(), dict(
-            topSizes=[3, 5, 10], defaultTopSize=5, titleMax=120))
+            topSizes=[3, 5, 10], defaultTopSize=5, titleMax=120, visibilities=["on_close", "live"],
+            defaultVisibility="on_close"))
 
     def test_ballot_from_row_and_api(self):
         ballot = entities.Ballot(1, 2, (4, 3), 9)

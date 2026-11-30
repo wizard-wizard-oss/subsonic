@@ -6,12 +6,19 @@ DEFAULT_TOP_SIZE = 5
 TITLE_MAX = 120
 STATES = ("draft", "open", "closed")  # états stockés d'une campagne
 VISIBILITIES = ("on_close", "live")
+DEFAULT_VISIBILITY = "on_close"
 RECENT_CLOSED_DAYS = 30
 TIMEZONE = "Europe/Paris"
+EDITIONS_PAGE = 20  # campagnes par page de la liste des éditions
+COVER_SIZE = 300  # côté de la vignette copiée en base (pixels, réduite par Subsonic)
+# Réglages modifiables d'une campagne : nom dans l'API (reçu de l'admin, renvoyé par to_api) -> attribut.
+CAMPAIGN_FIELDS = (("title", "title"), ("year", "year"), ("topSize", "top_size"), ("opensOn", "opens_on"),
+                   ("closesOn", "closes_on"), ("resultsVisibility", "results_visibility"))
 
 
 def limits_api():
-    return dict(topSizes=list(TOP_SIZES), defaultTopSize=DEFAULT_TOP_SIZE, titleMax=TITLE_MAX)
+    return dict(topSizes=list(TOP_SIZES), defaultTopSize=DEFAULT_TOP_SIZE, titleMax=TITLE_MAX,
+                visibilities=list(VISIBILITIES), defaultVisibility=DEFAULT_VISIBILITY)
 
 
 @dataclass(frozen=True)
@@ -32,8 +39,7 @@ class Campaign:
                                           "results_visibility", "state", "created_at")))
 
     def to_api(self):
-        return dict(id=self.id, title=self.title, year=self.year, topSize=self.top_size, opensOn=self.opens_on,
-                    closesOn=self.closes_on, resultsVisibility=self.results_visibility, state=self.state)
+        return dict(id=self.id, state=self.state, **{api: getattr(self, name) for api, name in CAMPAIGN_FIELDS})
 
 
 @dataclass(frozen=True)
