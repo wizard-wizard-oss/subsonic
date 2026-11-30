@@ -113,12 +113,12 @@ renouvellement, reprise après panne, CSRF, requêtes simultanées et conservati
 
 ## Compilations au hasard · 1.33
 
-Dernière rangée de l’accueil ordinateur : douze albums tirés du dossier réglé par `COMPILATIONS_FOLDER`
+Dernière rangée de l’accueil ordinateur : vingt albums (`COMPILATION_COUNT`, douze en 1.33) tirés du dossier réglé par `COMPILATIONS_FOLDER`
 (`Compilations` par défaut), cherché dans la liste des artistes du compte et comparé par `normalize`. Environ deux tiers
 du tirage (`COMPILATION_STYLE_SHARE`) viennent des deux grandes familles du compte, calculées par `favorite_families`
 sur les mêmes signaux que les sélections (écoutes, favoris, envois) ; le reste vient des autres familles, puis de ce qui
 reste si le dossier est petit. Sans signal ou sans genre reconnu, le tirage est entièrement au hasard. Les familles d’un
-compte sont gardées 10 minutes (`TASTE_SECONDS`) pour que ↻ reste rapide. Seules les douze compilations tirées
+compte sont gardées 10 minutes (`TASTE_SECONDS`) pour que ↻ reste rapide. Seules les compilations tirées
 cherchent une pochette dans leurs disques (`Folders.fill_covers`).
 
 Le bouton ↻ « D’autres compilations » remplace uniquement les cartes de la rangée. Le titre ouvre le dossier entier

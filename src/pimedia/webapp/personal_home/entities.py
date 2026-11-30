@@ -13,6 +13,7 @@ SOURCE_PAGES = 2
 UPLOAD_SAMPLE = 16
 CATALOG_PARALLEL = 4
 ROTATION_SECONDS = 86400
+COMPILATION_COUNT = 20               # compilations tirées pour l'accueil
 COMPILATION_STYLE_SHARE = 2 / 3      # part des compilations tirées dans les styles écoutés, le reste au hasard
 TASTE_SECONDS = 600                  # goûts relus au plus toutes les 10 minutes pour les tirages suivants
 SELECTION_KEY_BYTES = 16

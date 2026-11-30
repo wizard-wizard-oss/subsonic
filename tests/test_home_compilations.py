@@ -3,7 +3,7 @@ import random
 import unittest
 
 from pimedia.webapp.personal_home.compilations import HomeCompilations
-from pimedia.webapp.personal_home.entities import PAGE_SIZE, Seed, TasteSignal
+from pimedia.webapp.personal_home.entities import COMPILATION_COUNT, Seed, TasteSignal
 from pimedia.webapp.personal_home.families import family_of
 from tests.webapp_support import WebAppTestCase
 
@@ -60,15 +60,15 @@ class HomeCompilationsTest(unittest.TestCase):
         compilations, _ = service(cards, FakeSources("Hard Rock", "Hard Rock"))
         pick = compilations.pick(User())
         families = [family_of(album["genre"]) for album in pick.albums]
-        self.assertEqual(len(pick.albums), PAGE_SIZE)
-        self.assertEqual(families.count("rock"), 8)                 # deux tiers dans les styles écoutés
-        self.assertEqual(families.count("jazz"), 4)                 # le reste au hasard
+        self.assertEqual(len(pick.albums), COMPILATION_COUNT)
+        self.assertEqual(families.count("rock"), 13)                 # deux tiers dans les styles écoutés
+        self.assertEqual(families.count("jazz"), 7)                 # le reste au hasard
         self.assertEqual(pick.to_api()["families"], ["rock"])
 
     def test_without_listening_the_draw_is_plain_random(self):
         cards = [card(i, "Bebop") for i in range(40)]
         pick = service(cards)[0].pick(User())
-        self.assertEqual(len({album["id"] for album in pick.albums}), PAGE_SIZE)
+        self.assertEqual(len({album["id"] for album in pick.albums}), COMPILATION_COUNT)
         self.assertEqual(pick.to_api()["families"], [])
 
     def test_two_draws_differ(self):
@@ -119,11 +119,11 @@ class HomeCompilationsHttpTest(WebAppTestCase):
     def test_random_compilations_from_the_folder(self):
         bob = self.client("bob", "pw2")
         bob.get("/api/artists")
-        self.add_compilations(20)
+        self.add_compilations(30)
         answer = bob.get("/api/home/compilations").json()
         self.assertTrue(answer["available"])
         self.assertEqual(answer["folderId"], "fdir-comp")
-        self.assertEqual(len(answer["albums"]), PAGE_SIZE)
+        self.assertEqual(len(answer["albums"]), COMPILATION_COUNT)
         self.assertTrue(all(a["id"].startswith("fdir-c") and a["artistId"] == "fdir-comp" for a in answer["albums"]))
 
     def test_without_the_folder_the_row_is_hidden(self):
