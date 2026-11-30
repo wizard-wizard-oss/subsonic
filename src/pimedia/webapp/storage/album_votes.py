@@ -85,7 +85,12 @@ class AlbumVotesRepository:
         return {row[0] for row in rows}
 
     def albums_page(self, campaign_id, offset, size, query_key=""):
-        """Albums in `sort_key` order; `query_key` is a substring of `search_key` (already normalized)."""
+        """Albums in `sort_key` order; `query_key` is a substring of `search_key` (already normalized).
+        Negative bounds are refused: SQLite reads `LIMIT -1` as no limit."""
+        if offset < 0 or size < 0:
+            raise ValueError("offset and size must not be negative")
+        if size == 0:
+            return []
         rows = self.db.query("SELECT " + ALBUM_COLUMNS + " FROM vote_campaign_albums WHERE campaign_id = ? "
                              "AND search_key LIKE ? ESCAPE '\\' ORDER BY sort_key, id LIMIT ? OFFSET ?",
                              (campaign_id, _contains(query_key), size, offset))

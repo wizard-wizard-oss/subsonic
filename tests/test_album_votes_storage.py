@@ -259,6 +259,18 @@ class AlbumVotesRepositoryTest(unittest.TestCase):
             self.repo.add_albums_bulk(campaign.id, [self.draft("a1"), self.draft("a2", title=None)])
         self.assertEqual(self.repo.album_count(campaign.id), 0)
 
+    def test_bulk_add_ignores_duplicates_inside_the_batch(self):
+        campaign = self.repo.create_campaign(FIELDS, 10)
+        self.assertEqual(self.repo.add_albums_bulk(campaign.id, [self.draft("a2"), self.draft("a2")]), 1)
+        self.assertEqual(self.repo.album_count(campaign.id), 1)
+
+    def test_albums_page_rejects_negative_bounds_and_empty_size(self):
+        campaign, _ = self.campaign_with_albums()
+        for offset, size in ((-1, 10), (0, -1), (0, -5)):
+            with self.assertRaises(ValueError):
+                self.repo.albums_page(campaign.id, offset, size)
+        self.assertEqual(self.repo.albums_page(campaign.id, 0, 0), [])
+
     def test_albums_page_is_sorted_by_sort_key_then_id_and_paged(self):
         campaign = self.repo.create_campaign(FIELDS, 10)
         self.repo.add_albums_bulk(campaign.id, [self.draft("a1", sort_key="b"), self.draft("a2", sort_key="a"),
