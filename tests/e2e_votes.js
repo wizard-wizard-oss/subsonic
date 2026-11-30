@@ -260,6 +260,18 @@ async function campaign(alice, title, year, ballots = [], close = true) {
 
     $(".votes-admin-new").click();
     await until(() => $(".votes-admin-form"), "formulaire de création");
+    // Une campagne est ouverte (« Autre campagne ») : le formulaire neuf n'en reprend rien.
+    assert.equal($(".votes-admin h1").textContent, "Nouvelle campagne");
+    assert.equal($(".votes-admin-title").value, "");
+    assert.equal($(".votes-admin-opens").value, "");
+    assert.equal($(".votes-admin-closes").value, "");
+    assert.equal($(".votes-admin-year").value, String(new Date().getFullYear()));
+    assert.equal($(".votes-admin-top-size").value, String(limits.defaultTopSize));
+    assert.equal($(".votes-admin-visibility").value, limits.defaultVisibility);
+    assert.equal($(".votes-admin-state").textContent, "");
+    for (const name of ["open", "close", "reopen"]) assert.equal($(".votes-admin-" + name).hidden, true, name + " caché");
+    assert.equal($(".votes-admin-save").hidden, false);
+    assert.equal($(".votes-admin-top-size").disabled, false);
     const sizes = $$(".votes-admin-top-size option").map(option => Number(option.value));
     assert.deepEqual(sizes, limits.topSizes, "tailles du top envoyées par le serveur");
     assert.deepEqual($$(".votes-admin-visibility option").map(option => option.value), limits.visibilities);

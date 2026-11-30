@@ -22,7 +22,8 @@ class VotesAdminForm {
       const view = await App.api.get("/api/votes/campaign", this.id ? {id: this.id} : undefined);
       if (!this.isCurrent()) return;
       if (this.id && !view.campaign) throw new ApiError(400, "votes.unknown_campaign");
-      this.build(view);
+      // Sans identifiant, le serveur renvoie la campagne en cours : on n'en garde que les limites.
+      this.build(this.id ? view : {campaign: null, albums: [], voters: 0, status: null, limits: view.limits});
     } catch (error) {
       if (this.isCurrent()) App.append(App.clear(this.main), App.el("p.page-error", {role: "alert", text: App.errorText(error)}));
     }
