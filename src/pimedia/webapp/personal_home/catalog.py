@@ -1,6 +1,7 @@
 """Projections typées des lectures Subsonic déjà utilisées par la bibliothèque."""
 import hashlib
 import random
+from dataclasses import replace
 
 from ..library.cache import TtlCache
 from ..library.catalog import album_card, visible
@@ -73,24 +74,25 @@ class HomeCatalog:
         return self.cache.get(("artist", user.id, artist_id), load)
 
     def related(self, user, seed, excluded=(), rotation=""):
-        sources = []
+        sources, complete = [], True
         if seed.artist_id:
             try:
                 sources = [SourcePosition("artist", str(artist["id"]))
                            for artist in self.library.similar_artists(user, seed.artist_id)
                            if str(artist["id"]) not in ("", "-1", seed.artist_id)]
             except UNAVAILABLE:
-                pass
+                complete = False
         if seed.genre:
             sources.append(self._genre_source(user, seed.genre, self._genre_count(user, seed.genre, rotation), rotation))
         start = Album(seed.album_id, seed.album, seed.artist)
-        return self._first_page(user, SelectionCursor("related", tuple(sources), rotation), (*excluded, start))
+        page = self._first_page(user, SelectionCursor("related", tuple(sources), rotation), (*excluded, start))
+        return page if complete else replace(page, complete=False)
 
     def family_albums(self, user, family, excluded=(), rotation="", seen_albums=()):
         try:
             genres = [genre for genre in self.library.genres(user) if family_of(genre["name"]) == family]
         except UNAVAILABLE:
-            return AlbumPage()
+            return AlbumPage(complete=False)
         if rotation:
             genres.sort(key=lambda genre: self._rotation(user, rotation, genre["name"]))
         sources = tuple(self._genre_source(user, genre["name"], genre.get("albums", 0), rotation) for genre in genres)
@@ -103,7 +105,7 @@ class HomeCatalog:
         try:
             return self.selection_page(user, cursor, excluded, seen_albums)
         except UNAVAILABLE:
-            return AlbumPage()
+            return AlbumPage(complete=False)
 
     def _genre_count(self, user, name, rotation):
         if not rotation:

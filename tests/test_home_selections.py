@@ -140,3 +140,18 @@ class CachedHomeSelectionsTest(unittest.TestCase):
         self.tasks.pop()()
         self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
         self.assertEqual(self.tasks, [], "le plan déjà reconstruit est servi sans nouveau calcul")
+
+    def test_plan_built_while_subsonic_failed_is_served_once_then_rebuilt(self):
+        broken = [True]
+        related = self.related
+
+        def flaky(user, source, excluded, rotation=""):
+            return AlbumPage(complete=False) if broken[0] else related(user, source, excluded, rotation)
+        self.catalog.related = flaky
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['style'])
+        broken[0] = False
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['style'])
+        self.assertEqual(len(self.tasks), 1, "un plan incomplet est refait dès la visite suivante")
+        self.tasks.pop()()
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['history', 'style'])
+        self.assertEqual(self.tasks, [])
