@@ -23,6 +23,29 @@ class FavoritesServiceTest(unittest.TestCase):
         data = self.favorites.page(self.user).to_api()
         self.assertGreater(data["portraitParallelism"], 1)
 
+    def test_directory_albums_are_resolved_in_parallel_and_keep_their_order(self):
+        import threading
+        meeting = threading.Barrier(2, timeout=2)
+        self.raw["getStarred"]["starred"] = {"album": [
+            {"id": "dir%d" % i, "title": "Album %d" % i, "starred": "2026-01-0%dT00:00:00Z" % (i + 1)} for i in range(2)]}
+
+        def resolve(user, identity):
+            meeting.wait()                 # échoue si le second dossier attend la fin du premier
+            return identity.replace("dir", "al")
+        self.folders.album_id_for_folder.side_effect = resolve
+        data = self.favorites.page(self.user).to_api()
+        self.assertEqual([album["id"] for album in data["albums"]], ["al1", "al0"])
+
+    def test_a_successful_change_is_announced_to_the_account_listeners_only(self):
+        changed = []
+        self.favorites.on_change(changed.append)
+        self.favorites.set_favorite(self.user, "song", "s1", True)
+        self.assertEqual(changed, [self.user])
+        self.subsonic.call.side_effect = SubsonicUnreachable("down")
+        with self.assertRaises(SubsonicUnreachable):
+            self.favorites.set_favorite(self.user, "song", "s1", False)
+        self.assertEqual(changed, [self.user])
+
     def test_duplicate_album_keeps_the_richer_tag_metadata(self):
         self.raw["getStarred2"]["starred2"] = {"album": {"id": "tag", "name": "Album", "genre": "Jazz", "songCount": 12}}
         self.raw["getStarred"]["starred"] = {"album": {"id": "directory", "title": "Album"}}

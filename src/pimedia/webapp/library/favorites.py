@@ -1,4 +1,5 @@
 """Réunion des favoris par dossiers et par tags, sans confondre leurs identifiants."""
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -7,6 +8,7 @@ from .catalog import PAGE_SIZE, album_card, song_row, text, visible
 from .folders import PREFIX, FolderNotFound, folder_ref, is_folder
 
 PORTRAIT_REQUESTS = 3
+FOLDER_REQUESTS = 4          # dossiers d'albums favoris résolus en même temps (un getMusicDirectory chacun)
 
 
 @dataclass
@@ -85,6 +87,11 @@ def _merge_albums(candidates):
 class Favorites:
     def __init__(self, subsonic, library, folders):
         self.subsonic, self.library, self.folders = subsonic, library, folders
+        self._listeners = []
+
+    def on_change(self, listener):
+        """listener(user) après chaque favori ajouté ou retiré sur le site (ex. goûts de l'accueil à relire)."""
+        self._listeners.append(listener)
 
     def page(self, user, page=0):
         if not isinstance(page, int) or isinstance(page, bool) or page < 0:
@@ -118,18 +125,22 @@ class Favorites:
         return unique(artists)
 
     def _albums(self, user, tagged, directories):
-        candidates = []
-        for raw in visible(directories.get("album")):
-            card = album_card(raw)
-            card["id"] = self.folders.album_id_for_folder(user, str(raw["id"])) or folder_ref(raw["id"])
-            candidates.append((card, raw.get("starred")))
+        with ThreadPoolExecutor(FOLDER_REQUESTS) as pool:
+            candidates = list(pool.map(lambda raw: self._directory_album(user, raw), visible(directories.get("album"))))
         candidates.extend((album_card(raw), raw.get("starred")) for raw in visible(tagged.get("album")))
         return _merge_albums(candidates)
+
+    def _directory_album(self, user, raw):
+        card = album_card(raw)
+        card["id"] = self.folders.album_id_for_folder(user, str(raw["id"])) or folder_ref(raw["id"])
+        return card, raw.get("starred")
 
     def set_favorite(self, user, kind, item_id, on):
         """Retirer un cœur retire ses deux identités ; ajouter conserve le choix ID3/dossier du site."""
         params = self._parameters(user, kind, item_id, on)
         self.subsonic.call(Credentials.of(user), "star" if on else "unstar", params)
+        for listener in self._listeners:
+            listener(user)
         return FavoriteState(on)
 
     def _parameters(self, user, kind, item_id, on):

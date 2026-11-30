@@ -11,6 +11,9 @@ class PersonalHomeController:
     def page(self, request, user):
         return ok(self.home.page(user, int_param(request, "before", strict=True)).to_api())
 
+    def selections(self, request, user):
+        return ok(self.home.selections(user).to_api())
+
     def record(self, request, user, body):
         return ok(self.history.record(user, item_id(body.get("id")), body.get("requestId")).to_api())
 
@@ -22,6 +25,7 @@ class PersonalHomeController:
 
     def routes(self):
         return [get("/api/home/personal", self.page),
+                get("/api/home/selections", self.selections),
                 get("/api/home/compilations", self.compilations),
                 post("/api/home/selection", self.selection_page, body_limit=SELECTION_BODY_LIMIT),
                 post("/api/listening/history", self.record, right="stream")]

@@ -61,25 +61,25 @@ class PersonalHomeTest(unittest.TestCase):
 
     def test_history_precedes_the_queue_and_is_private(self):
         self.record()
-        result = self.home.page(self.alice)
+        result = self.home.selections(self.alice)
         self.assertEqual(result.basis, "history")
         self.assertEqual(result.seed.artist, "Artist")
-        self.assertEqual(result.selections[0].kind, "history")
-        self.assertEqual(self.home.page(self.bob).basis, "queue")
+        self.assertEqual(result.rows[0].kind, "history")
+        self.assertEqual(self.home.selections(self.bob).basis, "queue")
 
     def test_queue_then_favorites_then_newest_without_inventing_plays(self):
-        self.assertEqual(self.home.page(self.alice).basis, "queue")
+        self.assertEqual(self.home.selections(self.alice).basis, "queue")
         self.queue_seed = None
-        self.assertEqual(self.home.page(self.alice).basis, "favorites")
+        self.assertEqual(self.home.selections(self.alice).basis, "favorites")
         self.favorite_seeds = ()
-        result = self.home.page(self.alice)
-        self.assertEqual((result.basis, result.seed, result.suggestions), ("newest", None, ()))
+        result = self.home.selections(self.alice)
+        self.assertEqual((result.basis, result.seed, result.rows), ("newest", None, ()))
         self.assertEqual(self.history.page(self.alice).entries, ())
 
     def test_deleted_history_reference_does_not_block_fallback(self):
         self.record()
         self.songs.pop("s1")
-        self.assertEqual(self.home.page(self.alice).basis, "queue")
+        self.assertEqual(self.home.selections(self.alice).basis, "queue")
 
     def test_one_event_per_request_but_repeat_listens_are_kept(self):
         self.record()
@@ -134,11 +134,13 @@ class PersonalHomeTest(unittest.TestCase):
         self.db.execute("UPDATE listening_history SET played_at = -10000000")
         self.assertEqual(self.history.signals(self.alice), ())
 
-    def test_history_pagination_does_not_recompute_or_replace_recommendation_rows(self):
+    def test_recent_albums_are_answered_without_computing_the_selection_rows(self):
         self.record()
         self.calls.clear()
-        page = self.home.page(self.alice, before=100)
-        self.assertEqual(page.selections, ())
+        for before in (None, 100):
+            page = self.home.page(self.alice, before=before)
+            self.assertEqual(set(page.to_api()), {"recent", "nextBefore"})
+        self.assertEqual([album.id for album in self.home.page(self.alice).recent], ["a1"])
         self.assertEqual(self.calls, [])
 
 

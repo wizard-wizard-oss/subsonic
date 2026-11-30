@@ -64,19 +64,29 @@ const DesktopHome = (() => {
     personal() {
       const recent = this.rail(App.t("home.personal_recent"), {className: ".home-recent"});
       const seen = new Set();
-      const show = (data, first) => {
+      const show = data => {
         const albums = data.recent.filter(album => !seen.has(album.id) && seen.add(album.id));
         recent.append(this.albumNodes(albums));
         if (!seen.size) recent.empty(App.t("home.no_recent"));
         recent.more(data.nextBefore === null ? null : async () => {
           const next = await App.api.get("/api/home/personal", {before: data.nextBefore});
-          if (this.current()) show(next, false);
+          if (this.current()) show(next);
         });
-        if (!first) return;
+      };
+      this.load(recent, () => App.api.get("/api/home/personal"), show);
+      this.personalSelections(recent);
+    }
+
+    /* Plus longues à calculer, les sélections arrivent à part et se placent sous « Écoutés récemment ». */
+    async personalSelections(recent) {
+      try {
+        const data = await App.api.get("/api/home/selections");
+        if (!this.current()) return;
         this.selectionKeys = new Set(data.selectionExclusions || []);
         this.selections(data.selections || [], recent.root);
-      };
-      this.load(recent, () => App.api.get("/api/home/personal"), data => show(data, true));
+      } catch (error) {
+        if (this.current()) recent.error(error, () => this.personalSelections(recent));
+      }
     }
 
     selections(rows, after) {

@@ -20,6 +20,9 @@ SELECTION_KEY_BYTES = 16
 MAX_SELECTION_KEYS = 65536
 MAX_SELECTION_SOURCES = 1024
 SELECTION_BODY_LIMIT = MAX_SELECTION_KEYS * (SELECTION_KEY_BYTES * 2 + 4) * 2 + MAX_SELECTION_SOURCES * 256
+# Au-delà de TASTE_SECONDS, goûts et rangées gardés restent servis pendant leur recalcul en arrière-plan ;
+# plus vieux qu'une semaine, ils sont recalculés avant de répondre (le premier calcul coûte plusieurs secondes).
+TASTE_KEEP_SECONDS = 7 * 86400
 
 
 @dataclass(frozen=True)
@@ -157,28 +160,25 @@ class HomeSelection:
 
 @dataclass(frozen=True)
 class SelectionPlan:
+    """Rangées personnelles de l'accueil, servies à part des albums récents (plus lentes à calculer)."""
     basis: str = "newest"
     seed: Optional[Seed] = None
     rows: tuple = ()
     exclusions: tuple = ()
 
+    def to_api(self):
+        return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,
+                    selections=[row.to_api() for row in self.rows], selectionExclusions=list(self.exclusions))
+
 
 @dataclass(frozen=True)
 class PersonalPage:
-    basis: str
-    seed: Optional[Seed]
+    """Albums écoutés récemment, page par page."""
     recent: tuple
-    suggestions: tuple
     next_before: Optional[int] = None
-    selections: tuple = ()
-    selection_exclusions: tuple = ()
 
     def to_api(self):
-        return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,
-                    recent=[album.to_api() for album in self.recent],
-                    suggestions=[album.to_api() for album in self.suggestions], nextBefore=self.next_before,
-                    selections=[row.to_api() for row in self.selections],
-                    selectionExclusions=list(self.selection_exclusions))
+        return dict(recent=[album.to_api() for album in self.recent], nextBefore=self.next_before)
 
 
 @dataclass(frozen=True)

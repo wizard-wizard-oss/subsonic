@@ -30,12 +30,17 @@ def folder_ref(folder_id):
     return PREFIX + str(folder_id)
 
 
+# Identité ID3 (album, artiste) d'un dossier : stable, effacée après une écriture de tags (WebApplication._refresh_tags).
+FOLDER_IDENTITY_SECONDS = 86400
+
+
 class Folders:
     def __init__(self, subsonic, library, ratings, cache=None):
         self.subsonic = subsonic
         self.library = library
         self.ratings = ratings
         self.cache = cache or TtlCache(600)
+        self.identities = TtlCache(FOLDER_IDENTITY_SECONDS)
 
     def _call(self, user, endpoint, params=()):
         return self.subsonic.call(Credentials.of(user), endpoint, params)
@@ -123,7 +128,7 @@ class Folders:
         return (self._tagged_song(user, folder_id) or {}).get("artistId", "")
 
     def _tagged_song(self, user, folder_id):
-        return self.cache.get(("tagged-song", user.username, folder_id),
+        return self.identities.get(("tagged-song", user.username, folder_id),
                               lambda: self._first_song(user, folder_id, depth=2))
 
     # --- album : le dossier qui contient les titres (et les dossiers de disques) ---

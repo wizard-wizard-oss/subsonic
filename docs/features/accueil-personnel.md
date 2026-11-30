@@ -111,6 +111,30 @@ Tests : `test_home_selection_paging.py`, `test_personal_home_http.py`, `e2e_desk
 `e2e_home_suggestions.js` (95 albums accessibles, pagination au-delà de vingt, doublons, génération stable,
 renouvellement, reprise après panne, CSRF, requêtes simultanées et conservation des rangées).
 
+## Temps d’affichage · 1.37.1
+
+Mesure en production avant la correction (compte le plus actif, 30/11/2026) : `GET /api/home/personal` prenait
+9,1 s à froid et 2,6 s même juste après, pour 342 appels Subsonic. 7,1 s venaient des signaux de goût : 179
+`getMusicDirectory` en série pour retrouver l’album ID3 de chaque album favori par dossier, `getStarred` (1,4 s),
+80 `getSong` et 8 `search3` des envois, relus à chaque ouverture et recalculés en même temps par les compilations.
+Les quatre rangées elles-mêmes coûtaient environ 0,35 s chacune ; les albums récents 0,2 s.
+
+- Les albums récents (`/api/home/personal`) ne calculent plus les rangées : ils s’affichent aussitôt, et
+  `GET /api/home/selections` arrive à part, rangées placées sous « Écoutés récemment ».
+- Signaux (`HomeSources`) et plan des rangées (`HomeSelections`) sont gardés par compte dans un `RefreshingCache`
+  (`library/cache.py`) : frais 10 minutes (`TASTE_SECONDS`), puis servis tels quels pendant leur recalcul en
+  arrière-plan, jusqu’à une semaine (`TASTE_KEEP_SECONDS`). Un seul calcul à la fois par compte : l’accueil et les
+  compilations partagent les mêmes signaux. Le plan est reconstruit dès que les signaux ou le jour de rotation changent.
+- Un favori ajouté ou retiré sur le site (`Favorites.on_change`) efface signaux et plan du compte ; les favoris changés
+  dans une autre application sont pris en compte au renouvellement suivant.
+- Premier calcul : écoutes, favoris et envois sont lus en même temps ; les dossiers des albums favoris sont résolus
+  par quatre (`FOLDER_REQUESTS`) et leur identité ID3 est gardée un jour (`FOLDER_IDENTITY_SECONDS`, effacée après
+  une écriture de tags).
+
+Après correction (même compte, même serveur) : albums récents 0,2 s ; réouverture des rangées 0 s sans appel
+Subsonic, compilations 0,2 s ; après un changement de favori 3,3 s. Le tout premier calcul après un redémarrage du
+site reste d’environ 7,5 s : Subsonic sature ses deux cœurs, lire en parallèle n’y change presque rien.
+
 ## Compilations au hasard · 1.33
 
 Dernière rangée de l’accueil ordinateur : vingt albums (`COMPILATION_COUNT`, douze en 1.33) tirés du dossier réglé par `COMPILATIONS_FOLDER`
@@ -160,8 +184,8 @@ droit `stream`, la session et l’en-tête CSRF habituel. Les requêtes ne perme
   classement et choix des rangées dans `selections.py`, identités communes dans `selection.py` ; catalogue et
   assemblage dans le même paquet `webapp/personal_home/`.
 - SQL dans `webapp/storage/listening_history.py`, migration dans `webapp/schema.py`.
-- HTTP dans `controllers/personal_home.py` : `GET /api/home/personal?before=`, `POST /api/home/selection`
-  et `POST /api/listening/history`.
+- HTTP dans `controllers/personal_home.py` : `GET /api/home/personal?before=` (albums récents seuls),
+  `GET /api/home/selections` (les quatre rangées), `POST /api/home/selection` et `POST /api/listening/history`.
 - Affichage dans `desktop-home.js`, `album-rail.js`, `home-resume.js` ; cadre dans `desktop-navigation.js`
   et `css/desktop-layout.css`, suivi de l’écoute dans `player.js`. `mobile/bootstrap.js` choisit l’adaptateur.
 - `library-shortcuts.js` réutilise les raccourcis chargés par `sidebar.js` et ses événements, sans second catalogue.

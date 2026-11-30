@@ -97,3 +97,37 @@ class HomeSelectionsTest(unittest.TestCase):
         result = self.selections.build(None)
         self.assertEqual([row.kind for row in result.rows], ['favorites', 'favorites', 'style', 'style'])
         self.assertEqual([row.family for row in result.rows[2:]], ['hiphop', 'soul'])
+
+
+class CachedHomeSelectionsTest(unittest.TestCase):
+    """Le plan des rangées est gardé par compte : la réouverture de l'accueil ne relit pas le catalogue."""
+    related, family_albums = HomeSelectionsTest.related, HomeSelectionsTest.family_albums
+
+    def setUp(self):
+        HomeSelectionsTest.setUp(self)
+        from pimedia.webapp.library.cache import RefreshingCache
+        self.tasks = []
+        self.user = SimpleNamespace(id=1)
+        self.selections = HomeSelections(self.catalog, self.sources, clock=lambda: 0,
+                                         cache=RefreshingCache(600, 86400, clock=lambda: 0, background=self.tasks.append))
+        self.signals = [TasteSignal(seed('rap', 'Hip-Hop'), 'history', 5)]
+
+    def test_plan_is_reused_without_reading_the_catalog_again(self):
+        first = self.selections.build(self.user)
+        self.calls.clear()
+        self.assertEqual(self.selections.build(self.user), first)
+        self.assertEqual((self.calls, self.tasks), ([], []))
+
+    def test_new_signals_serve_the_last_plan_then_rebuild_it_in_background(self):
+        self.selections.build(self.user)
+        self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
+        self.assertEqual(self.selections.build(self.user).seed.id, 'rap')
+        self.assertEqual(len(self.tasks), 1)
+        self.tasks.pop()()
+        self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
+
+    def test_forgotten_plan_is_rebuilt_before_answering(self):
+        self.selections.build(self.user)
+        self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
+        self.selections.forget(self.user)
+        self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
