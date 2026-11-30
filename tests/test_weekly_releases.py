@@ -170,6 +170,8 @@ class WeeklyTest(unittest.TestCase):
         self.assertEqual(request("POST", path + "/follow", headers, body).status, 200)
         self.assertEqual(json.loads(request("GET", path + "/genres", cookie).body)["followed"], [GENRE])
         this_monday = date.today() - timedelta(days=date.today().weekday())
+        # La réponse simulée appartient à la semaine interrogée, même quand la date du jour change.
+        self.result["release-groups"][0]["first-release-date"] = this_monday.isoformat()
         params = urlencode({"genre": GENRE, "monday": this_monday.isoformat()})
         reply = request("GET", path + "?" + params, cookie)
         self.assertEqual(reply.status, 200)
