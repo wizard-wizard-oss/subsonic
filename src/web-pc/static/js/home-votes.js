@@ -52,22 +52,23 @@ class HomeVotes {
   vote(state) {
     const campaign = state.campaign, href = "#/votes/" + campaign.id;
     const rail = new AlbumRail(App.t("votes.home.title", {title: campaign.title}), {href, className: ".home-votes"});
-    rail.append(state.candidates.map(album => this.card(campaign.id, album)));
+    rail.append(state.candidates.map(album => this.card(campaign, album)));
     rail.root.querySelector(".home-rail-controls").prepend(
       App.el("a.button.votes-home-vote", {href, text: App.t("votes.home.vote")}));
     rail.root.querySelector(".home-rail-head").after(App.el("p.votes-home-meta.muted", {text: this.meta(state)}));
     this.place(rail.root, rail);
   }
 
-  card(campaignId, album) {
+  /** « + » : ajoute l'album au brouillon (sauf top déjà complet, que la page de vote signalera) et y mène. */
+  card(campaign, album) {
     const label = App.t("votes.home.add", {title: album.title});
     const add = App.setIcon(App.el("button.votes-home-add", {type: "button", title: label, "aria-label": label,
       onclick: () => {
-        VotesUI.addToDraft(campaignId, album.id);
-        location.hash = "#/votes/" + campaignId;
+        VotesUI.addToDraft(campaign.id, album.id, campaign.topSize);
+        location.hash = "#/votes/" + campaign.id;
       }}), "plus", 18);
     return App.el("article.votes-home-card", {},
-      App.el("div.votes-home-cover", {}, VotesUI.cover(campaignId, album, 180), add),
+      App.el("div.votes-home-cover", {}, VotesUI.cover(campaign.id, album, 180), add),
       App.el("div.votes-home-title", {text: album.title}),
       App.el("div.votes-home-artist.muted", {text: album.artist}));
   }

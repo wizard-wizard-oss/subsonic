@@ -124,8 +124,8 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.match(link.previousElementSibling.getAttribute("href"), /^#\/listen-later/, "Votes suit À écouter");
 
     // (i) Le brouillon (API publique pour l'accueil) ignore un album absent de la campagne.
-    VotesUI.addToDraft(current.id, MISSING);
-    VotesUI.addToDraft(current.id, a2);
+    VotesUI.addToDraft(current.id, MISSING, 3);
+    VotesUI.addToDraft(current.id, a2, 3);
     assert.deepEqual([...VotesUI.draft(current.id)], [MISSING, a2]);
     const owner = window.eval("App.user.id");
     assert.ok(window.localStorage.getItem("pmw.votes.draft." + owner + "." + current.id), "brouillon rangé par compte et campagne");
@@ -150,6 +150,23 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     await navigate("#/votes", () => card(a1) && top().length === 1);
     assert.deepEqual(top(), [a2]);
     console.log("OK brouillon propre à chaque compte");
+
+    // « + » de l'accueil avec un top déjà complet : rien n'est ajouté, la page de vote le dit une fois en arrivant.
+    window.eval("App.user = Object.assign({}, App.user, {id: App.user.id + 2000})");
+    for (const id of [a1, a2, a3]) assert.equal(VotesUI.addToDraft(current.id, id, 3), true);
+    assert.equal(VotesUI.addToDraft(current.id, EXTRA, 3), false, "top complet : refusé");
+    assert.deepEqual([...VotesUI.draft(current.id)], [a1, a2, a3]);
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => card(a1) && top().length === 3);
+    assert.equal(message(), "Ton top 3 est complet : retire un album pour en choisir un autre.");
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => card(a1) && top().length === 3);
+    assert.equal(message(), "", "le message ne s'affiche qu'une fois");
+    VotesUI.clearDraft(current.id);
+    window.eval("App.user = Object.assign({}, App.user, {id: " + owner + "})");
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => card(a1) && top().length === 1);
+    console.log("OK top complet depuis l'accueil : message à l'arrivée");
 
     // (e) Un titre venu de l'admin reste du texte.
     assert.equal($(".votes-head h1").textContent, "Top <b>x</b>");
@@ -205,7 +222,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     // (d) Un vote enregistré ailleurs pré-remplit le top, même avec un brouillon local.
     extraAlbum = false;
     await bob.post("/api/votes/ballot", {campaignId: current.id, albumIds: [a3, a2, a1]});
-    VotesUI.addToDraft(current.id, a1);
+    VotesUI.addToDraft(current.id, a1, 3);
     await navigate("#/versions", () => !$(".votes-grid"));
     await navigate("#/votes", () => top().length === 3);
     assert.deepEqual(top(), [a3, a2, a1]);

@@ -19,6 +19,7 @@ class VotesBallot {
       App.el("h2", {text: App.t("votes.my_top", {count: this.size})}),
       App.el("p.muted", {text: App.t("votes.top_hint")}), this.list, this.message, this.button);
     this.drawList();
+    if (VotesUI.takeFullNotice(this.campaign.id)) this.say(App.t("votes.top_full", {count: this.size}));
   }
 
   /** Le vote enregistré l'emporte ; sinon le brouillon, sans les albums qui ne sont plus en lice. */

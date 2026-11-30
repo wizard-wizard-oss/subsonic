@@ -236,6 +236,15 @@ try {
   row.querySelectorAll(".votes-home-add")[0].click();
   assert.deepEqual(JSON.parse(w.localStorage.getItem("pmw.votes.draft.1.7")),[12,11],"sans doublon, dans l'ordre");
 
+  // Top déjà complet : le + n'ajoute rien mais mène à la page de vote, qui le dira une fois.
+  await renderHome(votesOf({kind:"vote",daysLeft:2,voters:5,candidates:[11,12,13,14].map(id=>votesCard(id,"T"+id))}));
+  w.localStorage.setItem("pmw.votes.draft.1.7",JSON.stringify([11,12,13]));
+  d.querySelectorAll(".home-votes .votes-home-add")[3].click();
+  assert.equal(w.location.hash,"#/votes/7","le + mène quand même à la page de vote");
+  assert.deepEqual(JSON.parse(w.localStorage.getItem("pmw.votes.draft.1.7")),[11,12,13],"top complet : rien n'est ajouté");
+  assert.equal(run("VotesUI.takeFullNotice(7)"),true,"la page de vote saura que le top était complet");
+  assert.equal(run("VotesUI.takeFullNotice(7)"),false,"une seule fois");
+
   await renderHome(votesOf({kind:"vote",daysLeft:1,voters:1,candidates:[votesCard(11,"Solo")]}));
   assert.ok(d.querySelector(".home-votes").textContent.includes("Dernier jour"));
   assert.ok(d.querySelector(".home-votes").textContent.includes("1 votant"));

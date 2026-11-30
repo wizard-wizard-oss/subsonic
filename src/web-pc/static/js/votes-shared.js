@@ -16,12 +16,26 @@ const VotesUI = (() => {
     else App.local.remove(key(campaignId));
   }
 
-  /** Ajoute un album en fin de brouillon (sans doublon) et renvoie le brouillon. */
-  function addToDraft(campaignId, albumId) {
+  let fullNotice = null;   // campagne dont le top était déjà complet lors d'un ajout depuis l'accueil
+
+  /** Ajoute un album en fin de brouillon (sans doublon). Si le top de `size` albums est déjà complet, rien n'est
+      ajouté, la page de vote le dira une fois à l'arrivée (takeFullNotice), et la réponse est false. */
+  function addToDraft(campaignId, albumId, size) {
     const ids = draft(campaignId);
-    if (!ids.includes(albumId)) ids.push(albumId);
-    saveDraft(campaignId, ids);
-    return ids;
+    if (ids.includes(albumId)) return true;
+    if (ids.length >= size) {
+      fullNotice = campaignId;
+      return false;
+    }
+    saveDraft(campaignId, [...ids, albumId]);
+    return true;
+  }
+
+  /** Vrai une seule fois après un ajout refusé (top complet) pour cette campagne. */
+  function takeFullNotice(campaignId) {
+    const full = fullNotice === campaignId;
+    fullNotice = null;
+    return full;
   }
 
   function clearDraft(campaignId) { App.local.remove(key(campaignId)); }
@@ -45,5 +59,5 @@ const VotesUI = (() => {
     return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"});
   }
 
-  return {draft, saveDraft, addToDraft, clearDraft, cover, day};
+  return {draft, saveDraft, addToDraft, takeFullNotice, clearDraft, cover, day};
 })();
