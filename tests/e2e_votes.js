@@ -341,6 +341,13 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     $(".votes-admin-result button").click();
     await delay(300);
     assert.equal(albumRows().length, 1, "pas de doublon");
+    // Album déjà retiré ailleurs (autre onglet) : le serveur ne retire rien, la page le dit et relit la liste.
+    const arrival = Number(albumRows()[0].dataset.albumId);
+    const waterloo = (await alice.post("/api/votes/admin/album/add", {id: created, subsonicAlbumId: "al2"})).id;
+    assert.deepEqual(await alice.post("/api/votes/admin/album/remove", {id: created, albumId: arrival}), {removed: true});
+    albumRows()[0].querySelector("button").click();
+    await until(() => /n’était plus en lice/.test($(".votes-admin-message").textContent), "retrait sans effet signalé");
+    await until(() => albumRows().length === 1 && Number(albumRows()[0].dataset.albumId) === waterloo, "liste relue");
     posts.length = 0;
     albumRows()[0].querySelector("button").click();
     await until(() => albumRows().length === 0, "album retiré");

@@ -288,6 +288,7 @@ webapp:
       done_reopen: "Campagne rouverte."
       albums: "Albums en lice"
       remove: "Retirer"
+      not_removed: "Cet album n’était plus en lice : la liste des albums a été relue."
       add: "Ajouter"
       search: "Chercher un album"
       search_button: "Chercher"

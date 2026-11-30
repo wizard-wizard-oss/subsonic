@@ -31,14 +31,33 @@ class VotesAdminAlbums {
     this.list.appendChild(row);
   }
 
+  /** Retrait ; si le serveur n'a rien retiré (album déjà retiré ailleurs), la liste affichée est relue. */
   async remove(albumId) {
     try {
-      await App.api.post("/api/votes/admin/album/remove", {id: this.campaignId, albumId});
+      const done = await App.api.post("/api/votes/admin/album/remove", {id: this.campaignId, albumId});
       if (!this.isCurrent()) return;
-      this.rows.get(albumId).remove();
-      this.rows.delete(albumId);
+      if (!done.removed) {
+        await this.refresh();
+        if (this.isCurrent()) this.onMessage(VotesAdminAlbums.t("not_removed"), true);
+        return;
+      }
+      this.drop(albumId);
       this.onMessage("", false);
     } catch (error) { if (this.isCurrent()) this.onMessage(App.errorText(error), true); }
+  }
+
+  drop(albumId) {
+    this.rows.get(albumId).remove();
+    this.rows.delete(albumId);
+  }
+
+  /** Remet la liste d'accord avec les albums en lice lus sur le serveur, sans toucher aux lignes inchangées. */
+  async refresh() {
+    const view = await App.api.get("/api/votes/campaign", {id: this.campaignId});
+    if (!this.isCurrent()) return;
+    const kept = new Set(view.albums.map(album => album.id));
+    [...this.rows.keys()].filter(id => !kept.has(id)).forEach(id => this.drop(id));
+    view.albums.forEach(album => this.show(album));
   }
 
   async add(found) {
