@@ -7,7 +7,7 @@ const load=file=>run(fs.readFileSync(path.join(__dirname,"../src/web-pc/static/j
 try{
   for(const file of ["core","icons","song-columns"])load(file);
   run('App.user={id:1,roles:["stream"]};App.preferences={browse_track:true};App.songColumns=["track","duration"];App.player={current:null,playList(songs,i){this.current=songs[i];}};const ListenLaterUI={recommendButton:()=>App.el("button")};');
-  load("views");
+  load("song-heart"); load("views");
   const style=d.createElement("style");style.textContent=fs.readFileSync(path.join(__dirname,"../src/web-pc/static/css/views.css"),"utf8");d.head.append(style);
   run('window.table=Views.songTable([{id:"s1",title:"Premier",track:1},{id:"s2",title:"Deuxième",track:2}]);document.querySelector("main").append(table);');
   assert.equal(d.querySelector('td.title .row-play'),null);

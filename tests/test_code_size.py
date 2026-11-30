@@ -21,7 +21,7 @@ KNOWN_FUNCTIONS = {("webapp/mixes.py", "build"),
                    ("js/account.js", "async function photo(box) {"), ("js/app.js", "async start(me) {"),
                    ("js/chat.js", "constructor(topic, options) {"), ("js/cover.js", "function open(album, onSaved) {"),
                    ("js/mix.js", "async render(main, route) {"), ("js/mobile/navigation.js", "constructor() {"),
-                   ("js/player.js", "constructor(root, player) {"), ("js/playlists.js", "async render(main, route, focus) {"),
+                   ("js/player-bar.js", "constructor(root, player) {"), ("js/playlists.js", "async render(main, route, focus) {"),
                    ("js/queue-memory.js", "async restore() {"), ("js/upload.js", "async render(main, route) {"),
                    ("js/views.js", "async render(main, route) {")}
 KNOWN_FILES = {"webapp/entities.py", "webapp/mixes.py", "js/chat.js", "js/listen-later.js", "js/player.js", "js/views.js"}

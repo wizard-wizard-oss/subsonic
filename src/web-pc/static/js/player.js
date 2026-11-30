@@ -1,6 +1,6 @@
 "use strict";
 /* Lecteur : file d'attente + moteur de lecture (engine.js : flux Subsonic relayé par le site, son Jamendo,
-   lecteurs officiels YouTube et SoundCloud), et sa barre en bas de page. */
+   lecteurs officiels YouTube et SoundCloud). Sa barre en bas de page est dans player-bar.js. */
 
 class Player {
   constructor(engine) {
@@ -9,7 +9,8 @@ class Player {
     this.index = -1;
     this.resumePosition = null;
     this.audio.volume = App.local.get("volume", 0.8);
-    this.audio.addEventListener("ended", () => this.next());
+    this.repeat = Player.REPEAT_MODES.includes(App.local.get("repeat")) ? App.local.get("repeat") : "off";
+    this.audio.addEventListener("ended", () => this.ended());
     this.audio.addEventListener("error", () => {
       if (!this.current) return;
       if (this.audio.isYouTube) this.videoRefused(this.current);
@@ -158,7 +159,34 @@ class Player {
     else if (this.audio.paused) this.audio.play(); else this.audio.pause();
   }
 
-  next() { if (this.index + 1 < this.queue.length) this.load(this.index + 1); }
+  /** Titre suivant ; avec « répéter la file », le dernier titre est suivi du premier. */
+  next() {
+    if (this.index + 1 < this.queue.length) this.load(this.index + 1);
+    else if (this.repeat === "all" && this.queue.length) this.load(0);
+  }
+
+  /** Fin d'un titre : il recommence avec « répéter le titre », sinon on passe au suivant. */
+  ended() {
+    if (this.repeat === "one" && this.current) this.load(this.index);
+    else this.next();
+  }
+
+  /** Bouton répétition : désactivée → toute la file → le titre seul → désactivée. */
+  cycleRepeat() {
+    const modes = Player.REPEAT_MODES;
+    this.repeat = modes[(modes.indexOf(this.repeat) + 1) % modes.length];
+    App.local.set("repeat", this.repeat);
+    App.bus.emit("player", this);
+  }
+
+  /** Mélange les titres à venir ; le titre en cours et ceux déjà passés restent à leur place (« Annuler » possible). */
+  shuffleUpcoming() {
+    const start = this.index + 1;
+    if (this.queue.length - start < 2) return;
+    this.remember();
+    this.queue = this.queue.slice(0, start).concat(Player.shuffled(this.queue.slice(start)));
+    App.bus.emit("queue", this);
+  }
 
   previous() {
     if (this.position > 4 || this.index === 0) this.seekTo(0);
@@ -187,11 +215,31 @@ class Player {
     App.local.set("volume", this.audio.volume);
   }
 
+  get muted() { return this.audio.volume === 0; }
+
+  /** Haut-parleur : coupe le son, puis rend le volume d'avant (ou un volume moyen s'il était déjà à zéro). */
+  toggleMute() {
+    if (this.muted) return this.setVolume(this.volumeBeforeMute || 0.8);
+    this.volumeBeforeMute = this.audio.volume;
+    this.setVolume(0);
+  }
+
   removeAt(index) {
     if (index === this.index || index < 0 || index >= this.queue.length) return;
     this.remember();
     this.queue.splice(index, 1);
     if (index < this.index) this.index--;
+    App.bus.emit("queue", this);
+  }
+
+  /** Retire plusieurs titres d'un coup (rangs cochés dans la file), sauf celui en cours ; un seul « Annuler » les remet. */
+  removeIndexes(indexes) {
+    const removed = new Set(indexes.filter(i => i !== this.index && i >= 0 && i < this.queue.length));
+    if (!removed.size) return;
+    this.remember();
+    const before = [...removed].filter(i => i < this.index).length;   // un même titre peut être deux fois dans la file
+    this.queue = this.queue.filter((song, i) => !removed.has(i));
+    if (this.index >= 0) this.index -= before;
     App.bus.emit("queue", this);
   }
 
@@ -242,6 +290,8 @@ class Player {
     navigator.mediaSession.setActionHandler("previoustrack", () => this.previous());
   }
 
+  static get REPEAT_MODES() { return ["off", "all", "one"]; }
+
   static shuffled(list) {
     const copy = list.slice();
     for (let i = copy.length - 1; i > 0; i--) {
@@ -249,115 +299,5 @@ class Player {
       [copy[i], copy[j]] = [copy[j], copy[i]];
     }
     return copy;
-  }
-}
-
-class PlayerBar {
-  constructor(root, player) {
-    const el = App.el;
-    this.player = player;
-    this.cover = App.cover("", 48);
-    this.title = el("a.player-title", {href: "#/"});
-    this.artist = el("div.player-artist");
-    this.playButton = el("button.round.play", {onclick: () => player.toggle(), title: App.t("player.play")}, App.icon("play", 20));
-    this.position = el("span.time", {}, "0:00");
-    this.length = el("span.time", {}, "0:00");
-    this.bar = el("div.progress-fill");
-    this.progress = el("div.progress", {onclick: e => {
-      const box = this.progress.getBoundingClientRect();
-      player.seekRatio(Math.min(1, Math.max(0, (e.clientX - box.left) / (box.width || 1))));
-    }}, this.bar);
-    this.volume = el("input.volume", {type: "range", min: 0, max: 1, step: 0.01, value: player.audio.volume,
-                                      title: App.t("player.volume"), oninput: e => player.setVolume(+e.target.value)});
-    this.details = el("div.player-details");          // album, année, genre, format : visibles au survol
-    this.hoverTimer = null;
-    App.append(root, [
-      el("div.player-now", {}, this.cover, el("div.player-text", {}, this.title, this.artist)),
-      el("div.player-controls", {},
-        el("div.player-buttons", {},
-          el("button.round", {onclick: () => player.previous(), title: App.t("player.previous")}, App.icon("previous", 18)),
-          this.playButton,
-          el("button.round", {onclick: () => player.next(), title: App.t("player.next")}, App.icon("next", 18))),
-        el("div.player-progress", {}, this.position, this.progress, this.length)),
-      el("div.player-extra", {},
-        el("button.icon-button.lyrics-toggle", {onclick: () => App.lyrics.toggle(), title: App.t("player.lyrics")}, App.icon("mic", 20)),
-        el("button.icon-button.queue-toggle", {onclick: () => App.queuePanel.toggle(), title: App.t("player.queue")},
-           App.icon("list", 20)),
-        el("span.volume-icon", {}, App.icon("volume", 18)), this.volume),
-      this.details,
-    ]);
-    // survol : la barre s'agrandit (détails du titre) ; si la souris reste, la file d'attente s'ouvre
-    root.addEventListener("mouseenter", () => this.hover(true));
-    root.addEventListener("mouseleave", () => this.hover(false));
-    App.bus.on("queue-panel", open => { if (!open && !root.matches(":hover")) this.expand(false); });
-    App.bus.on("player", () => this.refresh());
-    App.bus.on("queue", () => this.refreshDetails());
-    this.refresh();
-  }
-
-  hover(inside) {
-    clearTimeout(this.hoverTimer);
-    if (inside) {
-      App.queuePanel.stay();
-      this.hoverTimer = setTimeout(() => {
-        this.expand(true);
-        this.hoverTimer = setTimeout(() => { if (this.player.queue.length) App.queuePanel.open(); }, 700);
-      }, 150);
-    } else {
-      App.queuePanel.leaveSoon();
-      this.hoverTimer = setTimeout(() => { if (!App.queuePanel.isOpen) this.expand(false); }, 300);
-    }
-  }
-
-  expand(on) {
-    if (on) document.body.dataset.player = "open";
-    else delete document.body.dataset.player;
-  }
-
-  /** « Album · 2017 · Avant-garde · FLAC 1 024 kbps · 3 / 10 » */
-  refreshDetails() {
-    const player = this.player, song = player.current;
-    App.clear(this.details);
-    if (!song) return;
-    const parts = [song.year, song.genre, QueuePanel.format(song),
-                   player.queue.length > 1 ? (player.index + 1) + " / " + player.queue.length : ""].filter(Boolean);
-    App.append(this.details, [
-      song.albumId ? App.el("a.details-album", {href: "#/album/" + encodeURIComponent(song.albumId), text: song.album || ""})
-                   : (song.album ? App.el("span.details-album", {text: song.album}) : null),
-      parts.map(part => App.el("span.details-part", {text: String(part)}))]);
-  }
-
-  refresh() {
-    const player = this.player, song = player.current;
-    if (this.shownPlaying !== player.playing) {
-      this.shownPlaying = player.playing;
-      App.setIcon(this.playButton, player.playing ? "pause" : "play", 20);
-    }
-    this.position.textContent = App.duration(player.position);
-    this.length.textContent = App.duration(player.duration);
-    const ratio = player.duration ? player.position / player.duration : 0;
-    this.bar.style.width = (ratio * 100).toFixed(2) + "%";
-    if (!song && this.shown) {
-      this.shown = null;
-      this.title.textContent = "";
-      this.title.href = "#/";
-      this.artist.textContent = "";
-      const fresh = App.cover("", 48);
-      this.cover.replaceWith(fresh);
-      this.cover = fresh;
-      this.refreshDetails();
-      if (App.music) App.music.updateTitle(0);
-    }
-    if (song && this.shown !== song) {
-      this.shown = song;
-      this.title.textContent = song.title;
-      this.title.href = song.albumId ? "#/album/" + encodeURIComponent(song.albumId) : "#/";
-      this.artist.textContent = song.artist || "";
-      const fresh = App.cover(song.coverId, 48);
-      this.cover.replaceWith(fresh);
-      this.cover = fresh;
-      if (App.music) App.music.updateTitle(App.chatPanel ? App.chatPanel.unread : 0);
-      this.refreshDetails();
-    }
   }
 }

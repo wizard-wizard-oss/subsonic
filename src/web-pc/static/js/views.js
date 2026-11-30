@@ -119,8 +119,7 @@ const Views = (() => {
   }
 
   function songRow(song, i, songs, view) {
-    const heart = song.ext ? ExtMusic.heart(song)
-      : heartButton(song, 16, e => { e.stopPropagation(); toggleFavorite("song", song, heart); });
+    const heart = SongHeart.button(song, 16);
     const payload = song.ext ? {extItems: [song], label: song.title} : {songIds: [song.id], label: song.title};
     const row = el("tr.song", {dataset: {id: song.id}, ondblclick: () => App.player.playList(songs, i)},
       view.onMove ? el("td.grip", {title: App.t("playlist.move"), text: "⋮⋮"}) : null,
