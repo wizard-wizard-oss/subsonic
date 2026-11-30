@@ -71,6 +71,8 @@ body[data-desktop-layout][data-playlist-focus="true"] .desktop-playlist-heading 
 body[data-desktop-layout] .main { padding: 25px 25px 30px; }
 body[data-desktop-layout] .account-menu-panel .fresh { color: var(--text); }
 body[data-desktop-layout] .account-menu-panel #version-tag { order: 1; font: inherit; margin: 0; }
+body[data-desktop-layout] .account-menu-panel #version-tag.fresh::after { content: ""; flex: none; width: 8px; height: 8px;
+  margin-left: 12px; border-radius: 50%; background: var(--danger); }
 body[data-desktop-layout] .news-sections { display: none; }
 body[data-desktop-layout] .tabs a.active, body[data-desktop-layout] .tabs a:hover {
   background: var(--button-bg); color: var(--button-text); }
@@ -104,8 +106,9 @@ body[data-desktop-layout] .tabs a.active, body[data-desktop-layout] .tabs a:hove
 .home-rail-track .album-card { padding: 0; margin: 0; }
 .home-rail-track .album-card:hover { background: transparent; }
 .home-rail-track .album-card img.cover { box-shadow: none; border-radius: 8px; }
-.home-rail-track .album-card-play { width: 36px; height: 36px;
+.home-rail-track :is(.album-card-play, .album-card-queue) { width: 36px; height: 36px;
   top: calc(100cqw - 48px); left: 10px; }
+.home-rail-track .album-card-queue { left: auto; right: 10px; }
 .home-rail-track .album-name { font-size: 14px; font-weight: 500; }
 .home-rail-track .album-meta, .home-rail-track .album-year, .home-rail-track .album-uploader { display: none; }
 .home-rail-track .listen-later-tile { border: 0; background: transparent; border-radius: 0; }
@@ -114,8 +117,8 @@ body[data-desktop-layout] .tabs a.active, body[data-desktop-layout] .tabs a:hove
 .home-rail-track .listen-later-name { font-size: 14px; font-weight: 500; }
 .home-card-context { color: var(--text-soft); font-size: 11px; line-height: 1.4; }
 .home-rail-track .listen-later-actions:empty { display: none; }
-.home-rail-track :is(.album-card-play, .listen-later-play) { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
-.home-rail-track :is(.album-card, .listen-later-tile):is(:hover, :focus-within) :is(.album-card-play, .listen-later-play) {
+.home-rail-track :is(.album-card-play, .album-card-queue, .listen-later-play) { opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.home-rail-track :is(.album-card, .listen-later-tile):is(:hover, :focus-within) :is(.album-card-play, .album-card-queue, .listen-later-play) {
   opacity: 1; pointer-events: auto; }
 .home-rail-track .weekly-card { padding: 0; background: transparent; border: 0; }
 .home-rail-track .weekly-card .cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 10px; }
@@ -130,8 +133,8 @@ body[data-desktop-layout] .tabs a.active, body[data-desktop-layout] .tabs a:hove
   .desktop-home .personal-resume { gap: 12px; padding: 12px; }
   .desktop-home .personal-resume > img.cover { width: 100px; height: 100px; }
 }
-@media (hover: none) { .home-rail-track :is(.album-card-play, .listen-later-play) { opacity: 1; pointer-events: auto; } }
+@media (hover: none) { .home-rail-track :is(.album-card-play, .album-card-queue, .listen-later-play) { opacity: 1; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) {
   .home-rail-track { scroll-behavior: auto; }
-  .home-rail-title, .home-rail-track :is(.album-card-play, .listen-later-play) { transition: none; }
+  .home-rail-title, .home-rail-track :is(.album-card-play, .album-card-queue, .listen-later-play) { transition: none; }
 }

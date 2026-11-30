@@ -8,7 +8,9 @@ const NotificationsUI = (() => {
     const badge = document.getElementById("notifications-badge");
     if (!badge) return;
     badge.hidden = !count;
-    document.getElementById("account-notifications-badge").hidden = !count;
+    const dot = document.getElementById("account-notifications-badge");
+    dot.dataset.unread = count ? "1" : "";
+    dot.hidden = !(count || dot.dataset.version);       // le rond sert aussi aux nouvelles versions (versions.js)
     const toggle = document.getElementById("account-toggle");
     const label = count ? App.t("nav.account_notifications", {count}) : App.t("nav.account_menu");
     toggle.setAttribute("aria-label", label);
