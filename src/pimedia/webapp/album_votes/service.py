@@ -1,4 +1,5 @@
-"""Vote annuel des albums : vote, résultats, éditions et accueil ; l'administration est déléguée à CampaignAdmin."""
+"""Vote annuel des albums : vote, albums en lice, résultats, éditions et accueil ; l'administration est déléguée à
+CampaignAdmin, la lecture des albums en lice à CampaignAlbums."""
 import random
 import threading
 import time
@@ -6,6 +7,7 @@ from datetime import date
 
 from ..errors import AlbumVoteError
 from .admin import CampaignAdmin
+from .albums import CampaignAlbums
 from .campaigns import CampaignLookup, is_identity
 from .entities import EDITIONS_PAGE, RECENT_CLOSED_DAYS
 from .finder import AlbumFinder
@@ -35,6 +37,7 @@ class AlbumVotes:
         self.lock = threading.Lock()
         self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock, self.lock,
                                    finder or AlbumFinder(library, clock))
+        self.candidates = CampaignAlbums(repository, subsonic)
 
     # --- administration (Forbidden si le compte n'est pas admin) ---
     def create(self, user, fields):
@@ -73,8 +76,17 @@ class AlbumVotes:
         campaign = self.lookup.current() if campaign_id is None else self.lookup.visible(user, campaign_id)
         if campaign is None:
             return CampaignView(None)
-        return CampaignView(campaign, self.lookup.status(campaign), tuple(self.repository.albums(campaign.id)),
-                            self.repository.ballot(campaign.id, user.id), self.repository.ballot_count(campaign.id))
+        ballot = self.repository.ballot(campaign.id, user.id)
+        return CampaignView(campaign, self.lookup.status(campaign), self.repository.album_count(campaign.id), ballot,
+                            self.candidates.ranked(ballot) if ballot else (), self.repository.ballot_count(campaign.id))
+
+    def albums(self, user, campaign_id, offset, query, ids):
+        """Albums en lice d'une campagne visible : une page (`offset`, recherche `query`), ou, si `ids` est donné, ces
+        albums-là (au plus la taille du top : ceux d'un brouillon ou d'un vote absents de la page affichée)."""
+        campaign = self.lookup.visible(user, campaign_id)
+        if ids is not None:
+            return self.candidates.chosen(campaign, ids)
+        return self.candidates.page(campaign, offset, query)
 
     def vote(self, user, campaign_id, album_ids):
         """Remplace le vote de la personne ; un refus laisse l'ancien vote intact. Sous le verrou : la taille du top
@@ -102,12 +114,12 @@ class AlbumVotes:
                             page[-1].id if len(found) > EDITIONS_PAGE else None)
 
     def cover(self, user, campaign_id, album_id):
-        """Vignette copiée en base, ou None (campagne ou album inconnus, ou ajouté sans vignette)."""
+        """Vignette copiée en base (à la première demande), ou None : campagne ou album inconnus, pas de pochette."""
         try:
             campaign = self.lookup.visible(user, campaign_id)
         except AlbumVoteError:
             return None
-        return self.repository.cover(campaign.id, album_id) if is_identity(album_id) else None
+        return self.candidates.cover(user, campaign, album_id)
 
     # --- accueil ---
     def home(self, user):

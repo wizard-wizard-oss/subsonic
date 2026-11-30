@@ -90,6 +90,9 @@ GET /api/texts open WebApplication._routes.<locals>.<lambda>
 GET /api/upload/history read right=None limit=None UploadController.history
 GET /api/upload/status read right=upload limit=None UploadController.status
 GET /api/versions open WebApplication._routes.<locals>.<lambda>
+GET /api/votes/admin/find read right=None limit=None AlbumVotesController.find
+GET /api/votes/admin/genres read right=None limit=None AlbumVotesController.genres
+GET /api/votes/albums read right=None limit=None AlbumVotesController.albums
 GET /api/votes/campaign read right=None limit=None AlbumVotesController.campaign
 GET /api/votes/cover read right=None limit=None AlbumVotesController.cover
 GET /api/votes/editions read right=None limit=None AlbumVotesController.editions
@@ -159,6 +162,7 @@ POST /api/tags/preview write right=coverArt limit=2128000 TagController.preview
 POST /api/tags/save write right=coverArt limit=2128000 TagController.save
 POST /api/upload raw right=upload limit=None UploadController.upload
 POST /api/upload/finish write right=upload limit=16384 UploadController.finish
+POST /api/votes/admin/add-found write right=None limit=128000 AlbumVotesController.add_found
 POST /api/votes/admin/album/add write right=None limit=16384 AlbumVotesController.add_album
 POST /api/votes/admin/album/remove write right=None limit=16384 AlbumVotesController.remove_album
 POST /api/votes/admin/close write right=None limit=16384 AlbumVotesController.close

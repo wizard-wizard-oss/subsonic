@@ -1,6 +1,7 @@
 """Vote annuel d'albums : parcours HTTP réels (admin, votant, droits, protection CSRF)."""
 from datetime import date, timedelta
 
+from pimedia.webapp.album_votes.entities import AlbumDraftRow
 from tests.fake_subsonic import PNG
 from tests.webapp_support import WebAppTestCase
 
@@ -13,7 +14,9 @@ ADMIN_BODIES = (("/api/votes/admin/create", lambda c: {}),
                 ("/api/votes/admin/reopen", lambda c: dict(id=c, closesOn="2099-01-01")))
 
 
-class AlbumVotesHttpTest(WebAppTestCase):
+class VotesCase(WebAppTestCase):
+    """alice (admin) et bob connectés ; `create_open` : campagne ouverte de trois albums."""
+
     def setUp(self):
         super().setUp()
         self.alice, self.bob = self.client("alice", "secret"), self.client("bob", "pw2")
@@ -34,11 +37,14 @@ class AlbumVotesHttpTest(WebAppTestCase):
         self.assertEqual((opened.status, opened.json()["state"]), (200, "open"))
         return campaign, album_ids
 
+
+class AlbumVotesHttpTest(VotesCase):
     def test_full_journey(self):
         campaign, albums = self.create_open()
         view = self.bob.get("/api/votes/campaign").json()
-        self.assertEqual((view["campaign"]["id"], view["status"], len(view["albums"]), view["ballot"]),
+        self.assertEqual((view["campaign"]["id"], view["status"], view["albumCount"], view["ballot"]),
                          (campaign, "open", 3, None))
+        self.assertNotIn("albums", view)
         self.assertEqual(view["rankPoints"], [3, 2, 1])   # barème du serveur, jamais recalculé par la page
         self.assertEqual(self.bob.get("/api/votes/campaign?id=%d" % campaign).json()["campaign"]["id"], campaign)
         home = self.bob.get("/api/home/votes").json()
@@ -138,3 +144,102 @@ class AlbumVotesHttpTest(WebAppTestCase):
         removed = self.alice.post_json("/api/votes/admin/album/remove", dict(id=draft, albumId=huge))
         self.assertEqual((removed.status, removed.json()), (200, {"removed": False}))
         self.assertIsNone(self.bob.get("/api/votes/campaign").json()["ballot"])
+
+
+class AlbumVotesPagesHttpTest(VotesCase):
+    """Albums par pages, pochettes à la demande et recherche d'albums de l'admin."""
+
+    def setUp(self):
+        super().setUp()
+        self.campaign, self.albums = self.create_open()
+
+    def bulk(self, count):
+        rows = [AlbumDraftRow("x%d" % i, "Album %d" % i, "Artiste", 2026, "", "artiste %03d" % i, "album%d" % i)
+                for i in range(count)]
+        self.app.album_votes.repository.add_albums_bulk(self.campaign, rows)
+
+    def test_bulk_campaign_of_120_albums_reads_in_3_pages_of_48(self):
+        self.bulk(117)
+        pages = [self.bob.get("/api/votes/albums?campaign=%d&offset=%d" % (self.campaign, offset)).json()
+                 for offset in (0, 48, 96)]
+        self.assertEqual([(48, 120, 48, offset) for offset in (0, 48)] + [(24, 120, 48, 96)],
+                         [(len(p["albums"]), p["total"], p["pageSize"], p["offset"]) for p in pages])
+        self.assertEqual(120, len({album["id"] for page in pages for album in page["albums"]}))
+        self.assertEqual(pages[0], self.bob.get("/api/votes/albums?campaign=%d" % self.campaign).json())
+        searched = self.bob.get("/api/votes/albums?campaign=%d&q=bj%%C3%%96rk" % self.campaign).json()
+        self.assertEqual((["Post"], 1), ([a["title"] for a in searched["albums"]], searched["total"]))
+        chosen = self.bob.get("/api/votes/albums?campaign=%d&ids=%d,%d" % (self.campaign, self.albums[2],
+                                                                           self.albums[0])).json()
+        self.assertEqual(sorted(self.albums[::2]), [album["id"] for album in chosen["albums"]])
+        view = self.bob.get("/api/votes/campaign").json()
+        self.assertEqual((120, 48), (view["albumCount"], view["limits"]["albumsPage"]))
+
+    def test_cover_copied_on_first_request_404_on_failure(self):
+        draft = self.alice.post_json("/api/votes/admin/create", dict(title="Brouillon", year=2027, opensOn="2027-12-01",
+                                                                     closesOn="2027-12-31")).json()["id"]
+        added = self.alice.post_json("/api/votes/admin/add-found", dict(id=draft, genre="Pop", ids=["al1"]))
+        self.assertEqual((added.status, added.json()), (200, {"added": 1, "already": 0, "totalAlbums": 1}))
+        album = self.alice.get("/api/votes/albums?campaign=%d" % draft).json()["albums"][0]
+        self.assertTrue(album["hasCover"])
+        cover = "/api/votes/cover?campaign=%d&album=%d" % (draft, album["id"])
+        self.subsonic.api_getCoverArt = lambda h, p: h.reply(200, b"<html></html>", "text/html")
+        self.assertEqual(self.alice.get(cover).status, 404)
+        calls = self.subsonic.calls["getCoverArt"]
+        del self.subsonic.api_getCoverArt                       # retour de la vraie pochette du faux Subsonic
+        self.assertEqual((200, PNG), (self.alice.get(cover).status, self.alice.get(cover).body))
+        self.assertEqual(calls + 1, self.subsonic.calls["getCoverArt"])
+        self.assertEqual(self.bob.get(cover).status, 404)       # brouillon : admins seulement
+
+    def test_admin_find_genres_and_add_found(self):
+        genres = self.alice.get("/api/votes/admin/genres")
+        self.assertEqual((genres.status, sorted(genres.json()["genres"])), (200, ["Electronic", "Pop"]))
+        found = self.alice.get("/api/votes/admin/find?campaign=%d&genre=Pop&offset=0" % self.campaign).json()
+        self.assertEqual((2, 0, 50, False), (found["total"], found["offset"], found["pageSize"], found["truncated"]))
+        self.assertEqual([True, True], [album["inCampaign"] for album in found["albums"]])
+        years = self.alice.get("/api/votes/admin/find?campaign=%d&yearFrom=1990&yearTo=1999&q=post"
+                               % self.campaign).json()
+        self.assertEqual(["al3"], [album["subsonicId"] for album in years["albums"]])
+        added = self.alice.post_json("/api/votes/admin/add-found", dict(id=self.campaign, genre="Pop", all=True))
+        self.assertEqual(added.json(), {"added": 0, "already": 2, "totalAlbums": 3})
+
+    def test_new_routes_need_a_session_and_admin_routes_an_admin(self):
+        anonymous = self.client()
+        reads = ("/api/votes/albums?campaign=%d" % self.campaign, "/api/votes/admin/genres",
+                 "/api/votes/admin/find?campaign=%d&genre=Pop" % self.campaign)
+        for path in reads:
+            with self.subTest(path=path):
+                self.assertEqual(anonymous.get(path).status, 401)
+        add = dict(id=self.campaign, genre="Pop", all=True)
+        self.assertEqual(anonymous.post_json("/api/votes/admin/add-found", add).status, 401)
+        for path in reads[1:]:
+            with self.subTest(path=path):
+                self.assertEqual(self.bob.get(path).status, 403)
+        self.assertEqual(self.bob.post_json("/api/votes/admin/add-found", add).status, 403)
+        self.assertEqual(self.bob.post_json("/api/votes/admin/add-found", add, csrf=False).status, 403)
+        self.assertEqual(self.bob.get(reads[0]).status, 200)
+
+    def test_invalid_integers_are_a_400_never_a_500(self):
+        base = "/api/votes/albums?campaign=%d" % self.campaign
+        find = "/api/votes/admin/find?campaign=%d&genre=Pop" % self.campaign
+        paths = ("/api/votes/albums?campaign=abc", "/api/votes/albums", base + "&offset=abc", base + "&offset=-1",
+                 base + "&offset=4", base + "&offset=%C2%B2", base + "&offset=1.5", base + "&ids=1,x",
+                 base + "&ids=,", base + "&ids=1,2,3,4", base + "&ids=99999999999999999999",
+                 base + "&q=" + "x" * 101, find + "&offset=abc", find + "&offset=-1", find + "&offset=1001",
+                 "/api/votes/admin/find?campaign=abc&genre=Pop", "/api/votes/admin/find?campaign=%d" % self.campaign,
+                 find + "&yearFrom=%C2%B2", find + "&yearFrom=1990&yearTo=abc")
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertEqual(self.alice.get(path).status, 400)
+        self.assertEqual(self.alice.get(find + "&yearFrom=%C2%B2").json()["error"], "votes.year_invalid")
+        bodies = (dict(id=self.campaign, yearFrom="²", all=True), dict(id="abc", genre="Pop", all=True),
+                  dict(id=self.campaign, genre="Pop", ids="al1"), dict(id=self.campaign, genre="Pop"), [])
+        for body in bodies:
+            with self.subTest(body=body):
+                self.assertEqual(self.alice.post_json("/api/votes/admin/add-found", body).status, 400)
+        refused = self.alice.post_json("/api/votes/admin/add-found", bodies[0]).json()
+        self.assertEqual(refused["error"], "votes.year_invalid")
+
+    def test_add_found_accepts_a_full_selection(self):
+        ids = ["al%d-%s" % (n, "x" * 40) for n in range(1000)] + ["al1"]
+        added = self.alice.post_json("/api/votes/admin/add-found", dict(id=self.campaign, genre="Pop", ids=ids[-1000:]))
+        self.assertEqual((added.status, added.json()["already"]), (200, 1))

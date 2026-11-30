@@ -105,6 +105,21 @@ class AlbumFinderTest(unittest.TestCase):
         found = self.finder(page=4).find(self.user, Filters.from_body({"yearFrom": 1990, "yearTo": 2026}))
         self.assertEqual(["c6", "c3", "c2", "c4", "c5", "c1"], self.ids(found))   # Alpha 1999, alpha 2025, Alpha 2026…
 
+    def test_equal_albums_keep_a_stable_order_across_searches(self):
+        """Même artiste, année et titre : l'identifiant départage, quel que soit l'ordre rendu par Subsonic."""
+        twins = [album("t1", "Twin", "Same", 2026, "Pop"), album("t2", "Twin", "Same", 2026, "Pop")]
+
+        def flipping(h, p):
+            first_page = int(p.get("offset", "0")) == 0
+            if first_page:
+                twins.reverse()                      # ordre inverse à chaque nouvelle recherche
+            h.reply_json({"albumList2": {"album": twins if first_page else []}})
+        self.fake.api_getAlbumList2 = flipping
+        finder, filters = self.finder(ttl=300), Filters.from_body({"yearFrom": 2026})
+        first = self.ids(finder.find(self.user, filters))
+        self.now += 301
+        self.assertEqual((["t1", "t2"], ["t1", "t2"]), (first, self.ids(finder.find(self.user, filters))))
+
     def test_cap_sets_truncated(self):
         years = Filters.from_body({"yearFrom": 2025, "yearTo": 2026})
         capped = self.finder(cap=3, page=2).find(self.user, years)

@@ -5,9 +5,10 @@ from datetime import date
 
 from ..errors import AlbumVoteError, Forbidden
 from ..library.folders import NOT_FOUND
-from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
-from .entities import COVER_SIZE, FIND_CAP, FIND_PAGE, MAX_ALBUMS
+from ..subsonic import SubsonicError
+from .entities import FIND_CAP, FIND_PAGE, MAX_ALBUMS
 from .campaigns import ACTIVE, is_identity
+from .covers import subsonic_thumbnail
 from .fields import campaign_fields, day
 from .finder import Filters, FoundAlbum, Selection
 from .views import AddResult, FoundPage, Genres
@@ -53,7 +54,7 @@ class CampaignAdmin:
         require_admin(user)
         campaign = self.lookup.existing(campaign_id)
         draft = FoundAlbum.from_card(self._library_album(user, subsonic_id)).draft()
-        thumbnail = self._thumbnail(user, draft.cover_ref)
+        thumbnail = subsonic_thumbnail(self.subsonic, user, draft.cover_ref)   # rien si Subsonic ne la donne pas
         with self.lock:
             if draft.subsonic_id not in self.repository.known_subsonic_ids(campaign.id):
                 self._check_room(campaign.id, 1)
@@ -184,18 +185,3 @@ class CampaignAdmin:
         if not album.get("id"):
             raise AlbumVoteError("votes.album_not_found")
         return album
-
-    def _thumbnail(self, user, cover_id):
-        """Vignette JPEG réduite par Subsonic, ou None (pas de pochette, Subsonic en panne) : l'ajout réussit quand même."""
-        if not cover_id:
-            return None
-        try:
-            upstream = self.subsonic.open(Credentials.of(user), "getCoverArt", [("id", cover_id), ("size", COVER_SIZE)])
-        except SubsonicUnreachable:
-            return None
-        try:
-            return (upstream.read() or None) if upstream.status == 200 else None
-        except OSError:
-            return None
-        finally:
-            upstream.close()

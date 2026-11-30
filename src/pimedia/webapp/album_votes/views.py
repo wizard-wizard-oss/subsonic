@@ -1,7 +1,7 @@
 """Entités de lecture du vote annuel, renvoyées par le service : page de vote, résultats, éditions, accueil."""
 from dataclasses import dataclass
 
-from .entities import FIND_PAGE, Ballot, Campaign, CampaignAlbum, limits_api
+from .entities import ALBUMS_PAGE, FIND_PAGE, Ballot, Campaign, CampaignAlbum, limits_api
 from .rules import Standing, points
 
 
@@ -11,22 +11,40 @@ def api_or_none(entity):
 
 @dataclass(frozen=True)
 class CampaignView:
-    """Page de vote : campagne (None s'il n'y en a aucune), état effectif, albums en lice, vote de la personne.
+    """Page de vote : campagne (None s'il n'y en a aucune), état effectif, nombre d'albums en lice (lus ensuite par
+    pages, cf. AlbumsPage) et vote de la personne avec les fiches de ses albums classés.
     `rankPoints` : points de chaque rang (barème du serveur), pour que la page ne le recalcule pas."""
     campaign: Campaign | None
     status: str | None = None
-    albums: tuple = ()
+    album_count: int = 0
     ballot: Ballot | None = None
+    ballot_albums: tuple = ()  # CampaignAlbum du vote, du premier au dernier rang
     voters: int = 0
 
     def to_api(self):
-        return dict(campaign=api_or_none(self.campaign), status=self.status,
-                    albums=[album.to_api() for album in self.albums], ballot=api_or_none(self.ballot),
-                    voters=self.voters, rankPoints=self.rank_points(), limits=limits_api())
+        return dict(campaign=api_or_none(self.campaign), status=self.status, albumCount=self.album_count,
+                    ballot=self.ballot_api(), voters=self.voters, rankPoints=self.rank_points(), limits=limits_api())
+
+    def ballot_api(self):
+        if self.ballot is None:
+            return None
+        return dict(self.ballot.to_api(), albums=[album.to_api() for album in self.ballot_albums])
 
     def rank_points(self):
         size = self.campaign.top_size if self.campaign else 0
         return [points(size, rank) for rank in range(1, size + 1)]
+
+
+@dataclass(frozen=True)
+class AlbumsPage:
+    """Une page des albums en lice (ou ceux demandés par identifiants) ; `total` : albums qui satisfont la recherche."""
+    albums: tuple  # CampaignAlbum
+    total: int
+    offset: int
+
+    def to_api(self):
+        return dict(albums=[album.to_api() for album in self.albums], total=self.total, offset=self.offset,
+                    pageSize=ALBUMS_PAGE)
 
 
 @dataclass(frozen=True)

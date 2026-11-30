@@ -1,11 +1,14 @@
-"""Réglages d'une campagne envoyés par l'admin (noms de l'API, cf. CAMPAIGN_FIELDS) : lecture et validation."""
+"""Valeurs envoyées par la page : réglages d'une campagne (noms de l'API, cf. CAMPAIGN_FIELDS), nombres et textes de
+recherche ; lecture et validation."""
 import re
 from datetime import date
 
 from ..errors import AlbumVoteError
-from .entities import CAMPAIGN_FIELDS, DEFAULT_TOP_SIZE, DEFAULT_VISIBILITY, TITLE_MAX, TOP_SIZES, VISIBILITIES
+from .entities import (CAMPAIGN_FIELDS, DEFAULT_TOP_SIZE, DEFAULT_VISIBILITY, FIND_TEXT_MAX, TITLE_MAX, TOP_SIZES,
+                       VISIBILITIES)
 
 ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+DIGITS = re.compile(r"[0-9]+")  # chiffres ASCII seulement : « ² » ou « ١ » passent isdigit() mais pas toujours int()
 YEARS = range(1000, 10000)
 DEFAULTS = {"top_size": DEFAULT_TOP_SIZE, "results_visibility": DEFAULT_VISIBILITY}
 
@@ -66,6 +69,16 @@ def integer(value):
     """Entier envoyé en nombre ou en texte de chiffres (champ de formulaire) ; None sinon."""
     if isinstance(value, int) and not isinstance(value, bool):
         return value
-    if isinstance(value, str) and value.strip().isdigit():
+    if isinstance(value, str) and DIGITS.fullmatch(value.strip()):
         return int(value.strip())
     return None
+
+
+def bounded_text(value, code):
+    """Texte de recherche facultatif (absent = vide), sans espaces autour, d'au plus FIND_TEXT_MAX caractères ;
+    AlbumVoteError(`code`) sinon."""
+    if value is None:
+        return ""
+    if not isinstance(value, str) or len(value.strip()) > FIND_TEXT_MAX:
+        raise AlbumVoteError(code, max=FIND_TEXT_MAX)
+    return value.strip()

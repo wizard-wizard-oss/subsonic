@@ -6,18 +6,14 @@ from dataclasses import dataclass
 from ...shared.text import normalize
 from ..errors import AlbumVoteError
 from ..library.cache import TtlCache
-from .entities import FIND_CAP, FIND_TEXT_MAX, SUBSONIC_PAGE
-from .fields import YEARS, integer
+from .entities import FIND_CAP, SUBSONIC_PAGE
+from .fields import YEARS, bounded_text, integer
 from .keys import album_draft
 
 
 def filter_text(value):
     """Texte ou style d'une recherche : absent = vide ; borné à FIND_TEXT_MAX caractères."""
-    if value is None:
-        return ""
-    if not isinstance(value, str) or len(value.strip()) > FIND_TEXT_MAX:
-        raise AlbumVoteError("votes.filter_text_invalid", max=FIND_TEXT_MAX)
-    return value.strip()
+    return bounded_text(value, "votes.filter_text_invalid")
 
 
 def year_bound(value):
@@ -60,8 +56,9 @@ class FoundAlbum:
         return album_draft(self.subsonic_id, self.title, self.artist, self.year, self.cover_ref)
 
     def order(self):
-        """Tri des résultats : artiste, année (inconnue en dernier), titre."""
-        return normalize(self.artist), self.year is None, self.year or 0, normalize(self.title)
+        """Tri des résultats : artiste, année (inconnue en dernier), titre, puis identifiant (ordre stable d'une
+        recherche à l'autre, quel que soit l'ordre rendu par Subsonic)."""
+        return normalize(self.artist), self.year is None, self.year or 0, normalize(self.title), self.subsonic_id
 
     def to_api(self):
         return dict(subsonicId=self.subsonic_id, title=self.title, artist=self.artist, year=self.year,

@@ -256,6 +256,8 @@ webapp:
     years_invalid: "L’année de début doit précéder l’année de fin"
     offset_invalid: "Page de résultats invalide"
     selection_invalid: "Sélection d’albums invalide"
+    search_invalid: "La recherche compte au plus {max} caractères"
+    ids_invalid: "Au plus {max} albums demandés à la fois"
     too_many_albums: "Trop d’albums pour cette campagne (places restantes : {free})"
     home:
       title: "{title} : votez pour vos albums préférés"
