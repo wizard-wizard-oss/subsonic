@@ -90,7 +90,7 @@ function page(mobile, mode = "pinned", chat = "closed") {
   for (const mode of ["pinned", "hidden", "hover"]) {
     const p = page(true, mode), preferences = p.eval("JSON.stringify(App.preferences)");
     check("mobile : liens existants déplacés dans le menu (" + mode + ")", () => {
-      assert.equal(p.$("#sidebar > .topnav").querySelectorAll("a").length, 8);
+      assert.equal(p.$("#sidebar > .topnav").querySelectorAll("a").length, 9);
       assert.equal(p.$(".topbar-right #account-menu #me").id, "me");
       assert.equal(p.$("#toggle-sidebar").getAttribute("aria-expanded"), "false");
       assert.equal(p.eval("App.chatPanel.thread.isVisible()"), false);

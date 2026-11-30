@@ -1,0 +1,231 @@
+// Vote annuel des albums : page de vote, brouillon, validation, résultats et éditions, sur le vrai site.
+// Usage : node tests/e2e_votes.js PORT [jsdom]   (serveur : tests.e2e_webapp_harness ; alice est admin, bob vote)
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const {JSDOM} = require(process.argv[3] || "jsdom");
+const base = "http://127.0.0.1:" + process.argv[2];
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const agent = new http.Agent({keepAlive: true, maxSockets: 6});
+const EXTRA = 888888, MISSING = 999999;          // album ajouté à la réponse ; album absent de la campagne
+
+function client() {
+  const jar = {cookie: ""};
+  const request = (url, options = {}) => new Promise((resolve, reject) => {
+    const headers = Object.assign({}, options.headers, {Cookie: jar.cookie});
+    const call = http.request(new URL(url, base), {method: options.method || "GET", headers, agent}, response => {
+      const cookie = response.headers["set-cookie"];
+      if (cookie) jar.cookie = cookie[0].split(";")[0];
+      let body = "";
+      response.setEncoding("utf8");
+      response.on("data", part => { body += part; });
+      response.on("end", () => resolve({
+        ok: response.statusCode >= 200 && response.statusCode < 300, status: response.statusCode,
+        json: async () => JSON.parse(body), text: async () => body,
+        headers: {get: name => response.headers[name.toLowerCase()]}
+      }));
+    });
+    call.on("error", reject);
+    call.end(options.body);
+  });
+  const post = async (url, body) => {
+    const response = await request(url, {method: "POST", headers: {
+      "Content-Type": "application/json", "X-Requested-With": "pmw"}, body: JSON.stringify(body)});
+    assert.equal(response.status, 200, url + " " + await response.text());
+    return response.json();
+  };
+  return {jar, request, post};
+}
+
+const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+
+/** Campagne de 3 albums ouverte par alice ; `ballots` : [client, ordre des index d'albums]. */
+async function campaign(alice, title, year, ballots = [], close = true) {
+  const created = await alice.post("/api/votes/admin/create", {title, year, topSize: 3, opensOn: day(-3),
+    closesOn: day(30), resultsVisibility: "on_close"});
+  const albums = [];
+  for (const subsonicAlbumId of ["al1", "al2", "al3"]) {
+    albums.push((await alice.post("/api/votes/admin/album/add", {id: created.id, subsonicAlbumId})).id);
+  }
+  await alice.post("/api/votes/admin/open", {id: created.id});
+  for (const [voter, order] of ballots) {
+    await voter.post("/api/votes/ballot", {campaignId: created.id, albumIds: order.map(index => albums[index])});
+  }
+  if (close) await alice.post("/api/votes/admin/close", {id: created.id});
+  return {id: created.id, albums};
+}
+
+(async () => {
+  const alice = client(), bob = client(), charlie = client();
+  for (const [person, username, password] of [[alice, "alice", "secret"], [bob, "bob", "pw2"], [charlie, "charlie", "pw3"]]) {
+    assert.equal((await person.request("/api/login", {method: "POST", headers: {"Content-Type": "application/json",
+      "X-Requested-With": "pmw"}, body: JSON.stringify({username, password})})).status, 200);
+  }
+  for (let index = 1; index <= 20; index++) await campaign(alice, "Archive " + index, 2000 + index);
+  const past = await campaign(alice, "Top 2025", 2025, [[alice, [0, 1, 2]], [charlie, [0, 2, 1]]]);
+  const current = await campaign(alice, "Top <b>x</b>", 2026, [], false);
+  const [a1, a2, a3] = current.albums;
+
+  const errors = [], posts = [];
+  let extraAlbum = true;
+  const dom = await JSDOM.fromURL(base + "/#/versions", {
+    runScripts: "dangerously", resources: "usable", pretendToBeVisual: true,
+    beforeParse(window) {
+      window.fetch = (url, options = {}) => {
+        if (options.method === "POST") posts.push({url: String(url), body: JSON.parse(options.body || "{}")});
+        const answer = bob.request(url, options);
+        if (!extraAlbum || !String(url).startsWith("/api/votes/campaign")) return answer;
+        return answer.then(response => Object.assign({}, response, {json: async () => {
+          const data = await response.json();
+          data.albums.push({id: EXTRA, subsonicId: "", title: "Extra", artist: "Someone", year: 2026, hasCover: false});
+          return data;
+        }}));
+      };
+      window.EventSource = class { addEventListener() {} close() {} };
+      window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} };
+      window.Element.prototype.scrollIntoView = function () {};
+      window.HTMLMediaElement.prototype.play = () => Promise.resolve();
+      window.HTMLMediaElement.prototype.pause = function () {};
+      window.HTMLMediaElement.prototype.load = function () {};
+      window.addEventListener("error", event => errors.push(event.message));
+    }
+  });
+  const window = dom.window, document = window.document;
+  const $ = selector => document.querySelector(selector);
+  const $$ = selector => [...document.querySelectorAll(selector)];
+  const until = async (test, name) => {
+    for (let attempt = 0; attempt < 200; attempt++) { if (test()) return; await delay(50); }
+    throw new Error("Timed out: " + name + "; main=" + $("#main").textContent.slice(0, 500));
+  };
+  const navigate = async (hash, test) => { window.location.hash = hash; await until(test, hash); };
+  const card = id => $('.votes-card[data-album-id="' + id + '"]');
+  const top = () => $$(".votes-top-item").map(item => Number(item.dataset.albumId));
+  const message = () => $(".votes-message").textContent;
+  try {
+    await until(() => !$("#app").hidden && window.eval("typeof VotesUI") === "object", "application");
+    const VotesUI = window.eval("VotesUI");
+    const link = $('.topnav a[href="#/votes"]');
+    assert.ok(link, "entrée de menu Votes");
+    assert.match(link.textContent, /Votes/);
+    assert.match(link.previousElementSibling.getAttribute("href"), /^#\/listen-later/, "Votes suit À écouter");
+
+    // (i) Le brouillon (API publique pour l'accueil) ignore un album absent de la campagne.
+    VotesUI.addToDraft(current.id, MISSING);
+    VotesUI.addToDraft(current.id, a2);
+    assert.deepEqual([...VotesUI.draft(current.id)], [MISSING, a2]);
+    assert.ok(window.localStorage.getItem("pmw.votes.draft." + current.id), "brouillon rangé par campagne");
+    await navigate("#/votes", () => card(a1) && top().length);
+    assert.deepEqual(top(), [a2], "l'album absent du brouillon est ignoré");
+    assert.match($(".votes-top-item").textContent, /3 points/);
+    assert.match($(".votes-top h2").textContent, /Mon top 3/);
+    console.log("OK menu, brouillon filtré");
+
+    // (e) Un titre venu de l'admin reste du texte.
+    assert.equal($(".votes-head h1").textContent, "Top <b>x</b>");
+    assert.equal($(".votes-head h1 b"), null);
+    // (g) Résultats « à la clôture » : le serveur répond « pas encore ».
+    await until(() => $(".votes-results-hidden"), "résultats masqués");
+    assert.match($(".votes-results-hidden").textContent, /clôture/);
+    console.log("OK titre en texte, résultats masqués");
+
+    // (a) + (j) : ajout, retrait, sans redessiner la page.
+    const heading = $(".votes-head h1"), grid = $(".votes-grid"), firstCard = card(a1), results = $(".votes-results");
+    card(a1).click();
+    assert.deepEqual(top(), [a2, a1]);
+    assert.match($$(".votes-top-item")[1].textContent, /2 points/);
+    assert.ok(card(a1).classList.contains("picked"));
+    card(a2).click();
+    assert.deepEqual(top(), [a1], "un clic sur un album classé le retire");
+    card(a3).click();
+    $('.votes-top-item[data-album-id="' + a3 + '"] .votes-top-entry').click();
+    assert.deepEqual(top(), [a1], "un clic dans le top le retire aussi");
+    assert.equal($(".votes-head h1"), heading, "le titre n'est pas redessiné");
+    assert.equal($(".votes-grid"), grid);
+    assert.equal(card(a1), firstCard, "les cartes restent en place");
+    assert.equal($(".votes-results"), results);
+    console.log("OK ajout et retrait sans redessiner la page");
+
+    // (b) Top incomplet : refus côté page, aucun appel réseau.
+    const before = posts.length;
+    $(".votes-validate").click();
+    await delay(50);
+    assert.equal(message(), "Il manque 2 albums pour compléter ton top 3");
+    assert.equal(posts.length, before, "aucun appel réseau");
+    card(a2).click();
+    $(".votes-validate").click();
+    await delay(50);
+    assert.equal(message(), "Il manque 1 album pour compléter ton top 3");
+    assert.equal(posts.length, before);
+    card(a3).click();
+    card(EXTRA).click();
+    assert.match(message(), /complet/, "au-delà de N : top complet");
+    assert.deepEqual(top(), [a1, a2, a3]);
+    console.log("OK top incomplet refusé sans réseau, top complet");
+
+    // (c) Validation complète : albumIds dans l'ordre.
+    $(".votes-validate").click();
+    await until(() => /enregistré/.test(message()), "vote enregistré");
+    const sent = posts.filter(call => call.url === "/api/votes/ballot");
+    assert.equal(sent.length, 1);
+    assert.deepEqual(sent[0].body, {campaignId: current.id, albumIds: [a1, a2, a3]});
+    assert.deepEqual([...VotesUI.draft(current.id)], [], "le brouillon est vidé après le vote");
+    console.log("OK validation dans l'ordre");
+
+    // (d) Un vote enregistré ailleurs pré-remplit le top, même avec un brouillon local.
+    extraAlbum = false;
+    await bob.post("/api/votes/ballot", {campaignId: current.id, albumIds: [a3, a2, a1]});
+    VotesUI.addToDraft(current.id, a1);
+    await navigate("#/versions", () => !$(".votes-grid"));
+    await navigate("#/votes", () => top().length === 3);
+    assert.deepEqual(top(), [a3, a2, a1]);
+    console.log("OK vote enregistré pré-rempli");
+
+    // (h) Éditions : 20 par page, puis la suite au bouton.
+    await until(() => $(".votes-editions select") && $$(".votes-editions option").length > 1, "éditions");
+    const editionCount = () => $$(".votes-editions option[value]").filter(option => option.value).length;
+    assert.equal(editionCount(), 20);
+    const more = $(".votes-editions-more");
+    assert.equal(more.hidden, false);
+    more.click();
+    await until(() => editionCount() === 22, "page suivante des éditions");
+    assert.equal(more.hidden, true);
+    assert.equal($(".votes-editions select").value, String(current.id), "l'édition affichée est choisie");
+    const select = $(".votes-editions select");
+    select.value = String(past.id);
+    select.dispatchEvent(new window.Event("change"));
+    await until(() => window.location.hash === "#/votes/" + past.id && $(".votes-standing"), "édition passée");
+    console.log("OK éditions paginées");
+
+    // (f) Campagne close : barres, points, détail par rang.
+    assert.equal($(".votes-head h1").textContent, "Top 2025");
+    assert.equal($(".votes-grid"), null, "plus de vote après la clôture");
+    assert.equal($(".votes-validate"), null);
+    const rows = $$(".votes-standing");
+    assert.equal(rows.length, 3);
+    assert.match(rows[0].textContent, /Arrival/);
+    assert.match(rows[0].textContent, /6 points/);
+    assert.equal(rows[0].querySelector(".votes-bar-fill").style.width, "100%");
+    assert.equal(rows[1].querySelector(".votes-bar-fill").style.width, "50%");
+    assert.match($(".votes-voters").textContent, /2 votants/);
+    const details = rows[0].querySelector(".votes-standing-details");
+    assert.equal(details.hidden, true);
+    rows[0].querySelector(".votes-standing-toggle").click();
+    assert.equal(details.hidden, false);
+    assert.match(details.textContent, /n°1 : 2 votes/);
+    assert.match(details.textContent, /n°2 : 0 vote/);
+    assert.equal($$(".votes-standing")[0], rows[0], "le dépliage ne redessine pas le classement");
+    console.log("OK résultats : barres, points, détail");
+
+    // Erreur du serveur avec paramètres, et l'écran admin absent ne casse pas la page.
+    assert.equal(window.eval('App.errorText(new ApiError(400, "votes.not_enough_albums", {count: 5}))'),
+      "Il faut au moins 5 albums en lice");
+    await navigate("#/votes/admin", () => $(".votes-head h1") && $(".votes-head h1").textContent === "Top <b>x</b>");
+    await alice.post("/api/votes/admin/close", {id: current.id});
+    $(".votes-validate").click();
+    await until(() => /pas ouvert/.test(message()), "vote refusé après la clôture");
+    assert.deepEqual(errors, []);
+    console.log("OK erreurs du serveur");
+  } finally {
+    window.close();
+    agent.destroy();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });

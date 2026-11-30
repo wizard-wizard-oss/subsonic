@@ -22,6 +22,7 @@ const ICONS = {
   shuffle: "M4 7h3.5l7 10H20M4 17h3.5l2.3-3.3M14.5 7H20M17 4l3 3-3 3M17 14l3 3-3 3",
   plus: "M12 5v14M5 12h14",
   bookmark: "M6 3h12v18l-6-4-6 4z",
+  trophy: "M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 21h8M9 18h6",
   heart: "M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5C19 15.6 12 20 12 20z",
   chat: "M4 5h16v11H9l-5 4z",
   volume: "M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11",

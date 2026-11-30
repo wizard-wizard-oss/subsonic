@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from .entities import Ballot, Campaign, CampaignAlbum, limits_api
-from .rules import Standing
+from .rules import Standing, points
 
 
 def api_or_none(entity):
@@ -11,7 +11,8 @@ def api_or_none(entity):
 
 @dataclass(frozen=True)
 class CampaignView:
-    """Page de vote : campagne (None s'il n'y en a aucune), état effectif, albums en lice, vote de la personne."""
+    """Page de vote : campagne (None s'il n'y en a aucune), état effectif, albums en lice, vote de la personne.
+    `rankPoints` : points de chaque rang (barème du serveur), pour que la page ne le recalcule pas."""
     campaign: Campaign | None
     status: str | None = None
     albums: tuple = ()
@@ -21,7 +22,11 @@ class CampaignView:
     def to_api(self):
         return dict(campaign=api_or_none(self.campaign), status=self.status,
                     albums=[album.to_api() for album in self.albums], ballot=api_or_none(self.ballot),
-                    voters=self.voters, limits=limits_api())
+                    voters=self.voters, rankPoints=self.rank_points(), limits=limits_api())
+
+    def rank_points(self):
+        size = self.campaign.top_size if self.campaign else 0
+        return [points(size, rank) for rank in range(1, size + 1)]
 
 
 @dataclass(frozen=True)

@@ -79,6 +79,7 @@ class DesktopNavigation {
     this.remember(later, ["href"]);
     later.href = "#/listen-later/bookmarks";
     this.label(later, "nav.listen_later", "bookmark");
+    this.label(link("#/votes"), "nav.votes", "trophy");
     this.label(this.news, "nav.webzines", "radio");
     this.releases = App.el("a", {href: "#/news/releases"}, App.icon("disc", 18),
       App.el("span", {"data-t": "nav.releases", text: App.t("nav.releases")}));

@@ -39,6 +39,7 @@ class AlbumVotesHttpTest(WebAppTestCase):
         view = self.bob.get("/api/votes/campaign").json()
         self.assertEqual((view["campaign"]["id"], view["status"], len(view["albums"]), view["ballot"]),
                          (campaign, "open", 3, None))
+        self.assertEqual(view["rankPoints"], [3, 2, 1])   # barème du serveur, jamais recalculé par la page
         self.assertEqual(self.bob.get("/api/votes/campaign?id=%d" % campaign).json()["campaign"]["id"], campaign)
         home = self.bob.get("/api/home/votes").json()
         self.assertEqual((home["kind"], len(home["candidates"])), ("vote", 3))
@@ -96,7 +97,8 @@ class AlbumVotesHttpTest(WebAppTestCase):
         self.assertEqual(refused.json()["error"], "votes.ballot_incomplete")
 
     def test_no_campaign_gives_an_empty_view(self):
-        self.assertIsNone(self.bob.get("/api/votes/campaign").json()["campaign"])
+        view = self.bob.get("/api/votes/campaign").json()
+        self.assertEqual((view["campaign"], view["rankPoints"]), (None, []))
         self.assertEqual(self.bob.get("/api/home/votes").json()["kind"], "none")
 
     def test_unauthenticated_gets_401(self):
