@@ -61,6 +61,15 @@ def _date(text):
         return 0
 
 
+def _publication_date(item):
+    """La publication prime ; la modification ne sert qu'en l'absence de date lisible."""
+    for name in ("pubDate", "published", "date", "updated"):
+        seconds = _date(_text(item, name))
+        if seconds:
+            return seconds
+    return 0
+
+
 # « Cet article … est apparu en premier sur Mowno. » / « The post … appeared first on … » : rien à montrer
 BOILERPLATE = re.compile(r"^(cet article .* est apparu en premier sur|the post .* appeared first on)", re.I)
 
@@ -105,7 +114,7 @@ def parse_articles(data):
         if title and link:
             articles.append({"title": title, "link": link,
                              "summary": _summary(item), "image": article_image(item, link),
-                             "date": _date(_text(item, "pubDate", "published", "updated", "date"))})
+                             "date": _publication_date(item)})
         if len(articles) >= MAX_ARTICLES_READ:
             break
     return {"title": plain_text(_text(channel, "title"), 120), "site": _web_address(_link(channel)),

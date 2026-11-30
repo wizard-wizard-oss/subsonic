@@ -1,5 +1,16 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Sources RSS publiées réintégrées au dépôt (30/11/2026)
+
+Le correctif RSS 1.31.1, déjà conservé dans la production 1.32, rejoint le dépôt avec ses tests et ses notes.
+Les 355 fichiers applicatifs correspondent à l’instantané livré ; aucune nouvelle publication ou migration.
+L’entrée 1.31.1 déjà présente dans le journal est conservée. Les régressions sont reproduites sur main avant
+intégration : priorité de publication, réparation des dates et ajout d’un flux dans « Tout ».
+Validation : 45 tests Python ciblés et le parcours RSS passent, puis la suite complète Docker est verte :
+1 145 tests Python et 28 parcours jsdom. Le jeu de données HTTP des sorties, devenu invalide au changement
+de semaine, a été corrigé séparément par la PR 19 (1 140 tests Python et 28 parcours jsdom verts).
+La PR 18 conserve les 17 aperçus locaux de `work/` en les excluant du versionnement.
+
 ## Sélections renouvelables et paginées · 1.32 publiée et vérifiée (29/11/2026)
 
 Les quatre rangées personnelles poursuivent leurs candidats au défilement, avec une pagination commune aux
@@ -25,6 +36,28 @@ respectivement sept et onze nouveaux albums, sans doublons. La sélection autour
 puis s’épuise ; les autres rangées poursuivent leurs candidats. Aucun état musical réel modifié par les contrôles.
 Détails : `docs/features/accueil-personnel.md`.
 
+
+## Tri chronologique des webzines 1.31.1 publié et vérifié (29/11/2026)
+
+Retour utilisateur : les articles des nouveaux flux apparaissent en bloc au-dessus des anciens.
+Le SQL trie déjà toutes les sources ensemble ; la lecture XML choisissait cependant la première balise
+de date rencontrée, même une modification placée avant la publication. La priorité de publication est
+désormais explicite et les relectures corrigent les dates des articles connus sans recréer les lignes.
+Les nouveaux articles sans date sont placés en dernier au lieu de recevoir la date d'import.
+L'ajout garde le fil « Tout », actualise les sources et les pages chargées sur place et conserve le formulaire.
+Tests Python et jsdom écrits et vus en échec avant le code. Aucune migration ni nouveau fournisseur.
+Validation : 34 tests ciblés RSS/images/versions et neuf contrôles d'architecture passent ; parcours
+jsdom des cartes presse et parcours complet de la page web verts. Avant publication : 1 133 tests Python
+exécutés dans Docker, dont 1 132 passent au premier lancement ; le seul échec concerne `compose.yaml`
+absent du conteneur de test. Le montage du fichier en lecture seule corrige cet environnement et le test
+concerné repasse isolément. Les 28 parcours jsdom passent. Cette publication initiale avait précédé la PR.
+Publication limitée aux cinq fichiers applicatifs RSS depuis un instantané isolé ; les 353 fichiers de la 1.31
+ont été contrôlés avant bascule. HTTPS 1.31.1, 91 scripts/styles et les 353 fichiers du conteneur conformes ;
+conteneur sain, configuration inchangée, schéma 33 intègre et clés étrangères valides. La première page contient
+40 articles issus de quatre sources. Image `4344ac37129a`, sauvegarde et image de retour arrière
+`pre-1.31.1-20261128T233441Z` ; rotation appliquée, quatre sauvegardes conservées.
+Les articles sortis de leur flux ne peuvent pas être redatés automatiquement.
+Voir `docs/features/actualite.md`.
 
 ## Portraits persistants 1.31 publiés et vérifiés (28/11/2026)
 

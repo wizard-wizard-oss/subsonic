@@ -59,19 +59,21 @@ class NewsRepository:
 
     # ---------- articles ----------
     def add_articles(self, feed_id, articles):
-        """Garde les articles pas encore connus (même lien dans le même flux : déjà là). Renvoie le nombre d'ajouts."""
+        """Ajoute les liens inconnus et actualise dates/images connues. Renvoie le nombre de nouveaux articles."""
         added = 0
         with self.db.transaction() as conn:
             for a in articles:
                 cursor = conn.execute(
                     "INSERT OR IGNORE INTO news_articles (feed_id, link, title, summary, published_at, words, image_url) "
                     "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (feed_id, a["link"], a["title"], a["summary"], int(a["date"] or self.clock()),
+                    (feed_id, a["link"], a["title"], a["summary"], int(a["date"]),
                      normalize(a["title"]), a.get("image", "")))
                 added += cursor.rowcount
-                if not cursor.rowcount and a.get("image"):
-                    conn.execute("UPDATE news_articles SET image_url = ? WHERE feed_id = ? AND link = ?",
-                                 (a["image"], feed_id, a["link"]))
+                if not cursor.rowcount:
+                    conn.execute(
+                        "UPDATE news_articles SET published_at = COALESCE(NULLIF(?, 0), published_at), "
+                        "image_url = COALESCE(NULLIF(?, ''), image_url) WHERE feed_id = ? AND link = ?",
+                        (int(a["date"]), a.get("image", ""), feed_id, a["link"]))
         return added
 
     def article(self, article_id):

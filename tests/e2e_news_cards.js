@@ -19,7 +19,7 @@ w.read = async url => {
 w.write = async (url, data) => { shown = data.shown; return {}; };
 load("core"); load("icons");
 run(`const Views={}; App.texts={"news.title":"Actualités","news.more":"Afficher plus","news.read":"Lire l’article",
-  "news.image_missing":"{source}","news.empty":"Aucun article","artist.press":"Dans la presse"};
+  "news.image_missing":"{source}","news.date_unknown":"Date inconnue","news.empty":"Aucun article","artist.press":"Dans la presse"};
   App.api.get=window.read; App.api.post=window.write; App.music={navigate(){window.navigated();}};`);
 w.navigated = () => { navigate++; };
 load("news");
@@ -50,6 +50,35 @@ const tick = () => new Promise(resolve => setTimeout(resolve, 0));
   filter.click(); await tick(); await tick();
   await run('News.pressSection(document.querySelector(".press"), "Artist", {})');
   assert.ok(d.querySelector(".press .news-article img"));
+  // Ajouter un flux reste dans « Tout » et recharge les pages par date, sans grouper par source.
+  const oldHeading = d.querySelector('main h1'), management = d.querySelector('.news-management');
+  management.open = true;
+  const oldInput = d.querySelector('.news-address');
+  const dated = (id, feedId, publishedAt) => ({...article(id), feedId, publishedAt});
+  const pages = [
+    {articles: [dated(10, 1, 300), dated(20, 2, 200)], more: true},
+    {articles: [dated(11, 1, 100), dated(21, 2, 0)], more: false}
+  ];
+  const requests = [];
+  w.read = async (url, params) => {
+    if (url === '/api/news/feeds') return {feeds: [1, 2].map(id => ({id, title: 'Journal ' + id, shown: true, articles: 2}))};
+    requests.push(params);
+    return pages[params.beforeId ? 1 : 0];
+  };
+  w.write = async () => ({feed: {id: 2, title: 'Journal 2'}});
+  run('App.api.get=window.read; App.api.post=window.write; App.toast=()=>{}');
+  oldInput.value = 'https://journal2.example/feed';
+  d.querySelector('.news-add').dispatchEvent(new w.Event('submit', {bubbles: true, cancelable: true}));
+  await tick(); await tick();
+  assert.equal(w.location.hash, '#/news', 'ajouter un flux garde le fil commun');
+  assert.deepEqual([...d.querySelectorAll('main .news-article')].map(row => row.dataset.id), ['10', '20', '11', '21']);
+  assert.equal(d.querySelector('main h1'), oldHeading);
+  assert.equal(d.querySelector('.news-address'), oldInput);
+  assert.equal(management.open, true);
+  assert.equal(d.querySelectorAll('.news-feed').length, 3);
+  assert.equal(requests[1].beforeId, 20, 'les pages sont rechargées avec le nouveau curseur');
+  assert.ok(requests.every(params => !params.feed), 'pas de filtre sur le seul flux ajouté');
+  assert.ok(d.querySelector('[data-id="21"] .news-meta').textContent.includes('Date inconnue'));
   console.log("OK presse : images, repli, texte sûr, pagination et mise à jour locale");
   w.close();
 })().catch(error => { console.error(error); w.close(); process.exitCode = 1; });
