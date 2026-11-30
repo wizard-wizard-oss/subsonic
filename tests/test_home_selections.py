@@ -62,6 +62,39 @@ class HomeSelectionsTest(unittest.TestCase):
         result = self.selections.build(None)
         self.assertEqual([row.kind for row in result.rows], ['history', 'style'])
 
+    def compilation(self, order):
+        """Titres d'une compilation : artistes différents, style présent sur une partie seulement."""
+        tracks = [('t1', 'Betty Willis', ''), ('t2', 'Meg Myles', 'Soul and R&B'), ('t3', 'Jo Armstead', ''),
+                  ('t4', 'Ann Cole', 'Soul and R&B')]
+        return [TasteSignal(Seed(tracks[i][0], 'Song', '', tracks[i][1], 'comp', 'Northern Girls', tracks[i][2], ''),
+                            'history') for i in order]
+
+    def test_a_compilation_listened_track_by_track_gives_one_stable_album_start(self):
+        self.catalog.album = lambda user, identity: Album(identity, 'Northern Girls', 'Various', 'various')
+        older = TasteSignal(seed('vaniel', 'Coldwave/Post-Punk', 'Ventre De Biche'), 'history')
+        plans = [self.selections.build(None) for self.signals in
+                 (self.compilation([0, 1, 2, 3]) + [older], self.compilation([2, 0, 3, 1]) + [older])]
+        for plan in plans:
+            first = plan.rows[0].seed
+            self.assertEqual((first.album_id, first.genre, first.artist, first.artist_id),
+                             ('comp', 'Soul and R&B', 'Various', ''))
+            self.assertEqual(plan.rows[1].seed.album_id, 'album-vaniel')
+        self.assertEqual(plans[0].rows, plans[1].rows, "l'ordre des titres écoutés ne change plus les rangées")
+
+    def test_a_start_without_any_album_is_replaced_by_the_next_listened_album(self):
+        self.signals = [TasteSignal(seed('empty', 'Soul'), 'history'), TasteSignal(seed('rap', 'Hip Hop'), 'history'),
+                        TasteSignal(seed('black', 'Black Metal'), 'history')]
+        related = self.related
+        self.catalog.related = lambda user, source, excluded, rotation="": (
+            AlbumPage() if source.id == 'empty' else related(user, source, excluded, rotation))
+        rows = [row for row in self.selections.build(None).rows if row.kind == 'history']
+        self.assertEqual([row.seed.id for row in rows], ['rap', 'black'])
+
+    def test_a_start_without_a_known_style_does_not_block_a_second_one(self):
+        self.signals = [TasteSignal(seed('unknown', ''), 'history'), TasteSignal(seed('rap', 'Hip Hop'), 'history')]
+        rows = [row for row in self.selections.build(None).rows if row.kind == 'history']
+        self.assertEqual([row.seed.id for row in rows], ['unknown', 'rap'])
+
     def test_no_evidence_produces_no_personal_selection(self):
         result = self.selections.build(None)
         self.assertEqual((result.basis, result.seed, result.rows), ('newest', None, ()))
@@ -131,3 +164,27 @@ class CachedHomeSelectionsTest(unittest.TestCase):
         self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
         self.selections.forget(self.user)
         self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
+
+    def test_refresh_after_a_listen_rebuilds_the_plan_before_the_next_visit(self):
+        self.selections.build(self.user)
+        self.signals = [TasteSignal(seed('mgla', 'Black Metal'), 'history', 5)]
+        self.selections.refresh(self.user)
+        self.assertEqual(len(self.tasks), 1)
+        self.tasks.pop()()
+        self.assertEqual(self.selections.build(self.user).seed.id, 'mgla')
+        self.assertEqual(self.tasks, [], "le plan déjà reconstruit est servi sans nouveau calcul")
+
+    def test_plan_built_while_subsonic_failed_is_served_once_then_rebuilt(self):
+        broken = [True]
+        related = self.related
+
+        def flaky(user, source, excluded, rotation=""):
+            return AlbumPage(complete=False) if broken[0] else related(user, source, excluded, rotation)
+        self.catalog.related = flaky
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['style'])
+        broken[0] = False
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['style'])
+        self.assertEqual(len(self.tasks), 1, "un plan incomplet est refait dès la visite suivante")
+        self.tasks.pop()()
+        self.assertEqual([row.kind for row in self.selections.build(self.user).rows], ['history', 'style'])
+        self.assertEqual(self.tasks, [])

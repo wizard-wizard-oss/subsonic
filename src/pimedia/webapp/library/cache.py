@@ -48,6 +48,7 @@ class RefreshingCache:
     def __init__(self, fresh, keep, clock=time.time, background=_in_background, limit=2000):
         self.fresh, self.keep, self.clock, self.background, self.limit = fresh, keep, clock, background, limit
         self._items, self._loading, self._refreshing, self._generations = {}, {}, set(), {}
+        self._requested = {}                        # clé -> dernier calcul demandé pendant un recalcul en cours
         self._lock = threading.Lock()
 
     def get(self, key, compute, current=None):
@@ -60,9 +61,14 @@ class RefreshingCache:
             self._refresh_later(key, compute)
         return hit[1]
 
+    def refresh(self, key, compute):
+        """Recalcule en arrière-plan même une valeur fraîche (ex. après une écoute) ; la valeur gardée reste servie."""
+        self._refresh_later(key, compute)
+
     def forget(self, key):
         with self._lock:
             self._items.pop(key, None)
+            self._requested.pop(key, None)          # un recalcul demandé avant l'oubli ne vaut plus
             self._generations[key] = self._generations.get(key, 0) + 1
 
     def _load(self, key, compute):
@@ -79,21 +85,26 @@ class RefreshingCache:
             return value
 
     def _refresh_later(self, key, compute):
+        """Un seul recalcul à la fois par clé ; une demande arrivée pendant ce recalcul est relancée juste après."""
         with self._lock:
+            self._requested[key] = compute
             if key in self._refreshing:
                 return
             self._refreshing.add(key)
-            generation = self._generations.get(key, 0)
+        self.background(lambda: self._run_refreshes(key))
 
-        def refresh():
+    def _run_refreshes(self, key):
+        while True:
+            with self._lock:
+                compute = self._requested.pop(key, None)
+                if compute is None:
+                    self._refreshing.discard(key)
+                    return
+                generation = self._generations.get(key, 0)
             try:
                 self._store(key, compute(), generation)
             except Exception:                       # la valeur périmée reste servie ; un prochain appel réessaiera
                 pass
-            finally:
-                with self._lock:
-                    self._refreshing.discard(key)
-        self.background(refresh)
 
     def _generation(self, key):
         with self._lock:

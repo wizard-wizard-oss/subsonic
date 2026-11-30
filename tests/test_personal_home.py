@@ -90,6 +90,26 @@ class PersonalHomeTest(unittest.TestCase):
         self.assertEqual(self.db.one("SELECT COUNT(*) FROM listening_history")[0], 3)
         self.assertEqual(len(self.history.page(self.alice).entries), 1)
 
+    def test_a_whole_album_listened_does_not_hide_the_older_albums(self):
+        from pimedia.webapp.personal_home.entities import PAGE_SIZE
+        self.record(identity="s2", token="f")
+        for index in range(PAGE_SIZE + 3):           # plus de titres d'un même album qu'une page d'historique
+            identity = "track%d" % index
+            self.songs[identity] = Seed(identity, "Track", "ar1", "Artist", "a1", "Album", "Rock", "c1")
+            self.history.record(self.alice, identity, "%032x" % (index + 1))
+        page = self.home.page(self.alice)
+        self.assertEqual([album.id for album in page.recent], ["a1", "a2"])
+        self.assertIsNone(page.next_before)
+
+    def test_a_recorded_listen_is_announced_to_the_listeners(self):
+        heard = []
+        self.history.on_record(heard.append)
+        self.record()
+        self.assertEqual(heard, [self.alice])
+        with self.assertRaises(ValueError):
+            self.history.record(self.alice, "s1", None)
+        self.assertEqual(heard, [self.alice])
+
     def test_conflicting_request_is_rejected_without_overwriting_history(self):
         self.record()
         with self.assertRaises(ValueError):

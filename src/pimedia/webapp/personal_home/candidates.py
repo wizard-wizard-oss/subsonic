@@ -20,7 +20,7 @@ class CandidatePages:
 
     def page(self, user, cursor, excluded=(), seen_albums=(), seen_artists=()):
         selection = AlbumSelection(excluded, seen_albums, seen_artists)
-        pending, chunks = deque(cursor.sources), {}
+        pending, chunks, complete = deque(cursor.sources), {}, True
         while pending and len(selection.found) < PAGE_SIZE:
             source = pending.popleft()
             chunk = source.offset // LIBRARY_PAGE_SIZE if source.kind == 'genre' else 0
@@ -39,6 +39,7 @@ class CandidatePages:
                     pending.appendleft(source)
                     if not selection.found:
                         raise
+                    complete = False                # albums déjà trouvés gardés, la suite a échoué
                     break
             batch = chunks[key]
             index = source.offset % LIBRARY_PAGE_SIZE if source.kind == 'genre' else source.offset
@@ -51,7 +52,7 @@ class CandidatePages:
                 else:
                     pending.append(following)
         following = SelectionCursor(cursor.mode, tuple(pending), cursor.rotation) if pending else None
-        return AlbumPage(tuple(selection.found), following)
+        return AlbumPage(tuple(selection.found), following, complete)
 
     @staticmethod
     def _following(source, batch, index):

@@ -9,12 +9,20 @@ from .entities import HistoryPage, PAGE_SIZE, PROFILE_DAYS, PROFILE_SIZE
 class ListeningHistory:
     def __init__(self, repository, targets, clock=time.time):
         self.repository, self.targets, self.clock = repository, targets, clock
+        self._listeners = []
+
+    def on_record(self, listener):
+        """listener(user) après chaque écoute enregistrée (ex. rangées de l'accueil à reconstruire)."""
+        self._listeners.append(listener)
 
     def record(self, user, song_id, request_id):
         if not is_request_id(request_id):
             raise ValueError("request id")
         target = self.targets.resolve(user, "song", "subsonic", song_id)
-        return self.repository.add(user.id, target, request_id, int(self.clock()))
+        entry = self.repository.add(user.id, target, request_id, int(self.clock()))
+        for listener in self._listeners:
+            listener(user)
+        return entry
 
     def page(self, user, before=None):
         if before is not None:

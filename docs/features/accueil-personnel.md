@@ -121,7 +121,25 @@ Les quatre rangées elles-mêmes coûtaient environ 0,35 s chacune ; les albums 
 
 - Les albums récents (`/api/home/personal`) ne calculent plus les rangées : ils s’affichent aussitôt, et
   `GET /api/home/selections` arrive à part, rangées placées sous « Écoutés récemment ».
-- Signaux (`HomeSources`) et plan des rangées (`HomeSelections`) sont gardés par compte dans un `RefreshingCache`
+- 1.37.2 : les écoutes sont relues à chaque visite (base locale ; titres gardés un jour par `HomeCatalog.songs`,
+  `SONG_SECONDS`) ; seuls favoris et envois restent gardés. Chaque écoute enregistrée (`ListeningHistory.on_record`)
+  fait reconstruire le plan en arrière-plan (`HomeSelections.refresh`, ~0,6 s en prod) : au retour sur l’accueil, les
+  rangées partent déjà de ce qui vient d’être écouté. En 1.37.1, une écoute n’y comptait qu’après dix minutes.
+- 1.37.5 : départs par album (`personal_home/starts.py`) : les titres d’un même album sont regroupés, l’album prend
+  le style le plus écouté de ses titres ; plusieurs artistes = compilation, sans artistes proches, titrée avec l’artiste
+  de l’album (`HomeSelections._named`). Un départ qui ne donne rien laisse la place à l’album suivant (au plus
+  `SEED_ATTEMPTS` lectures). Une rangée dont le style exact est épuisé avant `PAGE_SIZE` albums se complète avec les
+  autres styles de la famille (`HomeCatalog._completed_by_family`), sans répéter un artiste. Cas réel : compilation
+  « Northern Girls », titres en partie sans style ni artiste reconnu : rangée vide ou de 3 albums, changeant à chaque
+  titre, devenue une rangée stable de 14 albums.
+- 1.37.4 : « Écoutés récemment » lit les pages d’historique suivantes (au plus `RECENT_HISTORY_PAGES`, 8 × 12
+  titres) jusqu’à douze albums différents ; avant, douze titres d’un même album remplissaient la page et la rangée
+  n’affichait que lui.
+- 1.37.3 : une lecture Subsonic ratée pendant le calcul (artistes proches, genres, pages d’un style) marque la page
+  `AlbumPage.complete = False` et le plan `SelectionPlan.complete = False`. Un plan incomplet est servi une fois puis
+  refait en arrière-plan dès la visite suivante, au lieu de rester dix minutes sans ses rangées (vu en prod juste après
+  le déploiement de la 1.37.2, Subsonic saturé). Une rangée vide faute d’albums proches n’est pas un échec.
+- Favoris et envois (`HomeSources`) et plan des rangées (`HomeSelections`) sont gardés par compte dans un `RefreshingCache`
   (`library/cache.py`) : frais 10 minutes (`TASTE_SECONDS`), puis servis tels quels pendant leur recalcul en
   arrière-plan, jusqu’à une semaine (`TASTE_KEEP_SECONDS`). Un seul calcul à la fois par compte : l’accueil et les
   compilations partagent les mêmes signaux. Le plan est reconstruit dès que les signaux ou le jour de rotation changent.

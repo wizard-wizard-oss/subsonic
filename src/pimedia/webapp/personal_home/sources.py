@@ -9,8 +9,9 @@ UNAVAILABLE = (SubsonicError, SubsonicUnreachable)
 
 
 class HomeSources:
-    """Signaux d'un compte. Avec un cache (RefreshingCache), ils sont gardés par compte et partagés par les sélections
-    et les compilations ; `forget` les fait relire, par exemple après un changement de favori sur le site."""
+    """Signaux d'un compte. Les écoutes sont relues à chaque fois (base locale, titres gardés par le catalogue) : une
+    écoute compte tout de suite. Favoris et envois, lents à lire dans Subsonic, sont gardés par compte avec un cache
+    (RefreshingCache), partagés par les sélections et les compilations ; `forget` les fait relire (favori changé)."""
 
     def __init__(self, history, catalog, favorites, uploads, attribution, library, cache=None):
         self.history, self.catalog, self.favorites = history, catalog, favorites
@@ -18,25 +19,28 @@ class HomeSources:
         self.cache = cache
 
     def signals(self, user):
-        if self.cache is None:
-            return self._read(user)
-        return self.cache.get(("signals", user.id), lambda: self._read(user))
+        with ThreadPoolExecutor(2) as pool:
+            library = pool.submit(self._library_signals, user)
+            signals = self._history(user)
+            if not signals and (current := self.catalog.current(user)):
+                signals.append(TasteSignal(current, "queue"))
+            return tuple(signals) + library.result()
 
     def forget(self, user):
         if self.cache is not None:
-            self.cache.forget(("signals", user.id))
+            self.cache.forget(("library", user.id))
 
-    def _read(self, user):
-        """Les trois sources sont indépendantes : elles sont lues en même temps."""
-        with ThreadPoolExecutor(3) as pool:
-            history, favorites, uploads = (pool.submit(read, user) for read in
-                                           (self._history, self._favorites, self._uploads))
-            signals = history.result()
-            if not signals and (current := self.catalog.current(user)):
-                signals.append(TasteSignal(current, "queue"))
-            signals.extend(TasteSignal(seed, "favorites") for seed in favorites.result())
-            signals.extend(TasteSignal(seed, "uploads") for seed in uploads.result())
-        return tuple(signals)
+    def _library_signals(self, user):
+        if self.cache is None:
+            return self._read_library(user)
+        return self.cache.get(("library", user.id), lambda: self._read_library(user))
+
+    def _read_library(self, user):
+        """Favoris et envois sont indépendants : ils sont lus en même temps."""
+        with ThreadPoolExecutor(2) as pool:
+            favorites, uploads = pool.submit(self._favorites, user), pool.submit(self._uploads, user)
+            return (tuple(TasteSignal(seed, "favorites") for seed in favorites.result())
+                    + tuple(TasteSignal(seed, "uploads") for seed in uploads.result()))
 
     def _history(self, user):
         entries = self.history.signals(user)

@@ -72,8 +72,10 @@ class CachedHomeSourcesTest(unittest.TestCase):
         def page(user, index):
             self.reads += 1
             return empty
-        history = SimpleNamespace(signals=lambda user: ())
-        catalog = SimpleNamespace(current=lambda user: None)
+        self.history_rows = ()
+        history = SimpleNamespace(signals=lambda user: self.history_rows)
+        catalog = SimpleNamespace(current=lambda user: None, song=lambda user, identity: Seed(
+            identity, 'Song', 'artist', 'Artist', 'album-' + identity, 'Album', 'Rock', ''))
         favorites = SimpleNamespace(page=page, folders=None)
         uploads = SimpleNamespace(library_key='library', history=SimpleNamespace(user_origins=lambda *args: ()))
         self.sources = HomeSources(history, catalog, favorites, uploads, None, None,
@@ -102,3 +104,10 @@ class CachedHomeSourcesTest(unittest.TestCase):
         self.sources.favorites.page = lambda user, index: met(empty)
         self.sources.uploads.history.user_origins = lambda *args, **kwargs: met(())
         self.assertEqual(self.sources.signals(SimpleNamespace(id=4)), ())
+
+    def test_a_new_listen_is_used_at_once_while_favorites_stay_kept(self):
+        user = SimpleNamespace(id=2)
+        self.assertEqual(self.sources.signals(user), ())
+        self.history_rows = (ListeningSignal('new', 1),)
+        self.assertEqual([signal.seed.id for signal in self.sources.signals(user)], ['new'])
+        self.assertEqual(self.reads, 1)

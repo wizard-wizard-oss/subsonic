@@ -15,6 +15,32 @@
     - "Sur l'accueil, une rangée vous invite à voter tant que la campagne est ouverte, puis vous montre l'album gagnant après la clôture."
     - "Les administrateurs créent la campagne de l'année eux-mêmes, choisissent les albums en lice, ouvrent et clôturent le vote depuis la page « Votes »."
 
+- version: "1.37.5"
+  date: 2026-11-30
+  title: "« Parce que vous avez écouté… » part de l’album, pas du titre"
+  changes:
+    - "Les rangées « Parce que vous avez écouté… » partent de l’album écouté et non plus du dernier titre : elles ne changent plus à chaque morceau d’une compilation, qui est présentée sous son artiste d’album."
+    - "Quand un album écouté ne donne aucune suggestion (titres sans style, artiste inconnu), l’accueil passe à l’album écouté suivant au lieu de laisser la rangée disparaître."
+    - "Quand le style exact d’un album compte peu d’albums, la rangée se complète avec les styles voisins de la même famille (par exemple les autres styles soul)."
+
+- version: "1.37.4"
+  date: 2026-11-30
+  title: "Vos anciennes écoutes restent visibles"
+  changes:
+    - "Après avoir écouté un album entier, « Écoutés récemment par vous » ne montrait plus que lui : les albums écoutés avant n’apparaissaient qu’en cliquant sur la flèche. La rangée affiche maintenant jusqu’à douze albums différents d’un coup."
+
+- version: "1.37.3"
+  date: 2026-11-30
+  title: "Plus de rangées manquantes sur l’accueil"
+  changes:
+    - "Quand la bibliothèque est très occupée (juste après une mise à jour du site, par exemple), une rangée « Parce que vous avez écouté… » pouvait manquer pendant dix minutes. Elle revient maintenant dès l’ouverture suivante de l’accueil."
+
+- version: "1.37.2"
+  date: 2026-11-30
+  title: "L’accueil suit ce que vous venez d’écouter"
+  changes:
+    - "Les rangées « Parce que vous avez écouté… » et vos sélections par style tiennent compte d’une écoute dès votre retour sur l’accueil, sans attendre dix minutes."
+
 - version: "1.37.1"
   date: 2026-11-30
   title: "Un accueil plus rapide"

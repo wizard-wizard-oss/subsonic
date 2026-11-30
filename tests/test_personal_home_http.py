@@ -58,9 +58,22 @@ class PersonalHomeHttpTest(WebAppTestCase):
 
     def test_tag_writes_forget_the_kept_folder_identities(self):
         self.app.folders.identities.get(("tagged-song", "alice", "10"), lambda: {"albumId": "old"})
+        self.app.personal_home.catalog.songs.get(("song", 1, "s1"), lambda: "old")
         self.app._refresh_tags()
+        self.assertEqual(self.app.personal_home.catalog.songs.get(("song", 1, "s1"), lambda: "new"), "new")
         self.assertEqual(self.app.folders.identities.get(("tagged-song", "alice", "10"), lambda: {"albumId": "new"}),
                          {"albumId": "new"})
+
+    def test_a_listen_reaches_the_kept_selections_without_waiting_for_their_expiry(self):
+        import time
+        alice = self.client("alice", "secret")
+        self.assertEqual(alice.get("/api/home/selections").json()["basis"], "newest")
+        alice.post_json("/api/listening/history", dict(id="s1", requestId="e" * 32))
+        deadline, basis = time.time() + 5, None
+        while time.time() < deadline and basis != "history":
+            basis = alice.get("/api/home/selections").json()["basis"]
+            time.sleep(0.05)
+        self.assertEqual(basis, "history")
 
     def test_invalid_reference_and_cursor_do_not_write_history(self):
         alice = self.client("alice", "secret")

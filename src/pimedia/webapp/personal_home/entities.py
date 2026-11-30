@@ -23,6 +23,10 @@ SELECTION_BODY_LIMIT = MAX_SELECTION_KEYS * (SELECTION_KEY_BYTES * 2 + 4) * 2 + 
 # Au-delà de TASTE_SECONDS, goûts et rangées gardés restent servis pendant leur recalcul en arrière-plan ;
 # plus vieux qu'une semaine, ils sont recalculés avant de répondre (le premier calcul coûte plusieurs secondes).
 TASTE_KEEP_SECONDS = 7 * 86400
+# Titres écoutés (album, artiste, style) gardés pour relire l'historique à chaque visite sans tout redemander.
+SONG_SECONDS = 86400
+# Pages d'historique lues au plus pour remplir la rangée « Écoutés récemment » d'albums différents.
+RECENT_HISTORY_PAGES = 8
 
 
 @dataclass(frozen=True)
@@ -134,8 +138,10 @@ class SelectionCursor:
 
 @dataclass(frozen=True)
 class AlbumPage:
+    """complete est faux quand une lecture Subsonic a échoué : la page vide ou courte n'est pas définitive."""
     albums: tuple = ()
     next: Optional[SelectionCursor] = None
+    complete: bool = True
 
     def to_api(self):
         from .selection import album_keys, artist_keys
@@ -165,6 +171,7 @@ class SelectionPlan:
     seed: Optional[Seed] = None
     rows: tuple = ()
     exclusions: tuple = ()
+    complete: bool = True                   # faux si une rangée a pu manquer à cause d'un échec de Subsonic
 
     def to_api(self):
         return dict(basis=self.basis, seed=self.seed.to_api() if self.seed else None,

@@ -17,5 +17,6 @@ def build(app, targets):
                           cache=RefreshingCache(TASTE_SECONDS, TASTE_KEEP_SECONDS))
     selections = HomeSelections(catalog, sources, cache=RefreshingCache(TASTE_SECONDS, TASTE_KEEP_SECONDS))
     app.favorites.on_change(lambda user: (sources.forget(user), selections.forget(user)))
+    history.on_record(selections.refresh)
     compilations = HomeCompilations(app.folders, app.artist_indexes, sources, app.config.compilations_folder)
     return history, PersonalHome(history, catalog, selections, compilations)

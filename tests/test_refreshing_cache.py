@@ -70,6 +70,21 @@ class RefreshingCacheTest(unittest.TestCase):
         self.run_background()
         self.assertEqual(self.cache.get("k", lambda: "after forget"), "after forget")
 
+    def test_refresh_recomputes_even_a_fresh_value_in_background(self):
+        self.cache.get("k", self.compute)
+        self.cache.refresh("k", self.compute)
+        self.assertEqual(self.cache.get("k", self.compute), "value 1")
+        self.run_background()
+        self.assertEqual(self.cache.get("k", self.compute), "value 2")
+
+    def test_refresh_asked_during_a_refresh_runs_again_with_the_latest_request(self):
+        self.cache.get("k", self.compute)
+        self.cache.refresh("k", lambda: "first")
+        self.cache.refresh("k", lambda: "latest")
+        self.assertEqual(len(self.tasks), 1, "un seul recalcul en cours par clé")
+        self.run_background()
+        self.assertEqual(self.cache.get("k", self.compute), "latest")
+
     def test_concurrent_first_loads_compute_only_once(self):
         started, release, results = threading.Event(), threading.Event(), []
 

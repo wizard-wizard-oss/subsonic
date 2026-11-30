@@ -25,6 +25,45 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.calls.append((genre, page))
         return dict(albums=[], hasMore=False)
 
+    def test_pages_say_when_subsonic_failed_and_not_when_there_is_simply_nothing(self):
+        from pimedia.webapp.subsonic import SubsonicUnreachable
+
+        def down(*args):
+            raise SubsonicUnreachable("busy")
+        self.assertTrue(self.catalog.related(self.user, self.seed).complete, "rien de proche n'est pas un échec")
+        self.assertTrue(self.catalog.family_albums(self.user, 'metal').complete)
+        self.library.similar_artists = down
+        self.assertFalse(self.catalog.related(self.user, self.seed).complete)
+        self.library.similar_artists = lambda *args: []
+        self.library.albums = down
+        self.catalog.cache.clear()                  # la page du style lue plus haut est gardée 60 s
+        self.assertFalse(self.catalog.related(self.user, self.seed).complete)
+        self.library.genres = down
+        self.assertFalse(self.catalog.family_albums(self.user, 'metal').complete)
+
+    def test_a_short_related_row_is_completed_by_other_styles_of_the_same_family(self):
+        sizes = {'Soul and R&B': 3, 'Neo Soul': PAGE_SIZE, 'Hip-Hop': PAGE_SIZE}
+        self.library.genres = lambda user: [dict(name=name, albums=size) for name, size in sizes.items()]
+        self.library.albums = lambda user, kind, genre, page: dict(albums=[
+            dict(id='%s-%d' % (genre, i), name='Album', artist='%s band %d' % (genre, i)) for i in range(sizes[genre])],
+            hasMore=False)
+        seed = Seed('song', 'Song', '', 'Meg Myles', 'comp', 'Northern Girls', 'Soul and R&B', '')
+        result = self.catalog.related(self.user, seed).albums
+        self.assertEqual([album.id for album in result[:3]], ['Soul and R&B-%d' % i for i in range(3)])
+        self.assertGreaterEqual(len(result), PAGE_SIZE)
+        self.assertTrue(all(album.id.startswith(('Soul and R&B', 'Neo Soul')) for album in result))
+        self.assertEqual(len({album.artist for album in result}), len(result))
+
+    def test_a_full_related_row_does_not_read_the_family(self):
+        self.library.genres = lambda user: [dict(name='Black Metal', albums=40), dict(name='Doom Metal', albums=40)]
+        def albums(user, kind, genre, page):
+            self.calls.append((genre, page))
+            return dict(albums=[dict(id=genre + str(i), name='Album', artist=genre + str(i)) for i in range(40)],
+                        hasMore=False)
+        self.library.albums = albums
+        self.catalog.related(self.user, self.seed)
+        self.assertEqual([call for call in self.calls if len(call) == 2], [('Black Metal', 0)])
+
     def test_related_artists_use_existing_library_lastfm_access_and_one_album_per_artist(self):
         self.library.similar_artists = lambda user, identity: [dict(id='-1'), dict(id='source'),
                                                               dict(id='near'), dict(id='other')]
