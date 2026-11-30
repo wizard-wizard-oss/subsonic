@@ -210,6 +210,25 @@ class AlbumVotesServiceTest(unittest.TestCase):
         self.votes.add_album(self.alice, campaign.id, "al2")
         self.assertEqual(4, len(self.repository.albums(campaign.id)))
 
+    def test_remove_album_keeps_enough_albums_in_an_open_campaign(self):
+        campaign, (a, b, c) = self.open_campaign()
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.remove_album(self.alice, campaign.id, a)
+        self.assertEqual(("votes.not_enough_albums", {"count": 3}), (refused.exception.code, refused.exception.params))
+        self.assertEqual(3, len(self.repository.albums(campaign.id)))
+        spare = self.repository.add_album(campaign.id, "x1", "Libre", "Artiste", 2026, None)
+        self.assertTrue(self.votes.remove_album(self.alice, campaign.id, a))
+        self.assertEqual([b, c, spare.id], [album.id for album in self.repository.albums(campaign.id)])
+
+    def test_update_cannot_revive_a_campaign_without_enough_albums(self):
+        campaign, (a, b, c) = self.open_campaign(closesOn="2026-12-10")
+        self.day("2026-12-11")                                # close d'elle-même, sans vote
+        self.assertTrue(self.votes.remove_album(self.alice, campaign.id, a))
+        with self.assertRaises(AlbumVoteError) as refused:
+            self.votes.update(self.alice, campaign.id, dict(closesOn="2026-12-31"))
+        self.assertEqual("votes.not_enough_albums", refused.exception.code)
+        self.assertEqual("2026-12-10", self.repository.campaign(campaign.id).closes_on)
+
     def test_unknown_campaign_is_refused(self):
         for operation in (lambda: self.votes.update(self.alice, 404, dict(title="x")),
                           lambda: self.votes.open(self.alice, 404), lambda: self.votes.close(self.alice, 404),

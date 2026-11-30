@@ -42,11 +42,14 @@ class CampaignAdmin:
                                          self._thumbnail(user, album["coverId"]))
 
     def remove_album(self, user, campaign_id, album_id):
-        """Retrait permis tant qu'aucun vote n'existe ; False si l'album n'est pas dans la campagne."""
+        """Retrait permis tant qu'aucun vote n'existe, sans descendre sous `top_size` albums si la campagne est ouverte
+        (ou à venir) ; False si l'album n'est pas dans la campagne."""
         require_admin(user)
         campaign = self.lookup.existing(campaign_id)
         if self.repository.ballot_count(campaign.id):
             raise AlbumVoteError("votes.albums_locked")
+        if self.lookup.status(campaign) in ACTIVE and len(self.repository.albums(campaign.id)) <= campaign.top_size:
+            raise AlbumVoteError("votes.not_enough_albums", count=campaign.top_size)
         return self.repository.remove_album(campaign.id, album_id)
 
     def open(self, user, campaign_id):
@@ -91,8 +94,10 @@ class CampaignAdmin:
         self._check_no_other_open(campaign.id)
 
     def _check_alone(self, campaign, changed):
-        """Des dates repoussées ne rouvrent pas une campagne close d'elle-même à côté d'une autre ouverte."""
+        """Des dates repoussées ne rouvrent pas une campagne close d'elle-même à côté d'une autre ouverte, ni avec trop
+        peu d'albums."""
         if campaign.state == "open" and self.lookup.status(changed) in ACTIVE:
+            self._check_enough_albums(campaign.id, changed.top_size)
             self._check_no_other_open(campaign.id)
 
     def _check_no_other_open(self, campaign_id):
