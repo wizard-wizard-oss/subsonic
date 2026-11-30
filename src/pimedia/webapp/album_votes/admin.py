@@ -6,7 +6,7 @@ from ..errors import AlbumVoteError, Forbidden
 from ..library.folders import NOT_FOUND
 from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
 from .entities import COVER_SIZE
-from .campaigns import ACTIVE
+from .campaigns import ACTIVE, is_identity
 from .fields import campaign_fields, day
 
 
@@ -55,7 +55,7 @@ class CampaignAdmin:
                 raise AlbumVoteError("votes.albums_locked")
             if self.lookup.status(campaign) in ACTIVE and len(self.repository.albums(campaign.id)) <= campaign.top_size:
                 raise AlbumVoteError("votes.not_enough_albums", count=campaign.top_size)
-            return self.repository.remove_album(campaign.id, album_id)
+            return is_identity(album_id) and self.repository.remove_album(campaign.id, album_id)
 
     def open(self, user, campaign_id):
         """Ouverture manuelle d'un brouillon (jamais automatique)."""

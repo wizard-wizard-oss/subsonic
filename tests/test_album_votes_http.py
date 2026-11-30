@@ -110,3 +110,31 @@ class AlbumVotesHttpTest(WebAppTestCase):
         for path in ["/api/votes/ballot"] + [path for path, _ in ADMIN_BODIES]:
             with self.subTest(path=path):
                 self.assertEqual(anonymous.post_json(path, {}).status, 401)
+
+    def test_out_of_range_and_loose_ids_are_a_4xx(self):
+        campaign, albums = self.create_open()
+        huge = 99999999999999999999   # au-delà des 64 bits de SQLite
+        gets = ("/api/votes/campaign?id=%d" % huge, "/api/votes/results?id=%d" % huge, "/api/votes/results?id=abc",
+                "/api/votes/editions?before=%d" % huge, "/api/votes/cover?campaign=%d&album=1" % huge,
+                "/api/votes/cover?campaign=%d&album=%d" % (campaign, huge))
+        for path in gets:
+            with self.subTest(path=path):
+                self.assertIn(self.bob.get(path).status, (400, 404))
+        posts = ((self.bob, "/api/votes/ballot", dict(campaignId=huge, albumIds=[1])),
+                 (self.bob, "/api/votes/ballot", dict(campaignId=campaign, albumIds=[huge] + albums[1:])),
+                 (self.bob, "/api/votes/ballot", dict(campaignId=None, albumIds=albums)),
+                 (self.bob, "/api/votes/ballot", dict(campaignId=campaign, albumIds="1,2,3")),
+                 (self.bob, "/api/votes/ballot", dict(campaignId=str(campaign), albumIds=albums)),
+                 (self.alice, "/api/votes/admin/open", dict(id=huge)),
+                 (self.alice, "/api/votes/admin/update", dict(id=huge, title="Top")),
+                 (self.alice, "/api/votes/admin/close", dict(id=None)))
+        for client, path, body in posts:
+            with self.subTest(path=path, body=body):
+                status = client.post_json(path, body).status
+                self.assertTrue(400 <= status < 500, status)
+        draft = self.alice.post_json("/api/votes/admin/create", dict(title="Brouillon", year=2027, opensOn="2027-12-01",
+                                                                     closesOn="2027-12-31")).json()["id"]
+        self.alice.post_json("/api/votes/admin/album/add", dict(id=draft, subsonicAlbumId="al1"))
+        removed = self.alice.post_json("/api/votes/admin/album/remove", dict(id=draft, albumId=huge))
+        self.assertEqual((removed.status, removed.json()), (200, {"removed": False}))
+        self.assertIsNone(self.bob.get("/api/votes/campaign").json()["ballot"])

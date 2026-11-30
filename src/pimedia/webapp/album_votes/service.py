@@ -96,7 +96,7 @@ class AlbumVotes:
             campaign = self.lookup.visible(user, campaign_id)
         except AlbumVoteError:
             return None
-        return self.repository.cover(campaign.id, album_id)
+        return self.repository.cover(campaign.id, album_id) if is_identity(album_id) else None
 
     # --- accueil ---
     def home(self, user):

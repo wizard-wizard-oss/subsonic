@@ -6,10 +6,12 @@ from .entities import EDITIONS_PAGE
 from .rules import effective_status, today_in_paris
 
 ACTIVE = ("upcoming", "open")  # ouverte par l'admin et pas encore close : une seule à la fois
+IDENTITY_LIMIT = 2 ** 63  # un identifiant SQLite est un entier signé de 64 bits ; au-delà, la requête échouerait
 
 
 def is_identity(value):
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+    """Identifiant envoyé par la page : entier strictement positif que SQLite sait lire (sinon refusé, jamais une 500)."""
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value < IDENTITY_LIMIT
 
 
 class CampaignLookup:
