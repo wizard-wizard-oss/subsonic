@@ -44,6 +44,27 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.assertEqual(self.calls, [('Black Metal', 0), ('Doom Metal', 0)])
         self.assertEqual(len(result), PAGE_SIZE)
 
+    def played_rap(self, plays):
+        self.library.genres = lambda user: [dict(name='Rap')]
+        self.library.albums = lambda *args: dict(albums=[dict(id=name, name='Album ' + name, artist='Band ' + name,
+                                                              plays=count) for name, count in plays], hasMore=False)
+
+    def test_style_rows_start_with_albums_nobody_has_played_then_the_least_played(self):
+        self.played_rap([('a', 5), ('b', 0), ('c', 2), ('d', 0), ('e', 9)])
+        self.assertEqual([album.id for album in self.catalog.family_albums(self.user, 'hiphop').albums],
+                         ['b', 'd', 'c', 'a', 'e'])
+
+    def test_daily_rotation_still_puts_unplayed_albums_first(self):
+        self.played_rap([(str(i), i % 3) for i in range(12)])
+        result = self.catalog.family_albums(self.user, 'hiphop', rotation='20000:').albums
+        self.assertEqual([album.plays for album in result], sorted(album.plays for album in result))
+        self.assertEqual({album.id for album in result[:4]}, {'0', '3', '6', '9'})
+
+    def test_rows_around_an_album_keep_the_library_order(self):
+        self.played_rap([('a', 5), ('b', 0), ('c', 2)])
+        seed = Seed('song', 'Song', '', 'Source', 'start', 'Starting album', 'Rap', '')
+        self.assertEqual([album.id for album in self.catalog.related(self.user, seed).albums], ['a', 'b', 'c'])
+
     def test_finished_genre_pages_stop_and_preceding_albums_are_excluded(self):
         self.library.genres = lambda user: [dict(name='Rap')]
         self.library.albums = lambda *args: dict(albums=[dict(id='a', name='Album', artist='Band')], hasMore=False)

@@ -121,7 +121,9 @@ class HomeCatalog:
         value = str(user.id) + ":" + rotation + ":" + reference
         return int.from_bytes(hashlib.blake2s(value.encode(), digest_size=8).digest(), "big")
 
-    def source_batch(self, user, source, page, rotation):
+    def source_batch(self, user, source, page, rotation, least_played_first=False):
+        """least_played_first (rangées par grand style) : redécouvrir, les albums jamais écoutés dans le sub d'abord,
+        puis les moins écoutés ; à écoutes égales, l'ordre du jour est conservé."""
         if source.kind == "artist":
             albums = self._artist_albums(user, source.reference)
             start = self._rotation(user, rotation, source.reference) % len(albums) if rotation and albums else 0
@@ -131,4 +133,6 @@ class HomeCatalog:
         albums = [Album.of(raw) for raw in result["albums"]]
         if rotation:
             random.Random(self._rotation(user, rotation, source.reference + ":" + str(page))).shuffle(albums)
+        if least_played_first:
+            albums.sort(key=lambda album: album.plays)
         return CandidateBatch(tuple(albums), result["hasMore"])

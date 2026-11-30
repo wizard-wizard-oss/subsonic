@@ -1,5 +1,11 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Redécouvrir dans les grands styles · 1.35 (30/11/2026, non déployée)
+
+Les rangées « Du … pour vous » placent d’abord les albums jamais écoutés dans le sub (compteur Subsonic du serveur),
+puis les moins écoutés. Rangées autour d’un album inchangées. Aucune migration ni requête en plus. Voir
+[Accueil personnel](features/accueil-personnel.md).
+
 ## Compilations au hasard sur l’accueil · 1.33 (30/11/2026, non déployée)
 
 Rangée « Compilations au hasard » en fin d’accueil ordinateur, avec ↻ qui ne remplace que ses cartes. Deux tiers du
