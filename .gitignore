@@ -12,6 +12,9 @@ dist/
 sources.zip
 .DS_Store
 
+# Aperçus visuels locaux
+/work/
+
 # Musique de test en local (MUSIC_DIR vide)
 datas/
 
