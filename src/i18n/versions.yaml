@@ -6,6 +6,12 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.37.4"
+  date: 2026-11-30
+  title: "Vos anciennes écoutes restent visibles"
+  changes:
+    - "Après avoir écouté un album entier, « Écoutés récemment par vous » ne montrait plus que lui : les albums écoutés avant n’apparaissaient qu’en cliquant sur la flèche. La rangée affiche maintenant jusqu’à douze albums différents d’un coup."
+
 - version: "1.37.3"
   date: 2026-11-30
   title: "Plus de rangées manquantes sur l’accueil"

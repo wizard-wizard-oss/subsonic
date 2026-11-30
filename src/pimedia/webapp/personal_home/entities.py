@@ -25,6 +25,8 @@ SELECTION_BODY_LIMIT = MAX_SELECTION_KEYS * (SELECTION_KEY_BYTES * 2 + 4) * 2 + 
 TASTE_KEEP_SECONDS = 7 * 86400
 # Titres écoutés (album, artiste, style) gardés pour relire l'historique à chaque visite sans tout redemander.
 SONG_SECONDS = 86400
+# Pages d'historique lues au plus pour remplir la rangée « Écoutés récemment » d'albums différents.
+RECENT_HISTORY_PAGES = 8
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,5 @@
 """Priorité des goûts personnels : écoutes, morceau repris, puis favoris du compte."""
-from .entities import PersonalPage
+from .entities import PAGE_SIZE, PersonalPage, RECENT_HISTORY_PAGES
 
 
 class PersonalHome:
@@ -8,17 +8,27 @@ class PersonalHome:
         self.random_compilations = compilations
 
     def page(self, user, before=None):
-        history = self.history.page(user, before)
-        songs = tuple(song for entry in history.entries if (song := self.catalog.song(user, entry.song_id)))
+        """Albums écoutés récemment. Plusieurs titres d'un même album occupent une page d'historique : les pages
+        suivantes sont lues (au plus RECENT_HISTORY_PAGES) jusqu'à remplir une rangée d'albums différents."""
         recent, seen = [], set()
-        for song in songs:
-            if not song.album_id or song.album_id in seen:
+        for _ in range(RECENT_HISTORY_PAGES):
+            history = self.history.page(user, before)
+            recent.extend(self._new_albums(user, history.entries, seen))
+            before = history.next_before
+            if len(recent) >= PAGE_SIZE or before is None:
+                break
+        return PersonalPage(tuple(recent), before)
+
+    def _new_albums(self, user, entries, seen):
+        albums = []
+        for entry in entries:
+            song = self.catalog.song(user, entry.song_id)
+            if not song or not song.album_id or song.album_id in seen:
                 continue
             seen.add(song.album_id)
-            album = self.catalog.album(user, song.album_id)
-            if album:
-                recent.append(album)
-        return PersonalPage(tuple(recent), history.next_before)
+            if album := self.catalog.album(user, song.album_id):
+                albums.append(album)
+        return albums
 
     def selections(self, user):
         return self.home_selections.build(user)
