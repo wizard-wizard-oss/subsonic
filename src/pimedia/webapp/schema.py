@@ -717,7 +717,7 @@ MIGRATIONS = [
     );
     CREATE INDEX vote_ballot_picks_album ON vote_ballot_picks (album_id);
     -- Valeurs figées au moment de la migration (taille 5, résultats à la clôture, brouillon : les défauts de
-    -- album_votes/entities.py, qu'une migration n'importe pas) ; created_at en secondes, comme create_campaign.
+    -- album_votes/entities.py, qu'une migration n'importe pas), created_at en secondes comme create_campaign.
     INSERT INTO vote_campaigns (title, year, top_size, opens_on, closes_on, results_visibility, state, created_at)
     VALUES ('Meilleurs albums 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'draft',
             CAST(strftime('%s', 'now') AS INTEGER))
