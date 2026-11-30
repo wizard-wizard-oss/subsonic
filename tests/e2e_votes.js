@@ -60,13 +60,8 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.equal((await person.request("/api/login", {method: "POST", headers: {"Content-Type": "application/json",
       "X-Requested-With": "pmw"}, body: JSON.stringify({username, password})})).status, 200);
   }
-  for (let index = 1; index <= 20; index++) await campaign(alice, "Archive " + index, 2000 + index);
-  const past = await campaign(alice, "Top 2025", 2025, [[alice, [0, 1, 2]], [charlie, [0, 2, 1]]]);
-  const current = await campaign(alice, "Top <b>x</b>", 2026, [], false);
-  const [a1, a2, a3] = current.albums;
-
   const errors = [], posts = [];
-  let extraAlbum = true, actor = bob;
+  let extraAlbum = false, actor = bob;
   const dom = await JSDOM.fromURL(base + "/#/versions", {
     runScripts: "dangerously", resources: "usable", pretendToBeVisual: true,
     beforeParse(window) {
@@ -103,6 +98,26 @@ async function campaign(alice, title, year, ballots = [], close = true) {
   try {
     await until(() => !$("#app").hidden && window.eval("typeof VotesUI") === "object", "application");
     const VotesUI = window.eval("VotesUI");
+
+    // Site vide (juste après le déploiement) : un admin trouve quand même l'écran d'administration.
+    await navigate("#/votes", () => /Aucune campagne/.test($("#main").textContent));
+    assert.equal($(".votes-admin-link"), null, "pas de lien Administrer pour un non-admin, même sans campagne");
+    actor = alice;
+    window.eval("App.user = Object.assign({}, App.user, {isAdmin: true})");
+    await navigate("#/versions", () => !/Aucune campagne/.test($("#main").textContent));
+    await navigate("#/votes", () => $(".votes-admin-link"));
+    $(".votes-admin-link").click();
+    await until(() => window.location.hash === "#/votes/admin" && $(".votes-admin-new"), "liste admin sur un site vide");
+    assert.equal($$(".votes-admin-row").length, 0);
+    actor = bob;
+    window.eval("App.user = Object.assign({}, App.user, {isAdmin: false})");
+    console.log("OK site vide : lien Administrer pour un admin seulement");
+
+    for (let index = 1; index <= 20; index++) await campaign(alice, "Archive " + index, 2000 + index);
+    const past = await campaign(alice, "Top 2025", 2025, [[alice, [0, 1, 2]], [charlie, [0, 2, 1]]]);
+    const current = await campaign(alice, "Top <b>x</b>", 2026, [], false);
+    const [a1, a2, a3] = current.albums;
+    extraAlbum = true;
     const link = $('.topnav a[href="#/votes"]');
     assert.ok(link, "entrée de menu Votes");
     assert.match(link.textContent, /Votes/);

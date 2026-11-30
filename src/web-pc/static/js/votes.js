@@ -27,7 +27,7 @@ class VotesPage {
     const isCurrent = () => this.isCurrent(), campaign = view.campaign;
     if (!campaign) {
       App.append(App.clear(this.main), [App.el("h1", {text: App.t("votes.title")}),
-        App.el("p.muted", {text: App.t("votes.none")}), VotesEditions.build(null, isCurrent)]);
+        App.el("p.muted", {text: App.t("votes.none")}), VotesPage.adminLink(), VotesEditions.build(null, isCurrent)]);
       return;
     }
     App.append(App.clear(this.main), [App.el("div.votes-page", {}, this.head(view), this.body(view),
@@ -38,8 +38,12 @@ class VotesPage {
     return App.el("header.votes-head", {},
       App.el("h1", {text: view.campaign.title}),
       App.el("p.votes-dates.muted", {text: VotesPage.statusText(view)}),
-      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}),
-      App.user.isAdmin ? App.el("a.votes-admin-link", {href: "#/votes/admin", text: App.t("votes.admin.link")}) : null);
+      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}), VotesPage.adminLink());
+  }
+
+  /** Lien vers l'écran d'administration, pour les admins seulement (aussi quand aucune campagne n'existe). */
+  static adminLink() {
+    return App.user.isAdmin ? App.el("a.votes-admin-link", {href: "#/votes/admin", text: App.t("votes.admin.link")}) : null;
   }
 
   static statusText(view) {
