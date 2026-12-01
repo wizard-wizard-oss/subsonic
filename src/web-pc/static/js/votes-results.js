@@ -1,6 +1,6 @@
 "use strict";
-/* Classement d'une campagne : rang, pochette, points, barre, et détail des votes par rang en dépliant un album.
-   Le serveur décide si le classement est visible (« à la clôture ») : la page n'affiche que ce qu'il renvoie. */
+/* Classement d'une campagne, par pages du serveur : rang, pochette, points, barre, et détail des votes par rang en
+   dépliant un album. Le serveur décide si le classement est visible (« à la clôture ») : la page n'affiche que ce qu'il renvoie. */
 const VotesResults = (() => {
   const el = App.el, t = (key, params) => App.t("votes." + key, params);
 
@@ -32,25 +32,45 @@ const VotesResults = (() => {
       bar(standing.points, best), toggle, details);
   }
 
-  function standingsList(data) {
-    if (!data.visible) return el("p.votes-results-hidden.muted", {text: t("results_hidden")});
-    if (!data.standings.length) return el("p.muted", {text: t("results_empty")});
-    const best = data.standings[0].points;
-    return el("ol.votes-standings", {}, data.standings.map(standing => standingRow(data.campaign.id, standing, best)));
+  /** Première page : liste (ou message « pas encore » / « aucun vote ») ; `best` : points du n°1, pour les barres. */
+  function firstPage(data) {
+    if (!data.visible) return {node: el("p.votes-results-hidden.muted", {text: t("results_hidden")})};
+    if (!data.standings.length) return {node: el("p.muted", {text: t("results_empty")})};
+    return {node: el("ol.votes-standings"), best: data.standings[0].points};
   }
 
-  /** Section « Classement » ; elle se charge seule et `load()` la recharge sans toucher au reste de la page. */
+  /** Section « Classement » par pages du serveur : « Afficher plus » ajoute la suite sous les lignes déjà là ;
+      `load()` relit la première page sans toucher au reste de la page. */
   function build(campaignId, isCurrent) {
     const body = el("div.votes-results-body", {text: t("loading")});
-    const section = el("section.votes-results", {}, el("h2", {text: t("results")}), body);
-    section.load = async () => {
-      try {
-        const data = await App.api.get("/api/votes/results", {id: campaignId});
-        if (isCurrent()) App.append(App.clear(body), [standingsList(data)]);
-      } catch (error) {
-        if (isCurrent()) App.append(App.clear(body), [el("p.page-error", {role: "alert", text: App.errorText(error)})]);
-      }
+    const more = el("button.more.votes-results-more", {type: "button", text: t("more"), hidden: true});
+    const error = el("p.page-error", {role: "alert", hidden: true});
+    const section = el("section.votes-results", {}, el("h2", {text: t("results")}), body, error, more);
+    let shown = {}, loaded = 0, ticket = 0;
+    const show = data => {
+      if (data.offset === 0) App.append(App.clear(body), [(shown = firstPage(data)).node]);
+      App.append(shown.node, data.standings.map(standing => standingRow(campaignId, standing, shown.best)));
+      loaded = data.offset + data.standings.length;
+      more.hidden = !data.visible || loaded >= data.total;
+      error.hidden = true;
     };
+    const failed = failure => {
+      if (!loaded) body.textContent = "";
+      error.textContent = App.errorText(failure);
+      error.hidden = false;
+    };
+    const fetchPage = async offset => {
+      const current = ++ticket;
+      more.disabled = true;
+      try {
+        const data = await App.api.get("/api/votes/results", {id: campaignId, offset});
+        if (isCurrent() && current === ticket) show(data);
+      } catch (failure) {
+        if (isCurrent() && current === ticket) failed(failure);
+      } finally { more.disabled = false; }
+    };
+    more.onclick = () => fetchPage(loaded);
+    section.load = () => fetchPage(0);
     section.load();
     return section;
   }

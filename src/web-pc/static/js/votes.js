@@ -1,7 +1,8 @@
 "use strict";
 /* Page Votes : #/votes (campagne en cours, ou la dernière clôturée) et #/votes/<id> (une édition).
-   Campagne ouverte : grille des albums en lice et « Mon top N » ; close : classement. La taille du top, les points
-   et les autres limites viennent du serveur. Un clic ne met à jour que les cartes et le top, jamais toute la page. */
+   Campagne ouverte : grille paginée des albums en lice (VotesGrid) et « Mon top N » (VotesBallot) ; close : classement.
+   La taille du top, les points et les autres limites viennent du serveur. Un clic ne met à jour que les cartes et le
+   top, une recherche ou « Afficher plus » que la grille, jamais toute la page. */
 class VotesPage {
   constructor(main, route) {
     this.main = main;
@@ -15,7 +16,8 @@ class VotesPage {
     this.main.textContent = App.t("votes.loading");
     try {
       const view = await App.api.get("/api/votes/campaign", this.route.id ? {id: this.route.id} : undefined);
-      if (this.isCurrent()) this.show(view);
+      const start = view.status === "open" ? await VotesBallot.startAlbums(view) : [];
+      if (this.isCurrent()) this.show(view, start);
     } catch (error) {
       if (!this.isCurrent()) return;
       App.append(App.clear(this.main), [App.el("p.page-error", {role: "alert", text: App.errorText(error)}),
@@ -23,14 +25,15 @@ class VotesPage {
     }
   }
 
-  show(view) {
+  /** start : fiches du top de départ (campagne ouverte), lues avant d'afficher la page. */
+  show(view, start) {
     const isCurrent = () => this.isCurrent(), campaign = view.campaign;
     if (!campaign) {
       App.append(App.clear(this.main), [App.el("h1", {text: App.t("votes.title")}),
         App.el("p.muted", {text: App.t("votes.none")}), VotesPage.adminLink(), VotesEditions.build(null, isCurrent)]);
       return;
     }
-    App.append(App.clear(this.main), [App.el("div.votes-page", {}, this.head(view), this.body(view),
+    App.append(App.clear(this.main), [App.el("div.votes-page", {}, this.head(view), this.body(view, start),
       VotesEditions.build(campaign.id, isCurrent))]);
   }
 
@@ -54,46 +57,31 @@ class VotesPage {
   }
 
   /** Ouverte : vote et classement (s'il est visible) ; à venir : albums en lice ; close : classement. */
-  body(view) {
+  body(view, start) {
     const results = () => VotesResults.build(view.campaign.id, () => this.isCurrent());
-    if (view.status === "open") return this.voting(view, results());
+    if (view.status === "open") return this.voting(view, start, results());
     if (view.status === "closed") return results();
-    return this.grid(view, null).root;
+    return this.grid(view, new Map(), null).root;
   }
 
-  voting(view, results) {
-    let grid = null;
-    const ballot = new VotesBallot(view, picks => grid.update(picks), () => results.load());
-    grid = this.grid(view, albumId => ballot.toggle(albumId));
+  voting(view, start, results) {
+    const catalogue = new Map(), grid = this.grid(view, catalogue, albumId => ballot.toggle(albumId));
+    const ballot = new VotesBallot(view, start, catalogue, picks => grid.update(picks), () => results.load());
     grid.update(ballot.picks);
     return App.el("div.votes-voting", {}, App.el("div.votes-layout", {}, grid.root, ballot.root), results);
   }
 
-  /** Grille des albums en lice ; onPick null : consultation seule (campagne pas encore ouverte). */
-  grid(view, onPick) {
-    const cards = new Map(view.albums.map(album => [album.id, this.card(view.campaign.id, album, onPick)]));
-    const root = App.el("section.votes-candidates", {}, App.el("h2", {text: App.t("votes.candidates")}),
-      App.el("div.votes-grid", {}, [...cards.values()]));
-    const update = picks => cards.forEach((card, albumId) => {
-      const rank = picks.indexOf(albumId) + 1;
-      card.classList.toggle("picked", rank > 0);
-      card.setAttribute("aria-pressed", String(rank > 0));
-      card.querySelector(".votes-card-rank").textContent = rank ? App.t("votes.rank", {rank}) : "";
-    });
-    return {root, update};
+  /** Grille paginée des albums en lice ; onPick null : consultation seule (campagne pas encore ouverte). */
+  grid(view, catalogue, onPick) {
+    this.albumGrid = new VotesGrid({campaignId: view.campaign.id, searchMax: view.limits.findTextMax, catalogue, onPick,
+      isCurrent: () => this.isCurrent()});
+    return this.albumGrid;
   }
 
-  card(campaignId, album, onPick) {
-    return App.el("button.votes-card", {type: "button", disabled: !onPick, dataset: {albumId: album.id},
-      "aria-pressed": "false", title: App.t("votes.pick", {title: album.title}),
-      onclick: () => onPick(album.id)},
-      App.el("span.votes-card-cover", {}, VotesUI.cover(campaignId, album, 170), App.el("span.votes-card-rank")),
-      App.el("strong.votes-card-title", {text: album.title}),
-      App.el("span.votes-card-artist", {text: album.artist}),
-      album.year ? App.el("span.votes-card-year", {text: String(album.year)}) : null);
+  destroy() {
+    this.destroyed = true;
+    if (this.albumGrid) this.albumGrid.destroy();
   }
-
-  destroy() { this.destroyed = true; }
 }
 
 /* L'écran d'administration (VotesAdmin, #/votes/admin) est chargé à part ; sans lui, la page de vote s'affiche. */

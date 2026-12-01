@@ -23,7 +23,7 @@ class VotesAdminForm {
       if (!this.isCurrent()) return;
       if (this.id && !view.campaign) throw new ApiError(400, "votes.unknown_campaign");
       // Sans identifiant, le serveur renvoie la campagne en cours : on n'en garde que les limites.
-      this.build(this.id ? view : {campaign: null, albums: [], voters: 0, status: null, limits: view.limits});
+      this.build(this.id ? view : {campaign: null, albumCount: 0, voters: 0, status: null, limits: view.limits});
     } catch (error) {
       if (this.isCurrent()) App.append(App.clear(this.main), App.el("p.page-error", {role: "alert", text: App.errorText(error)}));
     }
@@ -51,7 +51,7 @@ class VotesAdminForm {
       this.field(t("visibility"), this.visibility), this.buttons(), this.message);
     App.append(App.clear(this.main), [App.el("div.votes-admin", {}, App.el("a", {href: "#/votes/admin", text: t("back")}),
       App.el("h1", {text: campaign.title || t("new")}), form,
-      this.id ? new VotesAdminAlbums(this.id, view.albums, () => this.isCurrent(), (text, error) => this.say(text, error)).root : null)]);
+      this.id ? new VotesAdminAlbums(this.id, view.albumCount, () => this.isCurrent(), (text, error) => this.say(text, error)).root : null)]);
     this.apply(view);
   }
 

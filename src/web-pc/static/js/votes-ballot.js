@@ -2,13 +2,15 @@
 /* « Mon top N » : ajout et retrait d'albums, brouillon local, validation. Seul « Valider » écrit sur le serveur ;
    un top incomplet est refusé ici, sans appel réseau. Chaque changement ne redessine que la liste du top. */
 class VotesBallot {
-  /** view : réponse de /api/votes/campaign ; onChange(picks) : la grille met à jour ses cartes. */
-  constructor(view, onChange, onSaved) {
+  /** view : réponse de /api/votes/campaign ; start : fiches du top de départ (startAlbums) ; catalogue : fiches connues
+      (identifiant -> fiche), complété par la grille ; onChange(picks) : la grille met à jour ses cartes. */
+  constructor(view, start, catalogue, onChange, onSaved) {
     this.campaign = view.campaign;
     this.size = view.campaign.topSize;
     this.rankPoints = view.rankPoints;
-    this.albums = new Map(view.albums.map(album => [album.id, album]));
-    this.picks = this.initialPicks(view);
+    this.albums = catalogue;
+    start.forEach(album => catalogue.set(album.id, album));
+    this.picks = start.map(album => album.id);
     this.onChange = onChange;
     this.onSaved = onSaved;
     this.list = App.el("ol.votes-top-list");
@@ -22,11 +24,14 @@ class VotesBallot {
     if (VotesUI.takeFullNotice(this.campaign.id)) this.say(App.t("votes.top_full", {count: this.size}));
   }
 
-  /** Le vote enregistré l'emporte ; sinon le brouillon, sans les albums qui ne sont plus en lice. */
-  initialPicks(view) {
-    const source = view.ballot ? view.ballot.albumIds : VotesUI.draft(view.campaign.id);
-    const known = source.filter((id, index) => this.albums.has(id) && source.indexOf(id) === index);
-    return known.slice(0, this.size);
+  /** Fiches du top de départ, dans l'ordre : celles du vote enregistré (il l'emporte) ; sinon celles du brouillon,
+      lues par identifiants (il peut citer des albums pas encore affichés), sans ceux qui ne sont plus en lice. */
+  static async startAlbums(view) {
+    if (view.ballot) return view.ballot.albums;
+    const ids = [...new Set(VotesUI.draft(view.campaign.id))].slice(0, view.campaign.topSize);
+    if (!ids.length) return [];
+    const found = new Map((await VotesUI.albumsByIds(view.campaign.id, ids)).albums.map(album => [album.id, album]));
+    return ids.filter(id => found.has(id)).map(id => found.get(id));
   }
 
   has(albumId) { return this.picks.includes(albumId); }
