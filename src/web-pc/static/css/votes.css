@@ -4,6 +4,12 @@
 .votes-head p { margin: 2px 0; }
 .votes-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 28px; align-items: start; }
 
+/* Albums en lice : titre et recherche sur une ligne, nombre d'albums (ou de résultats) dessous. */
+.votes-candidates-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.votes-candidates-head h2 { margin: 0; }
+.votes-search-input { flex: 0 1 280px; min-width: 0; }
+.votes-count { margin: 6px 0 14px; }
+
 /* Cartes : toute la carte est le bouton ; un album classé porte son rang sur la pochette. */
 .votes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
 .votes-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; min-width: 0;

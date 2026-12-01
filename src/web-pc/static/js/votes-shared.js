@@ -1,6 +1,6 @@
 "use strict";
 /* Vote annuel des albums : brouillon du top (dans ce navigateur, par campagne), pochettes copiées dans la campagne,
-   dates. Utilisé par la page de vote et par la rangée de l'accueil. */
+   lecture paginée des albums en lice, dates. Utilisé par la page de vote, l'administration et la rangée de l'accueil. */
 const VotesUI = (() => {
   // Par compte et par campagne (navigateur partagé) ; App.local la range sous « pmw.votes.draft.<compte>.<campagne> ».
   const key = campaignId => "votes.draft." + App.user.id + "." + campaignId;
@@ -54,10 +54,21 @@ const VotesUI = (() => {
     return img;
   }
 
+  /** Une page des albums en lice ({albums, total, offset, pageSize}), triée par le serveur (artiste, titre) ;
+      `query` filtre titre et artiste. */
+  function albumsPage(campaignId, offset, query) {
+    return App.api.get("/api/votes/albums", {campaign: campaignId, offset, q: query || ""});
+  }
+
+  /** Fiches de quelques albums en lice (au plus la taille du top), par identifiants ; les autres sont ignorés. */
+  function albumsByIds(campaignId, ids) {
+    return App.api.get("/api/votes/albums", {campaign: campaignId, ids: ids.join(",")});
+  }
+
   /** « 2026-12-31 » -> « 31 décembre 2026 » (jour civil, sans décalage de fuseau). */
   function day(iso) {
     return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"});
   }
 
-  return {draft, saveDraft, addToDraft, takeFullNotice, clearDraft, cover, day};
+  return {draft, saveDraft, addToDraft, takeFullNotice, clearDraft, cover, albumsPage, albumsByIds, day};
 })();

@@ -35,12 +35,37 @@ def slow_then_failing_once(answer):
     return api
 
 
+VOTE_GENRE = "Vote longue liste"   # style réservé au parcours des votes (e2e_votes.js) : 120 albums
+SPECIAL_VOTE_ALBUMS = {1: ("Aurore", "Premier jour"), 2: ("Aurore", "Second souffle"), 3: ("Zéphyr", "Matin d'aurore"),
+                       4: ("Groupe 004", "Été indien"), 5: ("Groupe 005", "<b>gras</b>")}
+
+
+def vote_album(number):
+    artist, title = SPECIAL_VOTE_ALBUMS.get(number, ("Groupe %03d" % number, "Album %03d" % number))
+    ident = "vl%03d" % number
+    return {"id": ident, "name": title, "artist": artist, "artistId": "vla%03d" % number, "year": 2026,
+            "genre": VOTE_GENRE, "coverArt": ident}
+
+
+def with_vote_albums(answer):
+    """Liste par style : le style VOTE_GENRE renvoie 120 albums (page `offset`/`size`), les autres la liste du faux."""
+    albums = [vote_album(number) for number in range(1, 121)]
+
+    def api(h, p):
+        if p.get("type") != "byGenre" or p.get("genre") != VOTE_GENRE:
+            return answer(h, p)
+        offset, size = int(p.get("offset", "0")), int(p.get("size", "10"))
+        h.reply_json({"albumList2": {"album": albums[offset:offset + size]}})
+    return api
+
+
 def main():
     # Let jsdom load all application scripts without overflowing the local TCP backlog.
     ThreadedServer.request_queue_size = 128
     fake = FakeSubsonicFull().start()
     fake.users["charlie"] = "pw3"
     fake.api_getIndexes = slow_then_failing_once(fake.api_getIndexes)
+    fake.api_getAlbumList2 = with_vote_albums(fake.api_getAlbumList2)
     music = tempfile.mkdtemp(prefix="pmw-music-")                 # Incoming y est créé au premier passage
     statistics = os.path.join(music, "subsonic.properties")
     with open(statistics, "w", encoding="iso-8859-1") as source:

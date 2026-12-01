@@ -60,8 +60,8 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.equal((await person.request("/api/login", {method: "POST", headers: {"Content-Type": "application/json",
       "X-Requested-With": "pmw"}, body: JSON.stringify({username, password})})).status, 200);
   }
-  const errors = [], posts = [];
-  let extraAlbum = false, noCampaign = false, actor = bob;
+  const errors = [], posts = [], gets = [];
+  let extraAlbum = false, noCampaign = false, actor = bob, slowQuery = null;
   const json = data => ({ok: true, status: 200, json: async () => data, text: async () => JSON.stringify(data),
                          headers: {get: () => "application/json"}});
   const dom = await JSDOM.fromURL(base + "/#/versions", {
@@ -71,11 +71,17 @@ async function campaign(alice, title, year, ballots = [], close = true) {
         if (options.method === "POST") posts.push({url: String(url), body: JSON.parse(options.body || "{}")});
         // Base sans aucune campagne (brouillon de la migration supprimé) : la liste des éditions est vide.
         if (noCampaign && String(url).startsWith("/api/votes/editions")) return Promise.resolve(json({campaigns: [], nextBefore: null}));
-        const answer = actor.request(url, options);
-        if (!extraAlbum || !String(url).startsWith("/api/votes/campaign")) return answer;
+        if (options.method !== "POST") gets.push(String(url));
+        const address = new URL(String(url), base), page = address.pathname === "/api/votes/albums";
+        // Recherche ralentie (réponse périmée) : la réponse arrive après celle d'une recherche plus récente.
+        const late = slowQuery !== null && page && address.searchParams.get("q") === slowQuery;
+        const answer = late ? delay(700).then(() => actor.request(url, options)) : actor.request(url, options);
+        // Album ajouté à la première page de la grille (pas à une lecture par identifiants) : le top déborde.
+        if (!extraAlbum || !page || address.searchParams.has("ids") || address.searchParams.get("offset") !== "0") return answer;
         return answer.then(response => Object.assign({}, response, {json: async () => {
           const data = await response.json();
           data.albums.push({id: EXTRA, subsonicId: "", title: "Extra", artist: "Someone", year: 2026, hasCover: false});
+          data.total += 1;
           return data;
         }}));
       };
@@ -298,6 +304,160 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     await until(() => /pas ouvert/.test(message()), "vote refusé après la clôture");
     assert.deepEqual(errors, []);
     console.log("OK erreurs du serveur");
+
+    // ---- Longue liste : 120 albums importés par le style « Vote longue liste » (faux Subsonic du serveur de test) ----
+    const VOTE_GENRE = "Vote longue liste";
+    const long = await alice.post("/api/votes/admin/create", {title: "Longue liste", year: 2026, topSize: 3,
+      opensOn: day(-1), closesOn: day(30), resultsVisibility: "live"});
+    const importAll = () => alice.post("/api/votes/admin/add-found", {id: long.id, genre: VOTE_GENRE, all: true, exclude: []});
+    assert.equal((await importAll()).added, 120);
+    const byTitle = new Map();
+    for (const offset of [0, 48, 96]) {
+      const page = await (await alice.request("/api/votes/albums?campaign=" + long.id + "&offset=" + offset)).json();
+      page.albums.forEach(album => byTitle.set(album.title, album.id));
+    }
+    assert.equal(byTitle.size, 120);
+    const zephyr = byTitle.get("Matin d'aurore"), g070 = byTitle.get("Album 070"), first = byTitle.get("Premier jour");
+    const cards = () => $$(".votes-grid .votes-card");
+    const count = () => $(".votes-count").textContent;
+
+    // Administration : la liste des albums de la campagne est paginée, « Retirer » ne touche qu'à sa ligne.
+    actor = alice;
+    window.eval("App.user = Object.assign({}, App.user, {isAdmin: true})");
+    await navigate("#/votes/admin/" + long.id, () => $$(".votes-admin-album").length === 48);
+    assert.equal($(".votes-admin-album-count").textContent, "120 albums");
+    const adminMore = $(".votes-admin-albums-more");
+    assert.equal(adminMore.hidden, false);
+    const firstRow = $(".votes-admin-album");
+    adminMore.click();
+    await until(() => $$(".votes-admin-album").length === 96, "albums admin : page 2");
+    adminMore.click();
+    await until(() => $$(".votes-admin-album").length === 120, "albums admin : page 3");
+    assert.equal(adminMore.hidden, true);
+    assert.equal($(".votes-admin-album"), firstRow, "les pages suivantes s'ajoutent sous les premières");
+    $('.votes-admin-album[data-album-id="' + g070 + '"] button').click();
+    await until(() => $(".votes-admin-album-count").textContent === "119 albums", "compte après retrait");
+    assert.equal($$(".votes-admin-album").length, 119);
+    assert.equal($('.votes-admin-album[data-album-id="' + g070 + '"]'), null);
+    assert.equal($(".votes-admin-album"), firstRow);
+    // L'admin relance l'ajout : seul l'album manquant revient (nouvel identifiant).
+    assert.equal((await importAll()).added, 1);
+    await alice.post("/api/votes/admin/open", {id: long.id});
+    const g070bis = (await (await alice.request("/api/votes/albums?campaign=" + long.id + "&offset=0&q=Album%20070")).json()).albums[0].id;
+    actor = bob;
+    window.eval("App.user = Object.assign({}, App.user, {isAdmin: false})");
+    console.log("OK liste d'administration paginée, retrait");
+
+    // Brouillon (« + » de l'accueil) avec des albums hors de la première page : fiches lues par identifiants.
+    assert.equal(VotesUI.addToDraft(long.id, zephyr, 3), true);
+    assert.equal(VotesUI.addToDraft(long.id, g070bis, 3), true);
+    gets.length = 0;
+    await navigate("#/votes", () => cards().length === 48 && top().length === 2);
+    assert.equal($(".votes-head h1").textContent, "Longue liste");
+    assert.equal(count(), "120 albums");
+    assert.deepEqual(top(), [zephyr, g070bis]);
+    const byIds = gets.filter(url => /^\/api\/votes\/albums\?.*ids=/.test(url));
+    assert.equal(byIds.length, 1, "une seule lecture par identifiants");
+    assert.deepEqual(new URL(byIds[0], base).searchParams.get("ids").split(",").map(Number).sort(), [zephyr, g070bis].sort());
+    const topZephyr = $('.votes-top-item[data-album-id="' + zephyr + '"]');
+    assert.match(topZephyr.textContent, /Matin d'aurore/);
+    assert.match(topZephyr.textContent, /3 points/);
+    assert.equal(topZephyr.querySelector("img").getAttribute("src"),
+      "/api/votes/cover?campaign=" + long.id + "&album=" + zephyr + "&v=vl003");
+    assert.equal(card(zephyr), null, "l'album classé n'est pas dans la page chargée");
+    assert.equal(card(byTitle.get("<b>gras</b>")).querySelector(".votes-card-title").textContent, "<b>gras</b>");
+    assert.equal($(".votes-grid b"), null, "titre en texte");
+    console.log("OK brouillon hors page résolu par identifiants, 120 albums annoncés");
+
+    // Top incomplet : aucun appel réseau.
+    const sentBefore = posts.length;
+    $(".votes-validate").click();
+    await delay(50);
+    assert.equal(message(), "Il manque 1 album pour compléter votre top 3");
+    assert.equal(posts.length, sentBefore);
+
+    // « Afficher plus » ajoute la suite sans effacer le top ni revenir en haut de la page.
+    let scrolled = 0;
+    window.scrollTo = () => { scrolled += 1; };
+    const longFirstCard = cards()[0], topList = $(".votes-top-list"), longGrid = $(".votes-grid");
+    $(".votes-more").click();
+    await until(() => cards().length === 96, "page 2 de la grille");
+    $(".votes-more").click();
+    await until(() => cards().length === 120, "page 3 de la grille");
+    assert.equal($(".votes-more").hidden, true, "plus rien à charger");
+    assert.equal(cards()[0], longFirstCard);
+    assert.equal($(".votes-grid"), longGrid);
+    assert.equal($(".votes-top-list"), topList);
+    assert.deepEqual(top(), [zephyr, g070bis]);
+    assert.equal(scrolled, 0, "le défilement n'est pas remis à zéro");
+    assert.equal(card(zephyr).querySelector(".votes-card-rank").textContent, "n°1", "le rang apparaît sur une carte arrivée ensuite");
+    assert.ok(card(g070bis).classList.contains("picked"));
+    console.log("OK Afficher plus : 48 puis la suite, top et défilement gardés");
+
+    // Recherche titre/artiste, sans accent ; seule la grille change.
+    const searchBox = $(".votes-search-input");
+    const type = text => { searchBox.value = text; searchBox.dispatchEvent(new window.Event("input", {bubbles: true})); };
+    const longHeading = $(".votes-head h1");
+    type("aurore");
+    await until(() => cards().length === 3 && count() === "3 résultats", "recherche aurore");
+    assert.deepEqual(cards().map(node => Number(node.dataset.albumId)), [first, byTitle.get("Second souffle"), zephyr]);
+    assert.equal($(".votes-more").hidden, true);
+    assert.equal(card(zephyr).querySelector(".votes-card-rank").textContent, "n°1");
+    type("ETE");
+    await until(() => cards().length === 1 && count() === "1 résultat", "recherche sans accent");
+    assert.equal(cards()[0].querySelector(".votes-card-title").textContent, "Été indien");
+    assert.equal($(".votes-head h1"), longHeading, "la page n'est pas redessinée");
+    assert.equal($(".votes-top-list"), topList);
+    // Deux recherches rapides : la première répond en dernier et n'écrase pas la seconde.
+    slowQuery = "aurore";
+    type("aurore");
+    await delay(400);
+    type("groupe 01");
+    await until(() => cards().length === 10 && count() === "10 résultats", "recherche récente");
+    await delay(800);
+    assert.equal(cards().length, 10, "la réponse périmée est ignorée");
+    assert.equal(count(), "10 résultats");
+    slowQuery = null;
+    type("");
+    await until(() => cards().length === 48 && count() === "120 albums", "recherche effacée");
+    assert.equal($(".votes-more").hidden, false);
+    console.log("OK recherche, accents, réponse périmée ignorée");
+
+    // Vote complet ; après rechargement, le top vient du vote enregistré (sans lecture par identifiants).
+    card(first).click();
+    assert.deepEqual(top(), [zephyr, g070bis, first]);
+    $(".votes-validate").click();
+    await until(() => /enregistré/.test(message()), "vote de la longue liste");
+    assert.deepEqual(posts[posts.length - 1].body, {campaignId: long.id, albumIds: [zephyr, g070bis, first]});
+    await navigate("#/versions", () => !$(".votes-grid"));
+    gets.length = 0;
+    await navigate("#/votes", () => cards().length === 48 && top().length === 3);
+    assert.deepEqual(top(), [zephyr, g070bis, first]);
+    assert.match($('.votes-top-item[data-album-id="' + zephyr + '"]').textContent, /3 points/);
+    assert.equal(gets.filter(url => /ids=/.test(url)).length, 0, "les fiches du vote viennent de la vue de campagne");
+    console.log("OK album classé hors page gardé dans le top");
+
+    // Classement visible pendant le vote : 20 lignes, puis la suite au bouton.
+    const standingRows = () => $$(".votes-standing");
+    await until(() => standingRows().length === 20, "classement : 20 premiers");
+    const leader = standingRows()[0];
+    assert.match(leader.textContent, /Matin d'aurore/);
+    assert.match(leader.textContent, /3 points/);
+    assert.equal($(".votes-results-more").hidden, false);
+    $(".votes-results-more").click();
+    await until(() => standingRows().length === 40, "classement : 20 suivants");
+    assert.equal(standingRows()[0], leader, "la suite s'ajoute sous les premières lignes");
+    assert.equal(standingRows()[20].querySelector(".votes-standing-rank").textContent, "n°21");
+    leader.querySelector(".votes-standing-toggle").click();
+    assert.equal(leader.querySelector(".votes-standing-details").hidden, false);
+    for (const expected of [60, 80, 100, 120]) {
+      $(".votes-results-more").click();
+      await until(() => standingRows().length === expected, "classement : " + expected + " lignes");
+    }
+    assert.equal($(".votes-results-more").hidden, true);
+    await alice.post("/api/votes/admin/close", {id: long.id});
+    assert.deepEqual(errors, []);
+    console.log("OK classement paginé");
 
     // ---- Administration ----
     const other = await campaign(alice, "Autre campagne", 2026, [], false);
