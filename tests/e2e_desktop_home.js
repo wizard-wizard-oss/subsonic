@@ -154,6 +154,17 @@ try {
   const offset = track.scrollLeft;
   assert.equal(heading,d.querySelector(".desktop-home h2"));
 
+  // Un premier lot trop court pour déborder (un seul album) charge la suite sans clic ni défilement.
+  run('window.shortRail=new AlbumRail("Short");document.querySelector("main").append(shortRail.root);window.shortLoads=0;' +
+    'shortRail.append([App.el("article",{text:"Only"})]);');
+  const shortTrack = w.eval("shortRail.track");
+  Object.defineProperties(shortTrack,{clientWidth:{value:1000},scrollWidth:{get(){return this.children.length*250;}}});
+  run('const fill=async()=>{shortLoads++;shortRail.append([App.el("article"),App.el("article")]);' +
+    'shortRail.more(shortLoads<2?fill:null);};shortRail.more(fill);');
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(w.eval("shortLoads"),2,"la rangée courte se complète seule, puis s'arrête quand la suite est épuisée");
+  assert.equal(shortTrack.children.length,5);
+
   // Une réponse du radar d’un ancien compte est ignorée.
   run('DesktopHome.destroy();window.otherRoute={};DesktopHome.render(document.querySelector("main"),otherRoute)');
   await settle();

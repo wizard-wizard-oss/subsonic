@@ -50,7 +50,15 @@ class AlbumRail {
     this.update();
   }
 
-  more(loader) { this.loadMore = loader; this.update(); }
+  more(loader) { this.loadMore = loader; this.update(); if (loader) this.fillIfShort(); }
+
+  /* Un lot trop court pour déborder (un seul album) n'a rien à faire défiler : sans cela la suite ne viendrait jamais.
+     Appelé après chaque lot réussi seulement, donc un échec ne relance pas de boucle ; s'arrête quand la suite est épuisée. */
+  fillIfShort() {
+    setTimeout(() => {
+      if (this.alive && this.loadMore && !this.loading && this.track.clientWidth > 0 && this.atEnd()) this.fetchMore();
+    }, 0);
+  }
 
   atEnd() { return this.track.scrollLeft + this.track.clientWidth >= this.track.scrollWidth - 24; }
 
