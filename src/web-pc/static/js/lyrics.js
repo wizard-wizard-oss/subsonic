@@ -1,6 +1,7 @@
 "use strict";
-/* Paroles du titre en cours, à droite à la place du salon. Paroles synchronisées : la ligne chantée est en
-   surbrillance et reste au milieu. Paroles simples : défilement estimé d'après l'avancement du titre, mis en pause
+/* Paroles du titre en cours, à droite à la place du salon ou agrandies au-dessus du lecteur.
+   Paroles synchronisées : la ligne chantée est en surbrillance et reste au milieu.
+   Paroles simples : défilement estimé d'après l'avancement du titre, mis en pause
    quelques secondes dès qu'on fait défiler soi-même. Au-dessus, un cadre d'anecdotes (sortie de l'album, la chanson,
    l'artiste) qui change toutes les 14 s, comme sur le Pi. */
 
@@ -23,17 +24,9 @@ class LyricsPanel {
     this.root = document.getElementById("lyrics-panel");
     this.body = el("div.lyrics-body");
     this.title = el("div.lyrics-song");
-    this.factPhoto = el("img.fact-photo", {alt: "", hidden: true, referrerPolicy: "no-referrer"});
-    this.factKind = el("strong.fact-kind");
-    this.factText = el("p.fact-text");
-    this.factBox = el("button.facts-box", {type: "button", hidden: true, title: App.t("lyrics.next_fact"),
-                                           "aria-label": App.t("lyrics.facts"), onclick: () => this.showFact()},
-                      this.factPhoto, el("span.fact-words", {}, this.factKind, this.factText));
-    App.append(this.root, [
-      el("header.lyrics-head", {}, el("h2", {text: App.t("lyrics.title")}),
-         el("button.icon-button", {type: "button", title: App.t("lyrics.close"), onclick: () => this.close()},
-            App.icon("close", 18))),
-      this.title, this.factBox, this.body]);
+    this.factBox = this.createFacts();
+    this.escapeHint = el("small.lyrics-escape", {text: App.t("lyrics.reduce_hint"), hidden: true});
+    App.append(this.root, [this.createHeader(), this.title, this.factBox, this.body, this.escapeHint]);
     this.facts = [];
     this.factIndex = 0;
     this.factTimer = null;
@@ -43,13 +36,72 @@ class LyricsPanel {
     this.plainNodes = [];
     this.current = -1;
     this.userScrolledAt = 0;
+    this.bindEvents();
+  }
+
+  createHeader() {
+    const el = App.el;
+    this.expandButton = el("button.lyrics-expand", {type: "button", "aria-expanded": "false",
+      "aria-controls": this.root.id, onclick: () => this.setExpanded(!this.isExpanded())},
+      App.icon("chevronLeft", 16), el("span", {text: App.t("lyrics.expand")}));
+    return el("header.lyrics-head", {}, el("h2", {}, App.icon("mic", 17), App.t("lyrics.title")),
+      el("div.lyrics-actions", {}, this.expandButton,
+        el("button.icon-button", {type: "button", title: App.t("lyrics.close"),
+          "aria-label": App.t("lyrics.close"), onclick: () => this.close()}, App.icon("close", 18))));
+  }
+
+  createFacts() {
+    const el = App.el;
+    this.factPhoto = el("img.fact-photo", {alt: "", hidden: true, referrerPolicy: "no-referrer"});
+    this.factKind = el("strong.fact-kind");
+    this.factText = el("p.fact-text");
+    return el("button.facts-box", {type: "button", hidden: true, title: App.t("lyrics.next_fact"),
+      "aria-label": App.t("lyrics.facts"), onclick: () => this.showFact()},
+      this.factPhoto, el("span.fact-words", {}, this.factKind, this.factText));
+  }
+
+  bindEvents() {
     for (const kind of ["wheel", "pointerdown", "keydown"]) {
       this.body.addEventListener(kind, () => { this.userScrolledAt = Date.now(); });
     }
     App.bus.on("player", () => this.follow());
+    App.bus.on("layout", () => this.centerCurrent());
+    window.addEventListener("resize", () => this.centerCurrent());
+    this.root.addEventListener("transitionend", event => {
+      if (event.target === this.root && ["width", "top"].includes(event.propertyName)) this.centerCurrent();
+    });
   }
 
   isOpen() { return document.body.dataset.lyrics === "open"; }
+
+  isExpanded() { return document.body.dataset.lyricsExpanded === "true"; }
+
+  setExpanded(expanded) {
+    expanded = expanded && this.isOpen();
+    if (expanded) document.body.dataset.lyricsExpanded = "true";
+    else delete document.body.dataset.lyricsExpanded;
+    this.expandButton.setAttribute("aria-expanded", String(expanded));
+    App.setIcon(this.expandButton, expanded ? "chevronRight" : "chevronLeft", 16, false,
+      App.t(expanded ? "lyrics.reduce" : "lyrics.expand"));
+    this.escapeHint.hidden = !expanded;
+    requestAnimationFrame(() => this.centerCurrent());
+  }
+
+  /** true si le karaoké était agrandi : Échap conserve les paroles ouvertes à droite. */
+  collapse() {
+    if (!this.isExpanded()) return false;
+    this.setExpanded(false);
+    this.expandButton.focus();
+    return true;
+  }
+
+  /** La mise en page change sans nouvelle ligne chantée : recentrer aussi à la fin de la transition. */
+  centerCurrent() {
+    if (!this.isOpen()) return;
+    const node = this.lineNodes[this.current];
+    if (node) this.scrollTo(node, 2);
+    else if (this.plainNodes.length) { this.plainScrolledAt = 0; this.sync(); }
+  }
 
   toggle() { if (this.isOpen()) this.close(); else this.open(); }
 
@@ -60,9 +112,12 @@ class LyricsPanel {
 
   /** Fermé : plus d'anecdotes qui tournent ; à la réouverture, paroles et anecdotes sont rechargées (gardées par le serveur). */
   close() {
+    const focused = this.root.contains(document.activeElement);
+    this.setExpanded(false);
     delete document.body.dataset.lyrics;
     this.songId = null;
     this.clearFacts();
+    if (focused) document.querySelector(".lyrics-toggle")?.focus();
   }
 
   /** Appelé à chaque changement du lecteur : nouveau titre -> nouvelles paroles ; sinon, suivre le rythme. */
@@ -167,6 +222,8 @@ class LyricsPanel {
   /** Amène une ligne au milieu (ou au tiers), sauf si la personne fait défiler elle-même depuis peu. */
   scrollTo(node, fraction) {
     if (Date.now() - this.userScrolledAt < 8000 || !this.body.scrollTo) return;
-    this.body.scrollTo({top: node.offsetTop - this.body.clientHeight / fraction + node.clientHeight / 2, behavior: "smooth"});
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.body.scrollTo({top: node.offsetTop - this.body.clientHeight / fraction + node.clientHeight / 2,
+      behavior: reduced ? "instant" : "smooth"});
   }
 }

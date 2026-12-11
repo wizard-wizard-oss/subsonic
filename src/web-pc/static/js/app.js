@@ -160,7 +160,10 @@ class MusicApp {
   /** Raccourcis clavier, ignorés pendant la saisie de texte. */
   bindShortcuts() {
     document.addEventListener("keydown", event => {
-      if (event.key === "Escape" && (Dialogs.close() || App.queuePanel.close())) return;
+      if (event.key === "Escape" && (Dialogs.close() || App.queuePanel.close() || App.lyrics.collapse())) {
+        event.preventDefault();
+        return;
+      }
       const target = event.target;
       const typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
       if (typing || event.ctrlKey || event.metaKey || event.altKey || Dialogs.isOpen()) return;

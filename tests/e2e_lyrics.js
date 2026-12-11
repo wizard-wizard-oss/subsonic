@@ -1,0 +1,154 @@
+// Paroles PC : agrandissement, clavier, lecture conservée et retour au panneau sans rechargement.
+// Usage : node tests/e2e_lyrics.js [jsdom]
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const {test} = require("node:test");
+const {JSDOM} = require(process.argv[2] || "jsdom");
+const wait = () => new Promise(resolve => setTimeout(resolve, 40));
+
+function page(t, response = {synced: "[00:00]Première ligne\n[00:05]Deuxième ligne", src: "LRCLIB"}) {
+  const dom = new JSDOM(`<div id="app"><header class="topbar"></header><aside class="sidebar"></aside>
+    <main id="main"><input value="Filtre conservé"><details open><summary>Section ouverte</summary></details></main>
+    <aside class="chat-panel"></aside><aside class="lyrics-panel" id="lyrics-panel"></aside>
+    <div class="video-window"><iframe></iframe></div><footer id="player"><button class="lyrics-toggle">Paroles</button></footer></div>`,
+    {url: "https://music.example/", runScripts: "outside-only", pretendToBeVisual: true});
+  const w = dom.window, d = w.document;
+  const run = code => vm.runInContext(code, dom.getInternalVMContext());
+  t.after(() => w.close());
+  for (const file of ["core", "icons", "lyrics", "app"]) {
+    run(fs.readFileSync(path.join(__dirname, "../src/web-pc/static/js/" + file + ".js"), "utf8"));
+  }
+  w.response = response;
+  run(`App.music.boot = () => {}; window.requests = [];
+    App.texts = {"lyrics.title":"Paroles", "lyrics.close":"Fermer les paroles (L)",
+      "lyrics.expand":"Agrandir", "lyrics.reduce":"Réduire", "lyrics.reduce_hint":"Échap pour réduire",
+      "lyrics.not_synced":" · non synchronisées, défilement estimé", "lyrics.source":"Source : {source}"};
+    App.api.get = async url => { requests.push(url); return url === "/api/lyrics" ? window.response
+      : {facts:[{k:"Artiste",t:"Anecdote conservée"}]}; };
+    App.player = {audio:new Audio(), current:{id:"s1",title:"Titre",artist:"Artiste"},
+      toggle(){window.toggled = true;}};
+    App.player.audio.currentTime = 6;
+    window.dialogOpen = false; window.queueOpen = false;
+    window.Dialogs = {isOpen:()=>window.dialogOpen, close:()=>{const open=window.dialogOpen;window.dialogOpen=false;return open;}};
+    App.queuePanel = {close:()=>{const open=window.queueOpen;window.queueOpen=false;return open;}};
+    App.lyrics = new LyricsPanel(App.player); App.music.bindShortcuts(); App.lyrics.open();`);
+  d.getElementById("main").scrollTop = 137;
+  const key = (key, target = d.body) => target.dispatchEvent(new w.KeyboardEvent("keydown", {key, bubbles: true, cancelable: true}));
+  const expand = () => {
+    const button = d.querySelector(".lyrics-expand");
+    assert.ok(button, "le panneau propose un bouton Agrandir");
+    button.click();
+    return button;
+  };
+  return {w, d, run, key, expand};
+}
+
+test("agrandir et réduire conservent les paroles, la lecture et la page", async t => {
+  const {w, d, run, expand} = page(t);
+  await wait();
+  const panel = d.getElementById("lyrics-panel"), body = d.querySelector(".lyrics-body");
+  const line = d.querySelector(".lyric-line.current"), main = d.getElementById("main");
+  const before = run("requests.length"), position = run("App.player.audio.currentTime");
+  const button = expand();
+  assert.equal(button.getAttribute("aria-controls"), panel.id);
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(button.textContent, "Réduire");
+  assert.equal(d.querySelector(".lyrics-escape").hidden, false);
+  button.click();
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.equal(button.textContent, "Agrandir");
+  assert.equal(d.querySelector(".lyrics-escape").hidden, true);
+  assert.strictEqual(d.querySelector(".lyrics-body"), body);
+  assert.strictEqual(d.querySelector(".lyric-line.current"), line);
+  assert.equal(line.textContent, "Deuxième ligne");
+  assert.equal(run("requests.length"), before);
+  assert.equal(run("App.player.audio.currentTime"), position);
+  assert.equal(main.scrollTop, 137);
+  assert.equal(main.querySelector("input").value, "Filtre conservé");
+  assert.equal(main.querySelector("details").open, true);
+  assert.equal(w.document.body.dataset.lyrics, "open");
+});
+
+test("Échap réduit les paroles après les dialogues et la file, sans arrêter la lecture", async t => {
+  const {d, run, key, expand} = page(t);
+  await wait();
+  const button = expand();
+  run("window.dialogOpen = true"); key("Escape");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  run("window.queueOpen = true"); key("Escape");
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  key(" "); assert.equal(run("window.toggled"), true);
+  key("Escape");
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.strictEqual(d.activeElement, button);
+  assert.equal(d.body.dataset.lyrics, "open");
+});
+
+test("fermer les paroles ou ouvrir le salon annule le mode agrandi", async t => {
+  const {d, run, key, expand} = page(t);
+  await wait();
+  expand(); key("l");
+  assert.equal(d.body.dataset.lyricsExpanded, undefined);
+  run("App.lyrics.open()");
+  assert.equal(d.querySelector(".lyrics-expand").getAttribute("aria-expanded"), "false");
+  const button = expand();
+  run("App.chatPanel = {toggle(){App.lyrics.close();}}"); key("c");
+  assert.equal(d.body.dataset.lyrics, undefined);
+  assert.equal(d.body.dataset.lyricsExpanded, undefined);
+  run("App.lyrics.open()"); button.click();
+  d.querySelector(".lyrics-head .icon-button").focus();
+  d.querySelector(".lyrics-head .icon-button").click();
+  assert.equal(d.body.dataset.lyrics, undefined);
+  assert.strictEqual(d.activeElement, d.querySelector(".lyrics-toggle"));
+});
+
+test("la ligne chantée reste centrée après l’agrandissement et sa transition", async t => {
+  const {w, d, expand} = page(t);
+  await wait();
+  const body = d.querySelector(".lyrics-body"), line = d.querySelector(".lyric-line.current"), scrolls = [];
+  Object.defineProperty(body, "clientHeight", {value:400});
+  Object.defineProperty(line, "offsetTop", {value:500, configurable:true});
+  Object.defineProperty(line, "clientHeight", {value:40});
+  body.scrollTo = options => scrolls.push(options.top);
+  expand(); await wait();
+  assert.ok(scrolls.includes(320), "recentrage même sans nouvel événement de lecture");
+  Object.defineProperty(line, "offsetTop", {value:600, configurable:true});
+  const event = new w.Event("transitionend");
+  Object.defineProperty(event, "propertyName", {value:"width"});
+  d.getElementById("lyrics-panel").dispatchEvent(event);
+  assert.equal(scrolls.at(-1), 420);
+});
+
+test("les paroles simples restent agrandissables avec leur avertissement", async t => {
+  const {d, run, expand} = page(t, {plain:"Une ligne\nLa suivante",src:"lyrics.ovh"});
+  await wait();
+  const line = d.querySelector(".lyric-plain"), before = run("requests.length");
+  expand();
+  assert.strictEqual(d.querySelector(".lyric-plain"), line);
+  assert.ok(d.querySelector(".lyrics-source").textContent.includes("défilement estimé"));
+  assert.equal(run("requests.length"), before);
+});
+
+test("le recentrage respecte la préférence de réduction des animations", async t => {
+  const {w, d, expand} = page(t);
+  await wait();
+  w.matchMedia = query => ({matches:query === "(prefers-reduced-motion: reduce)"});
+  const scrolls = [];
+  d.querySelector(".lyrics-body").scrollTo = options => scrolls.push(options);
+  expand(); await wait();
+  assert.ok(scrolls.length);
+  assert.equal(scrolls.at(-1).behavior, "instant");
+});
+
+test("un changement de titre et une vidéo conservent le mode karaoké", async t => {
+  const {d, run, expand} = page(t);
+  await wait();
+  const frame = d.querySelector("iframe");
+  d.body.dataset.video = "on";
+  const button = expand();
+  run('App.player.current = {id:"s2",title:"Nouveau titre",artist:"Artiste"}; App.bus.emit("player")');
+  await wait();
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(d.querySelector(".lyrics-song").textContent, "Nouveau titre — Artiste");
+  assert.strictEqual(d.querySelector("iframe"), frame);
+  assert.equal(d.body.dataset.video, "on");
+});

@@ -104,7 +104,9 @@ body:where(:not([data-desktop-layout]))[data-sidebar="hidden"] .sidebar { displa
 }
 /* Paroles : même place que le salon (colonne de droite), qui est alors masqué */
 .lyrics-panel { grid-area: chat; display: none; flex-direction: column; min-width: 0; min-height: 0;
-                border-left: 1px solid var(--line); background: var(--bg-raised); }
+                position: fixed; top: var(--topbar); right: 0; bottom: var(--playerbar); width: var(--chat-width); z-index: 19;
+                border-left: 1px solid var(--line); background: var(--bg-raised);
+                transition: width .4s ease, top .4s ease; }
 body[data-lyrics="open"] .lyrics-panel { display: flex; }
 body[data-lyrics="open"] .chat-panel { display: none; }
 body:where(:not([data-desktop-layout]))[data-lyrics="open"][data-sidebar="pinned"] .app { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--chat-width); }

@@ -1,5 +1,17 @@
 # Déployer le projet
 
+## Paroles agrandies pour le karaoké · 1.44 publiée (11/12/2026)
+
+Livraison de six fichiers de présentation, isolée à partir des empreintes de la 1.43 en production.
+Les sept tests jsdom du panneau passent sur les sources exactes livrées. Le site est sain sur l’image
+`2aa2f6aace86`, avec 402 fichiers exécutés conformes ; HTTPS annonce la 1.44, les textes du karaoké et
+110 scripts et feuilles de style conformes à l’image. Aucun changement de service, migration ou configuration.
+
+Sauvegarde SQLite cohérente au schéma 35, intégrité et clés étrangères vérifiées :
+`../pimedia-backups/pre-1.44-20261211T221818Z/`. Sources archivées et image de retour :
+`pimedia-web:pre-1.44-20261211T221818Z`. Seul le service web a été recréé.
+La suite complète n’a pas été relancée pour cette présentation, conformément à la demande de l’utilisateur.
+
 ## Artistes similaires sur les fiches · 1.43 publiée (11/12/2026)
 
 Sept fichiers isolés à partir des sources en production. La suite ciblée a validé 35 tests Python et le

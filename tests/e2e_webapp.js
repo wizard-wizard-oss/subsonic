@@ -666,8 +666,24 @@ function makeEventSource(jar) {
   w.eval("App.player.audio").dispatchEvent(new w.Event("timeupdate"));
   check("ligne en cours suivie en rythme", await until(() => $(".lyric-line.current") &&
         $(".lyric-line.current").textContent === "Deuxième ligne"));
+  const lyricLine = $(".lyric-line.current"), lyricMain = $("#main");
+  lyricMain.scrollTop = 79;
+  check("paroles : bouton Agrandir disponible", !!$(".lyrics-expand"));
+  if ($(".lyrics-expand")) {
+    $(".lyrics-expand").click();
+    check("karaoké : tout l’espace au-dessus du lecteur", $(".lyrics-expand").textContent === "Réduire" &&
+          $(".lyrics-expand").getAttribute("aria-expanded") === "true" &&
+          w.getComputedStyle($("#lyrics-panel")).top === "0px" &&
+          w.getComputedStyle($(".facts-box")).display === "none" && !$("#player").hidden);
+    key(d.body, "Escape");
+    check("karaoké : Échap réduit sans recharger la page ni les paroles", d.body.dataset.lyrics === "open" &&
+          $(".lyrics-expand").getAttribute("aria-expanded") === "false" &&
+          $(".lyric-line.current") === lyricLine && lyricMain.scrollTop === 79);
+    $(".lyrics-expand").click();
+  }
   key(d.body, "c");
-  check("C : le salon reprend sa place", !d.body.dataset.lyrics && w.getComputedStyle($("#chat-panel")).display !== "none");
+  check("C : le salon reprend sa place", !d.body.dataset.lyrics && !d.body.dataset.lyricsExpanded &&
+        w.getComputedStyle($("#chat-panel")).display !== "none");
 
   // --- recherche : nom partiel sans accent, lien vers le même dossier que la barre ---
   type($("#search"), "bjor");

@@ -1,5 +1,17 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Paroles agrandies pour le karaoké · 1.44 publiée (11/12/2026)
+Maquette validée puis intégrée au panneau existant : expansion vers la gauche sur la fenêtre, paroles agrandies,
+anecdotes et navigation masquées, lecteur accessible. « Réduire » ou Échap restaure le panneau sans rechargement
+des paroles ni de la page. La vidéo officielle conserve son iframe. Aucun changement de service, de base ou d’édition Pi.
+Tests jsdom dédiés écrits et vus en échec avant le code : sept cas verts, avec le parcours général du site,
+les parcours mobile et bureau, le lecteur et 19 tests Python ciblés. Contrôle visuel sur le faux Subsonic à
+1 280 et 390 px ; pas d’audio réel ni de contrôle tactile physique.
+Publication ciblée demandée par l’utilisateur : six fichiers, image `2aa2f6aace86`, conteneur sain,
+402 fichiers exécutés et 110 ressources HTTPS conformes. Sauvegarde et retour dans [Déploiement](DEPLOIEMENT.md).
+Suite complète non relancée pour cette présentation ; aucune PR créée.
+Voir [Paroles et anecdotes](features/paroles.md).
+
 ## Artistes similaires sur les fiches · 1.43 publiée (11/12/2026)
 Bloc partagé sous les boutons des fiches artiste et album, avec deux lignes de pastilles et « Afficher plus ».
 L'album utilise l'identité ID3 de l'artiste crédité pour interroger la même route et le même cache que la fiche

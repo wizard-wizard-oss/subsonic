@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.44"
+  date: 2026-12-11
+  title: "Les paroles s’agrandissent pour chanter"
+  changes:
+    - "Dans les paroles, « Agrandir » étend le panneau vers la gauche sur toute la fenêtre, avec de grands caractères et le lecteur toujours accessible en bas. Les anecdotes s’effacent pendant le karaoké."
+    - "« Réduire » ou Échap ramène les paroles à droite, sans interrompre le morceau ni perdre votre place dans la page."
+
 - version: "1.43"
   date: 2026-12-11
   title: "Des artistes similaires sur les fiches album"

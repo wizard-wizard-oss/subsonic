@@ -595,6 +595,9 @@ webapp:
     open_soundcloud: "Ouvrir sur SoundCloud"
   lyrics:
     title: "Paroles"
+    expand: "Agrandir"
+    reduce: "Réduire"
+    reduce_hint: "Échap pour réduire"
     close: "Fermer les paroles (L)"
     searching: "Recherche des paroles…"
     none: "Aucune parole trouvée pour ce titre."
