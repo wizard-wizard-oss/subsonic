@@ -142,7 +142,7 @@ class QueuePanel {
     const el = App.el, player = this.player, current = i === player.index;
     const row = el("tr.queue-row" + (current ? ".current" : ""), {
       draggable: "true", tabIndex: 0, dataset: {index: i},
-      ondblclick: () => player.load(i),
+      ondblclick: () => player.playAt(i),
       onkeydown: e => this.onKey(e, i),
       ondragstart: e => this.dragStart(e, i, row), ondragover: e => this.dragOver(e, row),
       ondragleave: () => row.classList.remove("drop-before", "drop-after"),
@@ -177,7 +177,7 @@ class QueuePanel {
       const moved = this.body.querySelector('tr[data-index="' + Math.max(0, Math.min(to, player.queue.length - 1)) + '"]');
       if (moved) moved.focus();
     } else if (event.key === "Enter") {
-      player.load(i);
+      player.playAt(i);
     } else if (event.key === "Delete" || event.key === "Backspace") {
       player.removeAt(i);
     }

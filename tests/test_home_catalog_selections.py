@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from pimedia.webapp.personal_home.catalog import HomeCatalog
 from pimedia.webapp.personal_home.entities import Album, PAGE_SIZE, Seed, SUGGESTION_PAGES
+from pimedia.webapp.artist_similarities.entities import RelatedLibraryArtist, SimilarArtistsPage
 
 
 class HomeCatalogSelectionsTest(unittest.TestCase):
@@ -11,7 +12,7 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.calls = []
         self.user = SimpleNamespace(id=1, username='alice', subsonic_salt='s', subsonic_token='t')
         self.seed = Seed('song', 'Song', 'source', 'Source', 'start', 'Starting album', 'Black Metal', '')
-        self.library = SimpleNamespace(subsonic=SimpleNamespace(call=self.call), similar_artists=lambda *args: [],
+        self.library = SimpleNamespace(subsonic=SimpleNamespace(call=self.call), similar_artists=lambda *args: SimilarArtistsPage(),
                                        genres=lambda user: [], albums=self.albums)
         self.catalog = HomeCatalog(self.library, None)
 
@@ -34,7 +35,7 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.assertTrue(self.catalog.family_albums(self.user, 'metal').complete)
         self.library.similar_artists = down
         self.assertFalse(self.catalog.related(self.user, self.seed).complete)
-        self.library.similar_artists = lambda *args: []
+        self.library.similar_artists = lambda *args: SimilarArtistsPage()
         self.library.albums = down
         self.catalog.cache.clear()                  # la page du style lue plus haut est gardée 60 s
         self.assertFalse(self.catalog.related(self.user, self.seed).complete)
@@ -65,8 +66,8 @@ class HomeCatalogSelectionsTest(unittest.TestCase):
         self.assertEqual([call for call in self.calls if len(call) == 2], [('Black Metal', 0)])
 
     def test_related_artists_use_existing_library_lastfm_access_and_one_album_per_artist(self):
-        self.library.similar_artists = lambda user, identity: [dict(id='-1'), dict(id='source'),
-                                                              dict(id='near'), dict(id='other')]
+        self.library.similar_artists = lambda user, identity: SimilarArtistsPage(tuple(
+            RelatedLibraryArtist(i, i) for i in ('-1', 'source', 'near', 'other')))
         result = self.catalog.related(self.user, self.seed, (Album('near-one', 'First', 'near'),)).albums
         self.assertEqual([album.id for album in result], ['near-two', 'other-one'])
         self.assertEqual([call[1] for call in self.calls if len(call) == 3], ['getArtist', 'getArtist'])

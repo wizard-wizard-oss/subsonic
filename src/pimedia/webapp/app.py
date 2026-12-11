@@ -20,6 +20,7 @@ from .tags.audio import AudioTags
 from .library.artists import ArtistIndexes
 from .artist_discogs import ArtistDiscogsLinks
 from .artist_portraits import ArtistPortraits
+from .artist_similarities.service import ArtistSimilarities
 from .avatars import Avatars
 from .chat import Chat
 from .covers import MAX_IMAGE_BYTES, Covers
@@ -174,6 +175,10 @@ class WebApplication:
         self.musicbrainz = MusicBrainz(metadata, self.external_http)
         self.discogs = Discogs(metadata, self.config.discogs_api_key, self.external_http)
         self.lastfm = LastFm(metadata, self.config.lastfm_api_key, self.external_http)
+        self.deezer = Deezer(self.external_http, store=metadata)
+        self.artist_similarities = ArtistSimilarities(self.subsonic, self.lastfm, self.deezer, self.musicbrainz,
+                                                      store=metadata, local_names=self.artist_indexes.cached_names)
+        self.library.similarities = self.artist_similarities
         self.exploration = Exploration(self.musicbrainz, self.folders, self.library)
         self.tag_sources = TagSources(self.musicbrainz, self.discogs)
         self.discogs_catalogs = DiscogsCatalogs(self.discogs)
@@ -199,7 +204,7 @@ class WebApplication:
     def _build_music(self):
         """Salon, mix, écoute, profils, musique d'ailleurs, playlists, découverte par label et actualité."""
         self.chat = Chat(self.messages, self.users, self.hub, self._album_info)
-        self.mixes = Mixes(self.subsonic)
+        self.mixes = Mixes(self.subsonic, similarities=self.artist_similarities)
         self.listening = Listening(self.subsonic)
         self.avatars = Avatars(AvatarRepository(self.db), self.users, self.subsonic)
         self.radios = Radios(self.subsonic)
@@ -211,7 +216,7 @@ class WebApplication:
                                    PlaylistExtRepository(self.db), self.ext_favorites)
         self.playlist_gallery = PlaylistGallery(self.playlists)
         self.imports = PlaylistImport(self.subsonic, self.extmusic, self.playlists, self.ext_favorites,
-                                      DeezerReader(Deezer(self.external_http)))
+                                      DeezerReader(self.deezer))
         self.youtube_versions = YouTubeVersions(self.extmusic)
         self.label_discovery = LabelDiscovery(self.discogs_catalogs, self.discogs, self.lastfm, self.imports,
                                                youtube_versions=self.youtube_versions)
@@ -222,7 +227,7 @@ class WebApplication:
         targets = ListeningTargets(self.folders, self.discogs, self.artist_discogs.library_key, self.library)
         self.listening_history, self.personal_home = personal_home.build(self, targets)
         self.listen_later = ListenLater(ListenLaterRepository(self.db), targets)
-        self.album_votes = AlbumVotes(AlbumVotesRepository(self.db), self.library, self.subsonic)
+        self.album_votes = AlbumVotes(AlbumVotesRepository(self.db), self.library, self.subsonic, deezer=self.deezer)
         self.recommendations = Recommendations(RecommendationRepository(self.db), RecommendationCommentRepository(self.db),
                                              targets, self.users, self.hub)
 
@@ -278,7 +283,7 @@ class WebApplication:
         notifications = NotificationController(self.notifications)
         imports = ImportController(self.imports)
         album_votes = AlbumVotesController(self.album_votes)
-        return (PersonalHomeController(self.personal_home, self.listening_history),
+        return (PersonalHomeController(self.personal_home, self.listening_history, self.home_album_mix),
                 PlaylistGalleryController(self.playlist_gallery),
                 auth, library, chat, mixes, playlists, listening, listen_later, profile, lyrics, facts, exploration,
                 discogs, extmusic, uploads, news, releases, covers, tags, notifications, imports, album_votes)

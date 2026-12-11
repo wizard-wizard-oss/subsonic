@@ -59,7 +59,11 @@ class FolderPagesTest(WebAppTestCase):
         self.subsonic._folder = lambda folder_id, user: dict(rename(folder_id, user), name="Dälek") \
             if folder_id == "dir-ar1" else rename(folder_id, user)
         self.assertEqual(self.bob.get("/api/artist?id=fdir-ar1").json()["name"], "Dälek")
-        self.assertEqual(self.bob.get("/api/album?id=fdir-al1").json()["artist"], "Dälek")
+        for album_id in ("fdir-al1", "al1"):
+            with self.subTest(album_id=album_id):
+                album = self.bob.get("/api/album?id=" + album_id).json()
+                self.assertEqual((album["artist"], album["artistId"]), ("Dälek", "fdir-ar1"))
+                self.assertEqual((album["id3ArtistName"], album["id3ArtistId"]), ("ABBA", "ar1"))
 
     def test_album_page_reads_the_folder_and_its_discs(self):
         album = self.bob.get("/api/album?id=fdir-al1").json()

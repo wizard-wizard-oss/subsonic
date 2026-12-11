@@ -14,6 +14,10 @@
 .artist-actions :is(button, a.button) { font-size: 12px; padding: 5px 10px; min-height: 30px; }
 .artist-actions .artist-discogs-shortcut { color: var(--accent-strong); border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
   background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.similar > .section-head { margin: 0 0 8px; }
+.similar-chips { position: relative; align-items: flex-start; }
+.similar-chips .chip { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.similar-more { margin-top: 8px; }
 .page-sections { display: flex; flex-wrap: wrap; gap: 6px 22px; padding: 3px 0 12px; margin: 16px 0 24px; border-bottom: 1px solid var(--line); }
 .page-sections a { font-size: 13px; color: var(--text-soft); padding: 5px 0; }
 .page-sections a:hover, .page-sections .discogs-section-link { color: var(--accent-strong); }

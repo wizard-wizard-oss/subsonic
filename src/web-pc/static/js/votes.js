@@ -41,7 +41,7 @@ class VotesPage {
     return App.el("header.votes-head", {},
       App.el("h1", {text: view.campaign.title}),
       App.el("p.votes-dates.muted", {text: VotesPage.statusText(view)}),
-      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}), VotesPage.adminLink());
+      App.el("p.votes-voters.muted", {text: App.plural("votes.voters", view.voters)}), VotesPage.adminLink(), VotesUI.randomButton(view.campaign.id, () => this.isCurrent(), view.limits.playbackParallel));
   }
 
   /** Lien vers l'écran d'administration, pour les admins seulement (aussi quand aucune campagne n'existe). */

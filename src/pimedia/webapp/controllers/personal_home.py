@@ -2,11 +2,12 @@
 from .base import get, int_param, ok, post
 from .library import item_id
 from ..personal_home.entities import SELECTION_BODY_LIMIT
+from ..personal_home.playback import HOME_MIX_BODY_LIMIT
 
 
 class PersonalHomeController:
-    def __init__(self, home, history):
-        self.home, self.history = home, history
+    def __init__(self, home, history, playback):
+        self.home, self.history, self.playback = home, history, playback
 
     def page(self, request, user):
         return ok(self.home.page(user, int_param(request, "before", strict=True)).to_api())
@@ -23,9 +24,13 @@ class PersonalHomeController:
     def compilations(self, request, user):
         return ok(self.home.compilations(user).to_api())
 
+    def mix(self, request, user, body):
+        return ok(self.playback.build(user, body).to_api())
+
     def routes(self):
         return [get("/api/home/personal", self.page),
                 get("/api/home/selections", self.selections),
                 get("/api/home/compilations", self.compilations),
                 post("/api/home/selection", self.selection_page, body_limit=SELECTION_BODY_LIMIT),
-                post("/api/listening/history", self.record, right="stream")]
+                post("/api/listening/history", self.record, right="stream"),
+                post("/api/home/mix", self.mix, right="stream", body_limit=HOME_MIX_BODY_LIMIT)]

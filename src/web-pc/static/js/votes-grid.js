@@ -100,19 +100,19 @@ class VotesGrid {
   mark(card, albumId) {
     const rank = this.picks.indexOf(albumId) + 1;
     card.classList.toggle("picked", rank > 0);
-    card.setAttribute("aria-pressed", String(rank > 0));
+    const pick = card.querySelector(".votes-card-pick");
+    pick.setAttribute("aria-pressed", String(rank > 0));
+    pick.textContent = App.t(rank ? "votes.unselect" : "votes.select");
     card.querySelector(".votes-card-rank").textContent = rank ? App.t("votes.rank", {rank}) : "";
   }
 
   card(album) {
-    const el = App.el;
-    return el("button.votes-card", {type: "button", disabled: !this.onPick, dataset: {albumId: album.id},
-      "aria-pressed": "false", title: App.t("votes.pick", {title: album.title}),
-      onclick: () => this.onPick(album.id)},
-      el("span.votes-card-cover", {}, VotesUI.cover(this.campaignId, album, 170), el("span.votes-card-rank")),
-      el("strong.votes-card-title", {text: album.title}),
-      el("span.votes-card-artist", {text: album.artist}),
-      album.year ? el("span.votes-card-year", {text: String(album.year)}) : null);
+    const card = Views.albumCard(VotesUI.libraryAlbum(album), {cover: () => VotesUI.cover(this.campaignId, album, 170)});
+    card.classList.add("votes-card");
+    card.dataset.albumId = album.id;
+    card.append(App.el("span.votes-card-rank"), App.el("button.votes-card-pick", {type: "button", disabled: !this.onPick,
+      title: App.t("votes.pick", {title: album.title}), onclick: () => this.onPick(album.id)}));
+    return card;
   }
 
   destroy() { clearTimeout(this.timer); }

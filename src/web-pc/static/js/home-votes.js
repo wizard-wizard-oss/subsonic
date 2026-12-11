@@ -28,6 +28,7 @@ class HomeVotes {
 
   /** Sous le bloc de reprise, avant les autres rangées. */
   place(node, rail = null) {
+    HomeSections.attach(node, "votes", App.t("votes.title"));
     this.page.resume.root.after(node);
     this.node = node;
     this.rail = rail;

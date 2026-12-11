@@ -65,10 +65,51 @@ const VotesUI = (() => {
     return App.api.get("/api/votes/albums", {campaign: campaignId, ids: ids.join(",")});
   }
 
+  /** Identité de lecture Subsonic, distincte de l'identifiant local du candidat. */
+  function libraryAlbum(album) {
+    return {id: album.subsonicId, name: album.title, artist: album.artist, year: album.year};
+  }
+
+  /** Lit toutes les pages du réservoir, indépendamment du filtre et des cartes déjà affichées. */
+  async function randomPlay(campaignId, button, isCurrent, parallel) {
+    if (button.disabled) return;
+    const isLatest = App.player.requestPlayback();
+    const current = () => isCurrent() && isLatest();
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    try {
+      const ids = [];
+      let offset = 0, page;
+      do {
+        page = await albumsPage(campaignId, offset, "");
+        if (!current()) return;
+        ids.push(...page.albums.map(album => album.id));
+        offset += page.albums.length;
+      } while (page.albums.length && offset < page.total);
+      if (!ids.length) { App.toast(App.t("mix.empty"), "error"); return; }
+      const songs = await VotePlayback.songs(campaignId, ids, parallel, current, (count, total) => {
+        button.querySelector("span").textContent = App.t("votes.mix_progress", {count, total});
+      });
+      if (!current()) return;
+      if (songs.length) App.player.playList(songs, 0, true);
+      else App.toast(App.t("mix.empty"), "error");
+    } catch (error) {
+      if (current()) App.toast(App.errorText(error), "error");
+    } finally { button.disabled = false; button.removeAttribute("aria-busy");
+      button.querySelector("span").textContent = App.t("votes.random_play"); }
+  }
+
+  function randomButton(campaignId, isCurrent, parallel) {
+    if (!App.can("stream")) return null;
+    const button = App.setIcon(App.el("button.votes-random", {type: "button", text: App.t("votes.random_play"),
+      onclick: () => randomPlay(campaignId, button, isCurrent, parallel)}), "shuffle", 18, false, App.t("votes.random_play"));
+    return button;
+  }
+
   /** « 2026-12-31 » -> « 31 décembre 2026 » (jour civil, sans décalage de fuseau). */
   function day(iso) {
     return new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", {day: "numeric", month: "long", year: "numeric"});
   }
 
-  return {draft, saveDraft, addToDraft, takeFullNotice, clearDraft, cover, albumsPage, albumsByIds, day};
+  return {draft, saveDraft, addToDraft, takeFullNotice, clearDraft, cover, albumsPage, albumsByIds, day, libraryAlbum, randomButton};
 })();

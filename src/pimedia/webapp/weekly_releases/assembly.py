@@ -17,7 +17,7 @@ def build(app):
     sync = ReleaseSync(app.musicbrainz, listenbrainz, trends, sources, releases, profiles, users=app.users.by_priority,
                        lastfm=app.lastfm)
     styles = WeeklyReleases(app.musicbrainz, ReleaseSubscriptions(app.db))
-    radar = RadarService(app.musicbrainz, app.lastfm, sources, releases, profiles, sync, styles,
+    radar = RadarService(app.musicbrainz, app.artist_similarities, sources, releases, profiles, sync, styles,
                          local=app.exploration.local)
     return styles, radar, sync
 

@@ -6,6 +6,61 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.43"
+  date: 2026-12-11
+  title: "Des artistes similaires sur les fiches album"
+  changes:
+    - "Retrouvez les artistes similaires juste sous les boutons des fiches artiste et album. Les deux premières lignes s’affichent directement. « Afficher plus » ouvre la suite quand il reste des suggestions."
+
+- version: "1.42.1"
+  date: 2026-12-10
+  title: "Last.fm exige un abonnement payant pour les artistes similaires"
+  changes:
+    - "L’accès à cette partie de l’API Last.fm est réservé aux abonnés Pro. Sans cet abonnement, le site utilise pour l’instant les relations déjà conservées, complétées par Deezer et MusicBrainz."
+    - "Les radios et les mix utilisent en priorité les relations déjà conservées et les artistes repérés dans la bibliothèque. Ils s’arrêtent dès qu’ils ont assez de choix."
+    - "Enregistrer un mix actualise la liste des playlists et ouvre la playlist créée."
+    - "La fiche artiste affiche l’avancement de la recherche et indique quand aucun artiste similaire n’a été trouvé."
+
+- version: "1.42"
+  date: 2026-12-10
+  title: "Des artistes proches conservés et complétés"
+  changes:
+    - "Les relations Last.fm déjà récupérées par Subsonic sont conservées dans l’application sans expiration. Deezer et MusicBrainz complètent les suggestions manquantes sans effacer les précédentes."
+    - "La fiche artiste, les suggestions de l’accueil, les mix et le radar utilisent le même cache. La fiche indique l’origine des suggestions ; MusicBrainz rapproche les styles communs."
+    - "Chaque artiste garde la date et l’état de consultation des deux compléments, même quand ils ne donnent aucun résultat. Les anciens caches peuvent être enrichis, et une relation trouvée de A vers B ajoute aussi le chemin de B vers A."
+    - "Un échec Last.fm ne mélange plus les proches d’un artiste avec ceux d’un autre groupe."
+
+- version: "1.41"
+  date: 2026-12-04
+  title: "Un titre de chaque album pour préparer votre vote"
+  changes:
+    - "La lecture aléatoire des votes inclut un titre de chaque album disponible de la campagne, sans limiter la longueur de la file."
+    - "Pour chaque album, la sélection privilégie le titre le plus populaire sur Deezer, puis le plus écouté dans Subsonic, puis le hasard. Les données Deezer sont conservées une semaine ; la progression de la préparation est affichée."
+
+- version: "1.40.2"
+  date: 2026-12-04
+  title: "Des commandes de lecture discrètes dans les votes"
+  changes:
+    - "Dans le classement des votes, la lecture et l’ajout à la file prennent la forme de petits boutons ronds, regroupés à côté du titre, au lieu de grandes barres. Les titres restent lisibles sur mobile."
+
+- version: "1.40.1"
+  date: 2026-12-04
+  title: "Des artistes alternés et un accueil plus lisible"
+  changes:
+    - "Les mixes de l’accueil alternent les artistes autant que la sélection le permet, et le lecteur conserve cet ordre au lancement."
+    - "Un trait remplace la croix pour réduire une section de l’accueil. La flèche qui permet de la réafficher reste inchangée."
+
+- version: "1.40"
+  date: 2026-12-04
+  title: "Écouter avant de voter et organiser son accueil"
+  changes:
+    - "Dans les votes, les cartes d’albums proposent la lecture sur la pochette, l’ajout à la file et le glisser vers une playlist. Un bouton séparé permet de choisir ou de retirer un album de votre top."
+    - "La lecture aléatoire des votes pioche parmi tous les albums en lice, y compris ceux des pages suivantes, pour l’édition actuelle comme pour les prochaines. La lecture est aussi disponible dans votre top et dans le classement."
+    - "Sur une fiche artiste, « Tout lire » lance l’ensemble des titres populaires."
+    - "Sur l’accueil, la croix réduit chaque section à son titre et la flèche la réaffiche. Le choix reste mémorisé sur ce navigateur, séparément pour chaque compte, même après l’écoute d’autres titres du même album."
+    - "L’aléatoire des rangées de l’accueil explore toute leur sélection, y compris les pages non affichées, sans ajouter de pochettes à l’écran. Il prépare 30 titres différents ; si la sélection en contient moins, il propose tous ses titres disponibles."
+    - "Le top personnel reste lisible sur les petits écrans. Un mix en préparation ne remplace plus une lecture choisie ensuite, et la restauration de la file au démarrage conserve votre dernier choix."
+
 - version: "1.39.1"
   date: 2026-12-01
   title: "Les sélections de l'accueil se complètent seules"

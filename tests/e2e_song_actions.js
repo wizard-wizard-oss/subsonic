@@ -4,7 +4,7 @@ const {JSDOM}=require(process.argv[2]||"jsdom");
 const dom=new JSDOM('<main></main>',{url:"https://music.example/",runScripts:"outside-only"});
 const d=dom.window.document,run=code=>vm.runInContext(code,dom.getInternalVMContext());
 const load=file=>run(fs.readFileSync(path.join(__dirname,"../src/web-pc/static/js/"+file+".js"),"utf8"));
-try{
+(async()=>{try{
   for(const file of ["core","icons","song-columns"])load(file);
   run('App.user={id:1,roles:["stream"]};App.preferences={browse_track:true};App.songColumns=["track","duration"];App.player={current:null,playList(songs,i){this.current=songs[i];}};const ListenLaterUI={recommendButton:()=>App.el("button")};');
   load("song-heart"); load("views");
@@ -19,5 +19,17 @@ try{
   run('App.preferences.browse_track=false;App.bus.emit("preferences",App.preferences)');
   assert.equal(second.querySelector('[data-song-column="track"]').hidden,true);
   assert.equal(second.querySelector('.row-play').parentElement.hidden,false);
-  run('table.destroy()');dom.window.close();console.log("OK pistes : lecture près du numéro et disponible lorsque le numéro est masqué");
+  run('table.destroy()');
+  run(`var popularSongs=Array.from({length:7},(_,i)=>({id:'popular'+i,title:'Titre '+i}));
+    App.api.get=async()=>({songs:popularSongs});
+    var popular=App.el('section');document.querySelector('main').append(popular);`);
+  await run('Views.artist.loadPopular(popular,"Artiste",{})');
+  assert.equal(d.querySelectorAll('section tr.song').length,5);
+  assert.ok(d.querySelector('.artist-popular-play'));
+  run('App.player.playList=songs=>window.playedPopular=songs');
+  d.querySelector('.artist-popular-play').click();
+  assert.equal(run('playedPopular.length'),7,'Tout lire inclut les titres au-delà des cinq affichés');
+  run('Views.artist.table.destroy()');dom.window.close();console.log("OK pistes : lecture près du numéro et disponible lorsque le numéro est masqué");
 }catch(error){console.error(error);dom.window.close();process.exitCode=1;}
+
+})();

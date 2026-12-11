@@ -11,6 +11,7 @@ from .albums import CampaignAlbums, page_offset
 from .campaigns import CampaignLookup, is_identity
 from .entities import EDITIONS_PAGE, HOME_CANDIDATES, RECENT_CLOSED_DAYS, RESULTS_PAGE
 from .finder import AlbumFinder
+from .playback import VoteAlbumPlayback
 from .rules import rank_standings
 from .views import CampaignView, Edition, EditionsPage, HomeState, RankedAlbum, Results
 
@@ -30,7 +31,7 @@ def checked_ballot(album_ids, top_size, known_ids):
 
 
 class AlbumVotes:
-    def __init__(self, repository, library, subsonic, clock=time.time, finder=None):
+    def __init__(self, repository, library, subsonic, clock=time.time, finder=None, deezer=None):
         self.repository, self.clock = repository, clock
         self.lookup = CampaignLookup(repository, clock)
         # Un seul processus (serveur à fils) : ce verrou rend atomiques « vérifier puis écrire » des opérations qui
@@ -39,6 +40,7 @@ class AlbumVotes:
         self.admin = CampaignAdmin(repository, library, subsonic, self.lookup, clock, self.lock,
                                    finder or AlbumFinder(library, clock))
         self.candidates = CampaignAlbums(repository, subsonic)
+        self.playback = VoteAlbumPlayback(library, deezer)
 
     # --- administration (Forbidden si le compte n'est pas admin) ---
     def create(self, user, fields):
@@ -88,6 +90,13 @@ class AlbumVotes:
         if ids is not None:
             return self.candidates.chosen(campaign, ids)
         return self.candidates.page(campaign, offset, query)
+
+    def album_song(self, user, campaign_id, album_id):
+        campaign = self.lookup.visible(user, campaign_id)
+        albums = self.candidates.chosen(campaign, [album_id]).albums
+        if not albums:
+            raise AlbumVoteError("votes.ballot_unknown_album")
+        return self.playback.select(user, albums[0].subsonic_id)
 
     def vote(self, user, campaign_id, album_ids):
         """Remplace le vote de la personne ; un refus laisse l'ancien vote intact. Sous le verrou : la taille du top

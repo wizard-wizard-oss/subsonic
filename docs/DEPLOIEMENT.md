@@ -1,5 +1,133 @@
 # Déployer le projet
 
+## Artistes similaires sur les fiches · 1.43 publiée (11/12/2026)
+
+Sept fichiers isolés à partir des sources en production. La suite ciblée a validé 35 tests Python et le
+parcours jsdom des deux fiches avant publication. Le conteneur est sain sur l'image `d888863a1c14`,
+avec 402 fichiers exécutés conformes. La version publique est 1.43 et 110 scripts et feuilles de style
+HTTPS correspondent à l'image.
+
+La fiche Depeche Mode et l'album Violator partagent la même identité ID3 et 15 suggestions lues sur
+le serveur. Le contrôle DOM avec ces données et les scripts servis en HTTPS confirme le placement
+sous les boutons et le dépliage des deux fiches.
+
+Sauvegarde : `../pimedia-backups/pre-1.43-20261211T214358Z/` et image
+`pimedia-web:pre-1.43-20261211T214358Z`. SQLite vérifié au schéma 35.
+
+## Radios et mix d’artistes · 1.42.1 publiée (10/12/2026)
+
+Publication ciblée de dix fichiers du site avec arrêt du parcours dès que la sélection est suffisante, utilisation
+du cache à quatre niveaux et ouverture de la playlist enregistrée. Cache importé conservé, schéma 35 intègre.
+Le retour est disponible dans `../pimedia-backups/pre-1.42.1-20261210T022814Z/` et dans l'image
+`pimedia-web:pre-1.42.1-20261210T022814Z`. Le conteneur a servi les 401 fichiers attendus.
+L'image finale `dbb3fef499b7` met l'abonnement payant Last.fm dans le titre de la 1.42.1.
+La réponse `/api/versions` a confirmé le titre publié.
+Tests ciblés du mix, des fiches, du cache et des versions, parcours jsdom de sauvegarde et mesures réelles de la
+radio Depeche Mode et du mix CCCP. La suite complète n'a pas été relancée à la demande de l'utilisateur.
+
+## Cache des artistes proches · 1.42 publiée (10/12/2026)
+
+L'outil conserve d'abord les deux caches Last.fm de Subsonic dans une nouvelle archive privée, puis vérifie
+les fichiers, leurs SHA-256 et le CRC gzip. Il ne copie pas la configuration Subsonic et ne modifie jamais la source.
+L'import garde l'archive brute à côté de `webapp.db` et fait une union des relations après préparation dans une base temporaire, avec une courte transaction finale.
+Aucune migration ni dépendance nouvelle. Les erreurs et l'aide de l'outil passent par `i18n/fr.yaml`.
+
+Depuis la racine du dépôt, avec Python 3.11 (celui de l’image web) et les dépendances de l’application :
+
+```bash
+PYTHONPATH=src python3 -m deploy.pc.lastfm_cache create /chemin/subsonic /chemin/cache.tar.gz
+PYTHONPATH=src python3 -m deploy.pc.lastfm_cache verify /chemin/cache.tar.gz
+PYTHONPATH=src python3 -m deploy.pc.lastfm_cache import /chemin/cache.tar.gz /chemin/donnees/webapp.db
+```
+
+Pour un conteneur web, fournir l'outil sous un chemin temporaire, monter l'archive en lecture seule et utiliser
+sa base `/data/webapp.db`. Ne pas monter ni copier les identifiants Subsonic pour cet import. L'outil doit tourner
+avec les droits du propriétaire de la base. Il garde sa propre copie dans `/data/lastfm-archives/`.
+L'import doit être terminé avant la bascule du site afin que le marqueur coupe immédiatement les appels Last.fm
+payants. Le scrobbling reste géré et configuré dans Subsonic. Relancer l'import ne retire aucune relation.
+
+L'archive réelle vérifiée contient 88 838 fichiers, 973 836 059 octets non compressés, 6 986 réponses similaires,
+5 234 noms d'artistes et 544 898 relations. SHA-256 :
+`6a0afa15c2051a9830cb657bfbb23a24e25823e6d2ac601741bf86c11da37e32`.
+Import terminé en production : 5 234 artistes et 544 898 relations ajoutées ; l'archive brute reste dans
+`/data/lastfm-archives/`, à côté de la base. Le serveur a reçu les 25 seuls fichiers applicatifs concernés,
+comparés au code réel avant copie ; .env, Compose, schéma et autres fonctionnalités conservés.
+Image publiée `84c14bf2eede91c34f83c4daec2e51fe16f2f7ac25a4b903ab2827cfcda93d66`, 401 fichiers exécutés conformes,
+version HTTP 1.42 et conteneur sain. Retour : `../pimedia-backups/pre-1.42-20261210T020919Z/`, image
+`pimedia-web:pre-1.42-20261210T020919Z`. Le retour de code conserve la base courante et les relations importées.
+Aucune purge de sauvegarde manuelle pendant cette livraison.
+
+Tests ciblés (clients, cache, concurrence, deux sens atomiques, import, fiche artiste, accueil, mix, radar,
+architecture et versions) verts ; tous les parcours jsdom passent. Une suite de 1 370 tests était verte avant
+les demandes supplémentaires de réciprocité et d'état des fournisseurs. Le dernier passage a exécuté 1 135 cas, avec un échec
+sur `test_library_statistics.test_other_settings_changes_do_not_replace_the_scan_but_a_new_scan_does`
+(signature de fichier inchangée lors d'écritures rapides). Ce code est inchangé ; l'utilisateur a demandé de
+publier avec les contrôles ciblés, sans relancer la suite complète. L'attente ancienne du test des limites des
+votes a été mise à jour pour le champ `playbackParallel` déjà publié ; aucune logique de vote modifiée.
+
+## Un titre par album du vote · 1.41 publiée (04/12/2026)
+Deezer choisit le titre le plus populaire de chaque album ; repli sur le compteur Subsonic puis hasard.
+La file inclut chaque album disponible de la campagne. Cache technique Deezer d'une semaine, partagé et
+persistant, aucun appel par titre ni au chargement de page ; préparation avec progression au clic.
+Tests ciblés seulement : sélection, fournisseur Deezer et cache (sept jours, redémarrage, concurrence),
+route HTTP du vote, import Deezer existant, projection des titres, routes, versions et parcours jsdom Votes.
+
+Quatorze fichiers applicatifs copiés depuis l'instantané testé ; image construite et comparée avant bascule,
+assemblage exercé sans réseau ni volumes réels. Seul le service web a été recréé. Sauvegarde cohérente :
+`../pimedia-backups/pre-1.41-20261204T214632Z/`, image de retour `pimedia-web:pre-1.41-20261204T214632Z`.
+Image publiée `982bbad1fcd0`, précédente `6fecb90e3286`. Aucun changement Compose, .env, dépendance ou migration.
+Le retour de code peut conserver la base actuelle et son cache. Les anciennes sauvegardes sont conservées.
+
+Production saine et HTTPS 1.41 avec deux notes ; 450 sources, 392 fichiers exécutés et 111 ressources publiques
+conformes. Vérification réelle de tous les 188 albums 2026 : 188 représentés, aucune erreur, 160 choix Deezer,
+18 Subsonic et 10 au hasard. 257 appels Deezer mesurés, aucun par titre ; second passage avec une nouvelle
+instance sur le cache SQLite : zéro appel externe. Crystalpunk choisit Longer ; 184 candidats dans la campagne.
+Aucune lecture ni création de playlist pendant ces contrôles.
+
+
+## Commandes compactes des votes 1.40.2 publiées (04/12/2026)
+Les deux commandes communes, lecture et ajout à la file, sont rondes (36 px), regroupées en ligne dans le
+classement. Elles passent sous le libellé sur les petits écrans et restent communes au top personnel.
+Tests ciblés uniquement : parcours Votes, composants classement et top, historique des versions ; rendu réel
+contrôlé à 1412 et 390 px, sans débordement horizontal sur mobile.
+
+Six fichiers applicatifs copiés depuis l’instantané vérifié ; aucune migration, dépendance ou configuration
+modifiée. Sauvegarde cohérente code/configuration/SQLite : `../pimedia-backups/pre-1.40.2-20261204T195740Z/`,
+image de retour `pimedia-web:pre-1.40.2-20261204T195740Z`. L’ancien code peut garder la base courante.
+Production saine, HTTPS 1.40.2 et note de version publiés ; 448 sources, 390 fichiers exécutés et
+110 ressources publiques conformes à la livraison. Image `6fecb90e3286`. Aucune lecture musicale lancée.
+Les anciennes sauvegardes sont conservées : aucune purge n’a été exécutée.
+
+
+## Lecture et accueil 1.40, puis correctif 1.40.1 publiés (04/12/2026)
+
+Publication demandée par l’utilisateur, avec contrôles ciblés uniquement. La 1.40 regroupe les changements
+préparés mais jamais publiés sous les numéros intermédiaires : cartes communes et lecture dans les votes,
+lecture globale des titres populaires, accueil repliable et mixes de 30 titres issus du réservoir complet.
+Sa note de version est datée du 4 décembre. Le correctif 1.40.1 alterne les artistes avec le tri commun des mixes,
+conserve cet ordre dans le lecteur et remplace la croix de réduction par un trait, sans changer la flèche de réaffichage.
+
+La production initiale 1.39.1 était conforme aux sources et à son image exécutée. Copie ciblée de 26 fichiers
+pour la 1.40, puis de cinq fichiers pour la 1.40.1 ; configuration Compose et `.env` conservés, aucune migration
+ni dépendance nouvelle. Les images ont été comparées à la livraison avant bascule et leur assemblage exercé
+sans réseau ni volumes réels. Seul le service web a été reconstruit et recréé.
+
+Points de retour vérifiés (archive code/configuration, backup SQLite par son API, intégrité et clés étrangères) :
+- `../pimedia-backups/pre-1.40-20261204T192233Z/`, image `pimedia-web:pre-1.40-20261204T192233Z` (ancienne 1.39.1) ;
+- `../pimedia-backups/pre-1.40.1-20261204T193008Z/`, image `pimedia-web:pre-1.40.1-20261204T193008Z` (1.40).
+
+État final : conteneur sain, HTTPS 1.40.1, deux notes du correctif et six notes de la 1.40 publiées ;
+448 fichiers source et 390 fichiers exécutés conformes à l’instantané, 110 ressources publiques vérifiées.
+Image finale `c49954a2dd10`, précédente 1.40 `5e1904678b11`. SQLite reste au schéma 35, intègre et sans
+clé étrangère orpheline. Le retour de code peut conserver la base courante et les écritures des utilisateurs.
+Un calcul réel avec une session membre temporaire (supprimée ensuite) a renvoyé 30 titres uniques,
+quatre artistes, zéro répétition immédiate d’artiste. Aucun lecteur lancé, favori ou playlist modifié.
+
+La rotation destructive des sauvegardes n’a pas été exécutée : le contrôle automatique d’autorisation a refusé
+la purge, malgré le contrôle de santé réussi. Les sauvegardes supplémentaires sont conservées dans l’attente
+d’une autorisation explicite ; les simulations de rotation sont restées en lecture seule.
+
+
 ## Sélections personnelles 1.32 publiées (29/11/2026)
 
 PR 16 fusionnée (`2f2892b`), publication demandée par l’utilisateur. Suite complète Docker verte : 1 140 tests

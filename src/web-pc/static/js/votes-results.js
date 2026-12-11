@@ -27,7 +27,9 @@ const VotesResults = (() => {
     return el("li.votes-standing", {dataset: {albumId: album.id}},
       el("span.votes-standing-rank", {text: t("rank", {rank: standing.rank})}),
       VotesUI.cover(campaignId, album, 56),
-      el("span.votes-standing-album", {}, el("strong", {text: album.title}), el("span.muted", {text: album.artist})),
+      el("div.votes-standing-album", {},
+        el("span.votes-standing-label", {}, el("strong", {text: album.title}), el("span.muted", {text: album.artist})),
+        el("div.album-inline-actions", {}, ...Views.albumCardActions(VotesUI.libraryAlbum(album), true))),
       el("span.votes-standing-points", {text: App.plural("votes.points", standing.points)}),
       bar(standing.points, best), toggle, details);
   }

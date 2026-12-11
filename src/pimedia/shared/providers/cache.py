@@ -16,6 +16,8 @@ class MetadataStore(Protocol):
 
     def save(self, entry: CachedMetadata) -> None: ...
 
+    def save_many(self, entries) -> None: ...
+
     def expire(self, prefix, before) -> None: ...
 
     def discard(self, prefix, keep) -> None: ...
@@ -31,6 +33,9 @@ class MemoryStore:
 
     def save(self, entry):
         self.entries[entry.key] = entry
+
+    def save_many(self, entries):
+        self.entries.update((entry.key, entry) for entry in entries)
 
     def expire(self, prefix, before):
         for key in [k for k, e in self.entries.items() if k.startswith(prefix) and e.fetched_at < before]:

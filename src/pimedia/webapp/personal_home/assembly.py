@@ -6,6 +6,7 @@ from .compilations import HomeCompilations
 from .entities import TASTE_KEEP_SECONDS, TASTE_SECONDS
 from .history import ListeningHistory
 from .service import PersonalHome
+from .playback import HomeAlbumMix
 from .selections import HomeSelections
 from .sources import HomeSources
 
@@ -19,4 +20,5 @@ def build(app, targets):
     app.favorites.on_change(lambda user: (sources.forget(user), selections.forget(user)))
     history.on_record(selections.refresh)
     compilations = HomeCompilations(app.folders, app.artist_indexes, sources, app.config.compilations_folder)
+    app.home_album_mix = HomeAlbumMix(app.folders)
     return history, PersonalHome(history, catalog, selections, compilations)

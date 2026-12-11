@@ -101,7 +101,7 @@ class FakeInfoSites:
 
 def without_waiting(app):
     """Les services externes du site, sans cadence ni attente entre deux requêtes."""
-    for provider in (app.musicbrainz, app.discogs, app.lastfm):
+    for provider in (app.musicbrainz, app.discogs, app.lastfm, app.deezer):
         provider.sleep = lambda seconds: None
         provider.pacer = Pacer(0)
 
@@ -131,6 +131,11 @@ class WebClient(HttpClient):
         return self.post_json("/api/login", {"username": username, "password": password})
 
 
+class EmptyDeezer:
+    def get_json(self, url, headers=None):
+        return {"data": []}
+
+
 class WebAppTestCase(unittest.TestCase):
     environ = {}                      # réglages en plus (ex. clés YouTube / Jamendo)
 
@@ -143,6 +148,7 @@ class WebAppTestCase(unittest.TestCase):
                                   data_dir=self.tmp)
         self.app.lyrics.finder.http = FakeLyricsSites()          # jamais les vrais sites pendant les tests
         use_fake_musicbrainz(self.app)
+        self.app.deezer.http = EmptyDeezer()
         without_waiting(self.app)
         use_fake_info_sites(self.app)
         self.app.extmusic.youtube.music = youtube_music_down()      # ni YouTube Music

@@ -56,7 +56,7 @@ class AlbumRail {
      Appelé après chaque lot réussi seulement, donc un échec ne relance pas de boucle ; s'arrête quand la suite est épuisée. */
   fillIfShort() {
     setTimeout(() => {
-      if (this.alive && this.loadMore && !this.loading && this.track.clientWidth > 0 && this.atEnd()) this.fetchMore();
+      if (!this.root.classList.contains("home-section-collapsed") && this.alive && this.loadMore && !this.loading && this.track.clientWidth > 0 && this.atEnd()) this.fetchMore();
     }, 0);
   }
 
@@ -84,7 +84,7 @@ class AlbumRail {
   }
 
   async fetchMore() {
-    if (this.loading || !this.alive || !this.loadMore) return false;
+    if (this.root.classList.contains("home-section-collapsed") || this.loading || !this.alive || !this.loadMore) return false;
     this.loading = true;
     this.status.textContent = App.t("home.loading");
     this.update();

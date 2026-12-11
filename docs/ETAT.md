@@ -1,5 +1,74 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Artistes similaires sur les fiches · 1.43 publiée (11/12/2026)
+Bloc partagé sous les boutons des fiches artiste et album, avec deux lignes de pastilles et « Afficher plus ».
+L'album utilise l'identité ID3 de l'artiste crédité pour interroger la même route et le même cache que la fiche
+artiste. Voir [Artistes proches](features/artistes-similaires.md).
+Version HTTPS et contrôles sur Depeche Mode et Violator consignés dans [Déploiement](DEPLOIEMENT.md).
+
+## Radios et mix d’artistes · 1.42.1 (10/12/2026)
+Les quatre niveaux suivent les relations conservées. Les correspondances de l'index local sont recherchées en
+premier et la résolution s'arrête dès que la sélection est suffisante. La playlist créée apparaît immédiatement.
+Sur la bibliothèque réelle, l'image candidate a préparé 100 titres pour la radio Depeche Mode en 4,08 s. Le mix
+CCCP est passé de 17,9 à 3,2 s, avec cinq titres du groupe après application du filtre de genre. AMXXR & Pete Rock
+a reçu deux réponses vides, gardées en cache. Tests ciblés Python et jsdom passés.
+
+## Artistes proches · 1.42 publiée (10/12/2026)
+Conservation de l'archive brute Subsonic et import relançable des artistes similaires, sans expiration.
+Deezer et MusicBrainz complètent une union durable partagée par fiche artiste, accueil, mix et radar.
+`ArtistRelationsCache` porte les clés, l'union et la réciprocité. Les états des fournisseurs restent propres à
+chaque artiste : une relation inverse ne marque pas le voisin comme complété. Les anciens caches sont enrichis
+à leur prochaine utilisation, même lorsqu'ils contiennent déjà une longue liste Last.fm.
+La copie réelle contient 5 234 noms d'artistes et 544 898 relations ; l'import de contrôle a réussi.
+Negazione absent de ce cache : ses proches doivent être construits, sans lire les suggestions de Null.
+Scrobbling Subsonic conservé ; le marqueur d'import désactive les consultations Last.fm payantes du site.
+Voir [Artistes proches](features/artistes-similaires.md) et les commandes dans `docs/DEPLOIEMENT.md`.
+Production saine, image `84c14bf2eede`, 401 fichiers exécutés conformes ; archive brute de 97 Mo gardée dans
+le volume de l’application. Import de 5 234 artistes et 544 898 relations terminé. Contrôles ciblés et parcours
+jsdom complets verts. À la demande de l’utilisateur, aucune nouvelle suite complète après l’échec indépendant
+du test de rafraîchissement des statistiques (signature de fichier), hors du périmètre de cette livraison.
+
+## Lecture de tous les albums du vote · 1.41 publiée (04/12/2026)
+Un titre par album disponible, sans plafond ; ordre des sources choisi par l'utilisateur : Deezer, compteurs
+Subsonic, hasard. La classe Deezer partagée est réutilisée et passe par le socle cache/cadence/reprise existant.
+Cache persistant d'une semaine, partagé entre comptes, recherche négative comprise ; aucune requête Deezer
+par morceau ni au chargement de page. Recherche puis album, pagination pour les longs albums.
+La même instance sert aux imports de playlists (qui continuent à relire leur contenu actuel).
+Sélection côté service, route par album protégée, progression côté page. Tests ciblés seulement, dont 75 albums,
+replis, cache sept jours, redémarrage et demandes simultanées. Plus aucune modification Last.fm nécessaire.
+Pas de migration, de nouvelle table ni de nouvelle configuration externe. Voir [Votes annuels](features/votes-annuels.md).
+Production saine et HTTPS vérifié : 450 sources, 392 fichiers exécutés, 111 ressources publiques conformes.
+Vérification réelle des 188 albums 2026 : 188 représentés, 160 sélections Deezer, 18 Subsonic, 10 au hasard,
+aucune erreur. 257 appels Deezer mesurés, aucun par titre ; second passage avec une nouvelle instance : zéro appel.
+Crystalpunk choisit Longer. Les métadonnées sont désormais en cache ; le vote contient 184 candidats.
+Point de retour et contrôles dans `docs/DEPLOIEMENT.md`.
+
+## Commandes du classement 1.40.2 publiées (04/12/2026)
+Lecture et ajout à la file compacts, ronds et alignés, sans grandes barres dans le classement.
+Rendu bureau/mobile et tests ciblés vérifiés ; conteneur sain, code et ressources HTTPS conformes.
+Détails et point de retour dans `docs/DEPLOIEMENT.md`.
+
+
+## Ajustements 1.40.1 publiés (04/12/2026)
+Alternance des artistes dans les mixes de l’accueil via le tri commun des mixes ; l’ordre du serveur est conservé
+par le lecteur. Trait pour réduire les sections, flèche actuelle pour les réafficher. Tests ciblés uniquement.
+HTTPS, image, ressources publiques et calcul réel de 30 titres alternés vérifiés ; schéma 35 intègre.
+Voir `docs/DEPLOIEMENT.md` pour les sauvegardes, les images de retour et les preuves de publication.
+
+
+## Mixes de l’accueil · 1.40 publiée (04/12/2026)
+Les boutons aléatoires utilisent le réservoir complet de chaque rangée, sans modifier les albums affichés.
+Collecte paginée dans `home-album-source.js`, puis mix de 30 titres uniques préparé par `HomeAlbumMix`
+(`POST /api/home/mix`). Les petits réservoirs proposent tous leurs titres disponibles. Tests ciblés uniquement.
+Voir [Accueil personnel](features/accueil-personnel.md).
+
+
+## Lecture des votes et accueil repliable · 1.40 publiée (04/12/2026)
+Boutons de lecture des albums dans toutes les campagnes, tirage aléatoire dans tout le réservoir paginé,
+et « Tout lire » pour les titres populaires d’un artiste (1.40). Sections d’accueil repliables avec mémorisation
+locale par compte (1.40), sans base de données. Le correctif 1.40 conserve le repli lors du regroupement
+des pistes d’un album, sépare les commandes du top de son libellé et donne priorité à la dernière demande de lecture. Voir les fiches votes-annuels et accueil-personnel.
+
 ## Vote annuel des meilleurs albums · 1.38 (30/11/2026, branche feat/votes-annuels, non déployé)
 
 Un administrateur crée la campagne de l'année depuis le site (titre, taille du top 3/5/10, dates, visibilité des

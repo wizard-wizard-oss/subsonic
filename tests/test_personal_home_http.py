@@ -118,7 +118,8 @@ class PersonalHomeHttpTest(WebAppTestCase):
         items = [dict(id="extra-%s" % i, name="Album %s" % i, artist="Band %s" % i,
                       artistId="ar-%s" % i) for i in range(75)]
         self.app.library.genres = lambda user: [dict(name="Pop", albums=len(items))]
-        self.app.library.similar_artists = lambda *args: []
+        from pimedia.webapp.artist_similarities.entities import SimilarArtistsPage
+        self.app.library.similar_artists = lambda *args: SimilarArtistsPage()
         self.app.library.albums = lambda user, kind, genre, page: dict(
             albums=items[page * 40:(page + 1) * 40], hasMore=(page + 1) * 40 < len(items))
         alice.post_json("/api/listening/history", dict(id="s1", requestId="d" * 32))

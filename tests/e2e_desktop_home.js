@@ -19,10 +19,12 @@ w.get = async (url,params) => {
   if (url === "/api/home") return {newest:[album("new","Newest")],mostPlayed:[],topRated:[],discussed:[]};
   if (url === "/api/home/personal") return {recent:[album("old","Recent")],nextBefore:null};
   if (url === "/api/home/selections" && w.deferSelections) return new Promise(resolve => {w.resolveSelections=resolve;});
+  if (url === "/api/home/selections" && w.selectionSeed) return {selections:[
+    {kind:"history",seed:w.selectionSeed,albums:[album("similar","Suggested")]}]};
   if (url === "/api/home/selections") return {basis:"history",seed:{artist:"Joy Division"},selectionExclusions:[],
     selections:[
-      {kind:"history",seed:{artist:"Joy Division",album:"Closer"},albums:[album("similar","Suggested")]},
-      {kind:"history",seed:{artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
+      {kind:"history",seed:{id:"track1",albumId:"closer",artist:"Joy Division",album:"Closer"},albums:[album("similar","Suggested")]},
+      {kind:"history",seed:{id:"track2",albumId:"jazzmatazz",artist:"Guru",album:"Jazzmatazz"},albums:[album("rap","Rap selection")]},
       {kind:"style",family:"hiphop",albums:[album("hiphop","Hip-hop selection")],next:{test:"hiphop-next"},artistKeys:["artist-hiphop"]},
       {kind:"style",family:"metal",albums:[album("metal","Metal selection")],next:{test:"metal-next"},artistKeys:["artist-metal"]}]};
   if (url === "/api/home/compilations") {
@@ -35,11 +37,14 @@ w.get = async (url,params) => {
     return w.votesState || {kind:"none",campaign:null,daysLeft:null,voters:0,candidates:[],winner:null};
   }
   if (url === "/api/news/releases/radar") return new Promise(resolve => {releaseRadar=resolve;});
+  if (url === "/api/albums") return {albums:[album("new","Newest"),album("not-shown","Hidden")],hasMore:false};
+  if (url === "/api/artist") return {albums:[album("comp-hidden","Other compilation")]};
   if (url === "/api/album") return {id:params.id,coverId:"cover",songs:[{id:"s1",title:"Song"}]};
   throw new Error("Unexpected request " + url);
 };
 w.post = async (url,body) => {
   writes.push({url,body});
+  if (url === "/api/home/mix") return {songs:Array.from({length:30},(_,i)=>({id:body.albumIds[i%body.albumIds.length]+"-"+i,coverId:"cover"}))};
   if (url === "/api/home/selection") {
     const key=body.after.test;
     return {albums:[album(key,"Selection continued")],next:null,albumKeys:["album-"+key],artistKeys:["artist-"+key]};
@@ -47,9 +52,9 @@ w.post = async (url,body) => {
   return {};
 };
 try {
-  for (const file of ["core","icons","album-rail","home-resume","weekly-releases","weekly-radar","votes-shared","home-votes"]) load(file);
+  for (const file of ["core","icons","player","views","home-album-source","home-sections","album-rail","home-resume","weekly-releases","weekly-radar","votes-shared","home-votes"]) load(file);
   run(`
-    const Views={listen:{link:(artist,title)=>"#/listen/"+encodeURIComponent(artist)+"/"+encodeURIComponent(title)}};
+    Views.listen={link:(artist,title)=>"#/listen/"+encodeURIComponent(artist)+"/"+encodeURIComponent(title)};
     App.user={id:1,roles:["stream"]}; App.preferences={}; App.texts={
       "home.resume":"Reprendre l’écoute","home.continue":"Reprendre à {position}","home.personal_recent":"Écoutés récemment",
       "home.because":"Parce que vous avez écouté {artist}","home.selection_history":"Parce que vous avez écouté {album} — {artist}","home.style_selection":"Du {style} pour vous","home.family_hiphop":"hip-hop","home.family_metal":"metal","home.recommendations":"Recommandations reçues",
@@ -61,8 +66,9 @@ try {
       "home.random_play":"Écouter au hasard : {title}","home.compilations":"Compilations au hasard","home.other_compilations":"D’autres compilations"};
     App.api.get=window.get;App.api.post=window.post;App.live={on(){return ()=>{};}};
     App.player={current:{id:"s1",title:"Song",artist:"Daft Punk",coverId:"c"},position:42,playing:false,toggle(){this.playing=!this.playing;App.bus.emit("player");}};
-    const Player={shuffled:list=>list.slice().reverse()};window.played=[];window.toasts=[];App.toast=text=>window.toasts.push(text);
-    App.player.playList=(songs,start,shuffle)=>window.played.push({songs,start,shuffle});
+    Player.shuffled=list=>list.slice().reverse();
+    App.player.playbackRevision=0;App.player.requestPlayback=Player.prototype.requestPlayback;window.played=[];window.toasts=[];App.toast=text=>window.toasts.push(text);
+    App.player.playList=(songs,start,shuffle)=>{App.player.requestPlayback();window.played.push({songs,start,shuffle});};
     App.music={queueMemory:{ready:Promise.resolve()}};
     App.layout="desktop";
     const ListenLaterUI={load:async()=>({recommendations:window.noAdvice?[]:[{target:{title:"Received"}}]}),
@@ -100,8 +106,8 @@ try {
   const originalCard=metalRail.querySelector('.album-card');
   const unchangedHeading=d.querySelector('.home-recent h2');
   const hiphopRail=[...d.querySelectorAll('.home-suggestions-style')].find(node=>node.textContent.includes('Du hip-hop pour vous'));
-  metalRail.querySelector('.home-rail-arrow:last-child').click();
-  hiphopRail.querySelector('.home-rail-arrow:last-child').click();await settle();
+  metalRail.querySelectorAll('.home-rail-arrow')[1].click();
+  hiphopRail.querySelectorAll('.home-rail-arrow')[1].click();await settle();
   assert.equal(metalRail.querySelectorAll('.album-card').length,2,'la fin de rangée charge le lot suivant');
   assert.equal(metalRail.querySelector('.album-card'),originalCard,'les cartes précédentes restent en place');
   assert.equal(d.querySelector('.home-recent h2'),unchangedHeading);
@@ -130,10 +136,13 @@ try {
   newestRandom.click();await settle();
   assert.equal(w.played.length,1);
   assert.equal(w.toasts.length,1);
-  assert.equal(w.played[0].shuffle,true);
-  assert.deepEqual(JSON.parse(JSON.stringify(w.played[0].songs.map(song=>song.id))),['s1']);
+  assert.equal(w.played[0].shuffle,undefined,"le lecteur conserve l’alternance calculée par le serveur");
+  assert.equal(w.played[0].songs.length,30);
+  assert.ok(w.played[0].songs.some(song=>song.id.startsWith('not-shown-')),'le mix inclut des albums non affichés');
+  assert.deepEqual(Array.from(writes.at(-1).body.albumIds),['new','not-shown']);
   assert.equal(w.played[0].songs[0].coverId,'cover');
-  assert.equal(calls.slice(albumCalls).filter(call=>call.url==='/api/album').length,1);
+  assert.equal(calls.slice(albumCalls).filter(call=>call.url==='/api/album').length,0);
+  assert.equal(d.querySelectorAll('.home-newest .album-card').length,1,'le mix ne charge pas de cartes supplémentaires');
   assert.equal(newestRandom.disabled,false,'le bouton redevient disponible');
   d.querySelector(".personal-resume button").click();
   assert.ok(d.querySelector(".personal-resume button").getAttribute("aria-label").length);
@@ -216,7 +225,7 @@ try {
   assert.ok(rows[recentIndex+1].classList.contains('home-suggestions-history'),'les sélections suivent la rangée récente');
   assert.ok(rows[recentIndex+2].classList.contains('home-suggestions-style'));
   assert.equal(d.querySelector('.home-recent h2'),recentHeading,'la rangée récente reste en place');
-  rows[recentIndex+2].querySelector('.home-rail-arrow:last-child').click();await settle();
+  rows[recentIndex+2].querySelectorAll('.home-rail-arrow')[1].click();await settle();
   assert.ok(writes.at(-1).body.excluded.includes('album-late'),'les exclusions arrivent avec les sélections');
 
   // Les sélections personnelles d'un ancien compte n'apparaissent pas après une réponse tardive.
@@ -313,6 +322,16 @@ try {
   assert.equal(homeVotes().length,0);
   run('App.user={id:1,roles:["stream"]};');
   w.votesState=null;
+
+  // Le serveur regroupe deux pistes du même album : la section garde son repli.
+  w.selectionSeed={id:"track1",title:"Isolation",artist:"Joy Division",albumId:"closer",album:"Closer",genre:"Rock"};
+  run('DesktopHome.destroy();DesktopHome.render(document.querySelector("main"),{})'); await settle();
+  d.querySelector('.home-suggestions-history .home-section-toggle').click();
+  assert.equal(d.querySelector('.home-suggestions-history .home-section-toggle').getAttribute('aria-expanded'),'false');
+  w.selectionSeed={...w.selectionSeed,id:"closer",title:"",genre:"Post-punk"};
+  run('DesktopHome.destroy();DesktopHome.render(document.querySelector("main"),{})'); await settle();
+  assert.equal(d.querySelector('.home-suggestions-history .home-section-toggle').getAttribute('aria-expanded'),'false',
+    'deux pistes du même album conservent la même préférence');
 
   // La restauration de file ne réveille pas un point de reprise déjà détruit.
   run('App.music.queueMemory.ready=new Promise(resolve=>window.restoreQueue=resolve);window.oldResume=new HomeResume({});oldResume.destroy();restoreQueue();');

@@ -476,6 +476,8 @@ class FakeSubsonicFull(FakeSubsonicId3):
         names = {a["id"]: a["name"] for a in ID3_ARTISTS.values()}
         similar = [{"id": i, "name": names[i]} for i in SIMILAR_ARTISTS.get(p.get("id"), [])] if self.lastfm else []
         info = {"similarArtist": similar}
+        if self.lastfm and p.get("id") in names:
+            info["lastFmUrl"] = "https://www.last.fm/music/" + names[p["id"]]
         if self.lastfm and p.get("id") in BIOGRAPHIES:
             info.update(biography=BIOGRAPHIES[p["id"]], lastFmUrl="https://www.last.fm/music/" + names[p["id"]])
         h.reply_json({"artistInfo2": info})

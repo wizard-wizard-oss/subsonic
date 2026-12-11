@@ -6,6 +6,7 @@ class Player {
   constructor(engine) {
     this.audio = engine;
     this.queue = [];
+    this.playbackRevision = 0;
     this.index = -1;
     this.resumePosition = null;
     this.audio.volume = App.local.get("volume", 0.8);
@@ -28,6 +29,12 @@ class Player {
   get playing() { return !this.audio.paused && !!this.audio.src; }
   get position() { return this.resumePosition === null ? this.audio.currentTime : this.resumePosition; }
 
+  /** Une préparation asynchrone ne peut démarrer qu'avant la prochaine demande de lecture. */
+  requestPlayback() {
+    const revision = ++this.playbackRevision;
+    return () => revision === this.playbackRevision;
+  }
+
   /** Retrouver la liste sans charger de flux, lancer de lecture ou compter une écoute. */
   restoreQueue(songs, index, position) {
     this.audio.stop();
@@ -45,6 +52,7 @@ class Player {
 
   playList(songs, start, shuffle) {
     if (!songs.length) return;
+    this.requestPlayback();
     this.history = [];                                       // nouvelle file : rien à annuler
     this.queue = shuffle ? Player.shuffled(songs) : songs.slice();
     this.load(shuffle ? 0 : start || 0);
@@ -61,6 +69,12 @@ class Player {
     this.remember();
     this.queue.splice(this.index + 1, 0, ...songs);
     App.bus.emit("queue", this);
+  }
+
+  /** Choix explicite d'un titre de la file, distinct de l'avancement automatique. */
+  playAt(index) {
+    this.requestPlayback();
+    this.load(index);
   }
 
   load(index, position = 0) {
@@ -143,24 +157,26 @@ class Player {
     App.toast(App.t("ext.refused") + " : " + song.title, "error", {label: App.t("ext.open_youtube"),
       run: () => window.open("https://www.youtube.com/watch?v=" + encodeURIComponent(song.youtubeId), "youtube",
                              "width=980,height=640")});
-    this.next();
+    this.next(false);
   }
 
   /** Titre refusé par le lecteur SoundCloud (privé, retiré, bloqué ici) : on propose sa page et on passe au suivant. */
   soundRefused(song) {
     App.toast(App.t("ext.refused_soundcloud") + " : " + song.title, "error", {label: App.t("ext.open_soundcloud"),
       run: () => window.open(song.pageUrl || "https://soundcloud.com", "soundcloud", "noopener")});
-    this.next();
+    this.next(false);
   }
 
   toggle() {
     if (!this.current) return;
+    this.requestPlayback();
     if (this.resumePosition !== null) this.load(this.index, this.resumePosition);
     else if (this.audio.paused) this.audio.play(); else this.audio.pause();
   }
 
   /** Titre suivant ; avec « répéter la file », le dernier titre est suivi du premier. */
-  next() {
+  next(manual = true) {
+    if (manual) this.requestPlayback();
     if (this.index + 1 < this.queue.length) this.load(this.index + 1);
     else if (this.repeat === "all" && this.queue.length) this.load(0);
   }
@@ -168,7 +184,7 @@ class Player {
   /** Fin d'un titre : il recommence avec « répéter le titre », sinon on passe au suivant. */
   ended() {
     if (this.repeat === "one" && this.current) this.load(this.index);
-    else this.next();
+    else this.next(false);
   }
 
   /** Bouton répétition : désactivée → toute la file → le titre seul → désactivée. */
@@ -189,6 +205,7 @@ class Player {
   }
 
   previous() {
+    this.requestPlayback();
     if (this.position > 4 || this.index === 0) this.seekTo(0);
     else this.load(this.index - 1);
   }

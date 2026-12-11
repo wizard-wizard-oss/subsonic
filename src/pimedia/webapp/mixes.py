@@ -1,8 +1,8 @@
 """Mix et radios : la logique « magique » de l'édition Pi, ici côté serveur (testée, écrite une seule fois).
 
-Les suggestions viennent de Last.fm, par Subsonic (clé Last.fm globale dans les réglages du serveur) :
-getSimilarSongs2 (titres proches), getTopSongs (titres populaires d'un artiste), getArtistInfo2 (artistes proches).
-Sans Last.fm, les radios se replient sur des titres au hasard du même style."""
+Le cache commun des artistes proches conserve Last.fm et se complète avec Deezer et MusicBrainz.
+Après l'import Subsonic, les radios utilisent ce graphe et les titres locaux ; le scrobbling reste dans Subsonic.
+Une radio sans voisins disponibles se replie sur le même style, puis sur le hasard."""
 import random
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from ..shared.text import normalize
 from .library.catalog import DECADES as LIBRARY_DECADES, as_list, song_row, visible
 from .subsonic import Credentials, SubsonicError, SubsonicUnreachable
+from .artist_similarities.service import ArtistSimilarities
 
 DECADES = tuple(d for d in LIBRARY_DECADES if d >= 1960)
 SIZES = (30, 60, 100)
@@ -103,9 +104,10 @@ class MixOptions:
 
 
 class Mixes:
-    def __init__(self, subsonic, rng=None):
+    def __init__(self, subsonic, rng=None, similarities=None):
         self.subsonic = subsonic
         self.rng = rng or random.Random()
+        self.similarities = similarities or ArtistSimilarities(subsonic)
 
     # --- appels ---
     def _call(self, user, endpoint, params=()):
@@ -143,7 +145,7 @@ class Mixes:
                                lambda album_id: self._songs(user, "getAlbum", [("id", album_id)], "album", "song"))
         return [song for songs in lists for song in songs]
 
-    # --- Last.fm (clé globale réglée dans Subsonic) ---
+    # --- titres et relations des artistes ---
     def artist_songs(self, user, artist_id, artist_name, count):
         """Titres du seul artiste demandé ; ses albums prennent le relais sans suggestions Last.fm."""
         try:
@@ -154,11 +156,11 @@ class Mixes:
 
         def belongs(song):
             if song.get("artistId"):
-                return song["artistId"] == artist_id
+                return str(song["artistId"]) == str(artist_id)
             return bool(name) and normalize(song["artist"]) == normalize(name)
 
         songs = self._songs(user, "getTopSongs", [("artist", name), ("count", count)],
-                            "topSongs", "song") if name else []
+                            "topSongs", "song") if name and not self.similarities.offline_lastfm else []
         songs = unique([s for s in songs if belongs(s)])[:count]
         albums = list(visible(artist.get("album")))
         self.rng.shuffle(albums)
@@ -172,25 +174,26 @@ class Mixes:
     def similar_artists(self, user, artist_id, max_depth=1, target=30):
         """Artistes proches sur plusieurs niveaux : 1 = proches de l'artiste, 2 = proches de ceux-là… On descend
         tant qu'on n'en a pas assez (target), jusqu'à max_depth. Renvoie [(id, nom, niveau)]."""
-        seen, found, previous = {artist_id}, [], [artist_id]
+        seen, found, previous = {str(artist_id)}, [], [artist_id]
         for level in range(1, max_depth + 1):
             sources = previous if level == 1 else self.rng.sample(previous, min(8, len(previous)))
 
             def neighbours(source_id):
                 try:
-                    info = self._call(user, "getArtistInfo2", [("id", source_id),
-                                      ("count", 12 if level == 1 else 10), ("includeNotPresent", "false")])
+                    return self.similarities.for_user(user, source_id, 12 if level == 1 else 10,
+                                                      enrich=False).artists
                 except (SubsonicError, SubsonicUnreachable):
-                    return []
-                return as_list((info.get("artistInfo2") or {}).get("similarArtist"))
+                    return ()
             current = []
             for artists in self._parallel(sources, neighbours):
                 for artist in artists:
-                    if artist.get("id") not in (None, "", "-1", -1) and artist["id"] not in seen:
-                        seen.add(artist["id"])
-                        current.append((artist["id"], artist.get("name", ""), level))
+                    if artist.id not in seen:
+                        seen.add(artist.id)
+                        current.append((artist.id, artist.name, level))
+                        if len(found) + len(current) >= target:
+                            return found + current
             found += current
-            if not current or len(found) >= target:
+            if not current:
                 break
             previous = [a[0] for a in current]
         return found
@@ -207,7 +210,12 @@ class Mixes:
     def song_radio(self, user, song_id, genre=""):
         """Radio d'un titre : titres proches (Last.fm), sinon même style, sinon au hasard. Le titre d'abord."""
         start = self._songs(user, "getSong", [("id", song_id)], "song")
-        similar = self._songs(user, "getSimilarSongs2", [("id", song_id), ("count", 40)], "similarSongs2", "song")
+        if self.similarities.offline_lastfm:
+            artist_id = start[0].get("artistId") if start else ""
+            wide = self.similar_wide(user, artist_id, 1, 5, 40) if artist_id else {}
+            similar = [song for songs in wide.values() for song in songs]
+        else:
+            similar = self._songs(user, "getSimilarSongs2", [("id", song_id), ("count", 40)], "similarSongs2", "song")
         genre = genre or (start[0]["genre"] if start else "")
         if not similar and genre:
             similar = self.random_mix(user, genre, 40)
@@ -217,9 +225,12 @@ class Mixes:
 
     def artist_radio(self, user, artist_id, artist_name):
         """Radio d'un artiste : ses titres proches et populaires, puis ceux des artistes proches (4 niveaux)."""
-        songs = self._songs(user, "getSimilarSongs2", [("id", artist_id), ("count", 60)], "similarSongs2", "song")
-        if len(songs) < 10:
-            songs += self._songs(user, "getTopSongs", [("artist", artist_name), ("count", 30)], "topSongs", "song")
+        if self.similarities.offline_lastfm:
+            songs = self.artist_songs(user, artist_id, artist_name, 30)
+        else:
+            songs = self._songs(user, "getSimilarSongs2", [("id", artist_id), ("count", 60)], "similarSongs2", "song")
+            if len(songs) < 10:
+                songs += self._songs(user, "getTopSongs", [("artist", artist_name), ("count", 30)], "topSongs", "song")
         wide = self.similar_wide(user, artist_id, MAX_DEPTH, 5, 40)
         songs = unique(songs + [song for level in wide.values() for song in level])
         if not songs:

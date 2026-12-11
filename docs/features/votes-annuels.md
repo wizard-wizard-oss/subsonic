@@ -1,5 +1,57 @@
 # Vote annuel des meilleurs albums (site web)
 
+## Écouter avant de voter (1.40)
+La grille utilise la carte commune de la bibliothèque (`Views.albumCard`) : lien vers l’album, lecture et ajout
+à la file sur la pochette, glisser vers une playlist si autorisé. Un bouton distinct choisit ou retire le candidat
+du top ; les outils de la carte ne modifient pas le vote. La pochette reste celle archivée dans la campagne. Le top personnel et le classement proposent aussi la lecture. Le droit `stream` reste nécessaire.
+Le bouton aléatoire parcourt toutes les pages de la campagne, indépendamment de la recherche affichée.
+La 1.41 inclut un titre de chaque album disponible, sans plafond de longueur : indice de popularité Deezer en
+priorité, compteur d'écoute Subsonic en secours, puis hasard. Les égalités sont départagées au hasard.
+La classe Deezer commune est réutilisée : recherche par titre d'album, vérification de l'artiste et du titre
+avec `shared.text.normalize`, puis lecture de l'album et de ses titres avec leurs indices `rank`.
+Les correspondances de morceaux vérifient artiste et titre et gardent les identifiants Subsonic pour lire les fichiers.
+Aucune requête individuelle Deezer par morceau. En général deux appels pour un album inconnu du cache
+(recherche puis album) ; les très longs albums utilisent des pages supplémentaires. La recherche examine
+au plus cinq pages de cent albums, puis le repli est appliqué si aucune identité exacte ne correspond.
+
+Le cache technique `music_metadata` existant conserve les réponses Deezer **une semaine**, y compris les
+recherches sans résultat. Il est partagé entre les utilisateurs et survit au redémarrage. Le socle commun
+assure cadence, verrou par clé (demandes simultanées regroupées), reprise et ancienne copie de secours en cas
+de panne (moins de trente jours). Aucun appel Deezer à l'ouverture de la page : uniquement au clic sur Écouter.
+Les imports de playlists utilisent la même instance Deezer mais relisent leur contenu actuel (cache frais désactivé).
+Un album retiré de Subsonic ou vide est ignoré. Une panne Deezer ne retire pas l'album de la file : Subsonic puis hasard.
+La progression est affichée ; quatre albums au plus sont préparés simultanément, selon la limite commune du serveur.
+Une nouvelle intention de lecture arrête la collecte et empêche une réponse tardive de remplacer la file choisie.
+Aucune migration, nouvelle table, nouvelle clé externe ni copie des tags.
+
+Code : `album_votes/playback.py`, `album_votes/service.py`, classe partagée `shared/providers/deezer.py`,
+`vote-playback.js`, `votes-shared.js`, cartes communes dans `views.js` et les vues de votes.
+Route : `GET /api/votes/album-song?campaign=&album=` ; vérifie la visibilité de la campagne,
+l'appartenance du candidat et le droit `stream`. Le contrôleur ne porte aucune sélection musicale.
+Tests ciblés : `test_deezer_album.py` (pagination, cache sept jours, redémarrage, concurrence, absence),
+`test_vote_album_playback.py` (priorités et correspondances), parcours dédié de `test_album_votes_http.py`,
+`e2e_vote_album_selection.js` (75 albums), `e2e_votes_playback.js` (page, erreurs, annulation), `e2e_votes.js`.
+
+Publication 1.41 du 04/12/2026 vérifiée : 188 albums du catalogue 2026 représentés, dont 160 via Deezer,
+18 via Subsonic et 10 au hasard. Aucun appel par titre ; 257 appels Deezer mesurés pour cette préparation,
+puis zéro lors d'un second passage avec une nouvelle instance sur le même cache persistant. La campagne
+2026 comporte 184 candidats. Aucun lecteur lancé et aucune playlist créée par la vérification.
+
+Vérification de source : Crystalpunk de Chalk est bien présent sur Deezer, avec dix titres et un indice pour
+chacun ; Longer ressort en tête. Le choix de Deezer remplace la piste Last.fm non publiée, bloquée par
+l'abonnement Pro demandé pour ses compteurs et son API de classement d'artiste.
+
+Correctif 1.40 : les commandes du top personnel occupent une ligne distincte sous le libellé de l’album
+(`e2e_votes_top.js`, vérification visuelle aux largeurs de panneau 280 et 320 px). `Player.requestPlayback`
+identifie les préparations de lecture ; une nouvelle demande sur une carte ou un mix, une lecture directe ou
+une sortie de session invalide les préparations précédentes. Une restauration passive ne les annule pas,
+et reste disponible si le nouvel album ne peut pas être chargé. Un mix tardif ne peut ainsi remplacer un choix
+plus récent. `e2e_votes_playback.js` utilise le lecteur réel et des réponses retardées ; il vérifie aussi les titres
+issus des pages suivantes, et non uniquement les appels réseau.
+
+La fiche artiste propose « Tout lire » pour tous ses titres populaires, même ceux au-delà des cinq affichés
+initialement (`views.js`, test `e2e_song_actions.js`).
+
 ## Ce que ça fait
 - **Campagne annuelle créée par un administrateur** depuis le site (`#/votes/admin`), sans toucher au code : titre,
   année, taille du top (3, 5 ou 10), dates d'ouverture et de clôture (jours entiers, fuseau Europe/Paris),
@@ -51,9 +103,10 @@ Front : `votes.js`, `votes-ballot.js`, `votes-results.js`, `votes-editions.js`, 
 `tests/e2e_desktop_home.js` (rangée d'accueil), `tests/data/schema_v34.sql`.
 
 ## N'existe pas / pas vérifié / limites connues
-- Pas essayé avec un vrai compte Subsonic ni sur le vrai serveur : tout est testé avec le faux Subsonic et jsdom.
-  La rangée d'accueil et les écrans d'administration ne sont vus que dans jsdom (aucun contrôle visuel en navigateur) ;
-  CSS non vérifié à l'œil. Non déployé.
+- La lecture et le cache de la 1.41 ont été vérifiés sur le vrai catalogue et via l’API avec une session membre
+  temporaire, supprimée ensuite. Le classement a été vu en navigateur bureau/mobile en 1.40.2.
+  L’administration et le bulletin restent principalement couverts par le faux Subsonic et les parcours jsdom ;
+  aucune lecture sonore réelle n’a été lancée pendant les contrôles de production.
 - Le formulaire « Nouvelle campagne » n'a pas de dates par défaut : il faut remplir les deux.
 - Ouvrir, Clôturer et Rouvrir n'enregistrent pas les modifications non enregistrées du formulaire (aucun
   avertissement) : cliquer d'abord sur Enregistrer.
@@ -70,3 +123,8 @@ Front : `votes.js`, `votes-ballot.js`, `votes-results.js`, `votes-editions.js`, 
 - `VotesUI.day` (format « 31 décembre 2026 ») double le `day()` de `versions.js` et les formats de date de `news.js`
   et `library-statistics.js` au lieu d'un utilitaire commun de `core.js` (règle 13 d'`AGENTS.md`).
 - Pas de vote sans compte, pas d'édition Pi, pas de plusieurs campagnes ouvertes en même temps, pas de quiz.
+
+Correctif 1.40.2 : les commandes communes en mode compact ont une taille fixe de 36 px et une forme ronde.
+Le classement les regroupe dans une ligne indépendante des libellés, à côté du titre lorsque la largeur le permet,
+sous le libellé sur les petits écrans. Les mêmes outils restent utilisés dans le top personnel. Tests ciblés :
+`e2e_votes_results.js` (style, lecture, file et détails indépendants) et `e2e_votes_top.js`.

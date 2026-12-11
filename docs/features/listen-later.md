@@ -272,3 +272,8 @@ image précédente `pimedia-web:pre-1.14-20261122t210559z`. Le correctif de tags
   Nouveaux JavaScript/CSS versionnés et textes publics vérifiés. Sources externes et Subsonic simulés pour les tests ;
   parcours interactif avec un compte de production encore à essayer.
   La 1.9.2 déployée ajoute la pastille et les événements temps réel décrits ci-dessus.
+
+Correctif 1.40 : les lectures d’une recommandation (album, artiste ou titres) utilisent la même garde de priorité
+que les cartes de bibliothèque et les mixes. Une réponse lente ne remplace plus un choix de lecture plus récent.
+La garde de session et le cycle de page restent conservés. Couverture ciblée : `e2e_votes_playback.js`
+(recommandations de l’accueil face aux mixes) et `e2e_listen_later.js`.

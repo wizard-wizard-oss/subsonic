@@ -22,3 +22,11 @@ serveur : `pimedia/webapp/listening.py`, `controllers/listening.py`.
 - Photos de profil : initiales colorées seulement.
 - Masquée si le salon est fermé (même panneau).
 - Pas vérifié sur le vrai Subsonic : `scrobble` et `getNowPlaying`.
+
+## Priorité des demandes de lecture (1.40)
+`Player.requestPlayback()` permet aux préparations asynchrones des cartes, recommandations et mixes de vérifier
+qu’elles représentent encore le dernier choix. Une lecture directe, un choix dans la file (`playAt`), Suivant,
+Précédent ou Lecture/Pause invalide les anciennes préparations. L’avancement automatique ne le fait pas.
+La restauration passive conserve la file sauvegardée si un album demandé pendant le démarrage échoue ;
+la sortie de session annule les préparations du compte. Tests ciblés : `e2e_votes_playback.js`,
+`e2e_player_controls.js`, `e2e_webapp_queue.js`.

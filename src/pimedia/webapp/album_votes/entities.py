@@ -1,5 +1,6 @@
 """Campagnes de vote annuel d'albums : limites et entités."""
 from dataclasses import dataclass
+from ..mixes import PARALLEL
 
 TOP_SIZES = (3, 5, 10)
 DEFAULT_TOP_SIZE = 5
@@ -26,7 +27,7 @@ CAMPAIGN_FIELDS = (("title", "title"), ("year", "year"), ("topSize", "top_size")
 
 
 def limits_api():
-    return dict(topSizes=list(TOP_SIZES), defaultTopSize=DEFAULT_TOP_SIZE, titleMax=TITLE_MAX,
+    return dict(playbackParallel=PARALLEL, topSizes=list(TOP_SIZES), defaultTopSize=DEFAULT_TOP_SIZE, titleMax=TITLE_MAX,
                 visibilities=list(VISIBILITIES), defaultVisibility=DEFAULT_VISIBILITY,
                 maxAlbums=MAX_ALBUMS, albumsPage=ALBUMS_PAGE, findPage=FIND_PAGE, findTextMax=FIND_TEXT_MAX,
                 resultsPage=RESULTS_PAGE, homeCandidates=HOME_CANDIDATES)

@@ -92,6 +92,7 @@ GET /api/upload/status read right=upload limit=None UploadController.status
 GET /api/versions open WebApplication._routes.<locals>.<lambda>
 GET /api/votes/admin/find read right=None limit=None AlbumVotesController.find
 GET /api/votes/admin/genres read right=None limit=None AlbumVotesController.genres
+GET /api/votes/album-song read right=stream limit=None AlbumVotesController.album_song
 GET /api/votes/albums read right=None limit=None AlbumVotesController.albums
 GET /api/votes/campaign read right=None limit=None AlbumVotesController.campaign
 GET /api/votes/cover read right=None limit=None AlbumVotesController.cover
@@ -119,6 +120,7 @@ POST /api/ext/link write right=None limit=16384 ExtMusicController.add_link
 POST /api/ext/played write right=None limit=16384 ExtMusicController.played
 POST /api/ext/unplayable write right=None limit=16384 ExtMusicController.unplayable
 POST /api/favorite write right=None limit=16384 LibraryController.favorite
+POST /api/home/mix write right=stream limit=6750240 PersonalHomeController.mix
 POST /api/home/selection write right=None limit=4980736 PersonalHomeController.selection_page
 POST /api/import/create write right=playlist limit=1048576 ImportController.create
 POST /api/import/match write right=playlist limit=65536 ImportController.match

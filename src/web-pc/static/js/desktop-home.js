@@ -2,8 +2,6 @@
 /* Accueil ordinateur : cartes et sources existantes, une rangée par thème. */
 const DesktopHome = (() => {
   let page = null;
-  const RANDOM_ALBUMS = 8;           // albums tirés au hasard dans la rangée
-  const RANDOM_TRACKS_PER_ALBUM = 2; // titres gardés par album
 
   class HomePage {
     constructor(main, route) {
@@ -14,6 +12,7 @@ const DesktopHome = (() => {
       this.selectionKeys = new Set();
       this.selectionPending = Promise.resolve();
       this.resume = new HomeResume(route);
+      HomeSections.attach(this.resume.root, "resume", App.t("home.resume"));
       this.invitation = new HomeVotes(this);
       this.root = App.el("div.desktop-home", {}, this.resume.root);
       App.clear(main).append(this.root);
@@ -23,6 +22,7 @@ const DesktopHome = (() => {
 
     rail(title, options) {
       const rail = new AlbumRail(title, options);
+      HomeSections.attach(rail.root, options.sectionKey || options.className, title, () => { rail.update(); rail.fillIfShort(); });
       this.rails.push(rail);
       this.root.append(rail.root);
       return rail;
@@ -34,7 +34,7 @@ const DesktopHome = (() => {
       return nodes;
     }
 
-    /** Bouton « lecture aléatoire » d'une rangée d'albums : quelques titres piochés parmi les albums présentés. */
+    /** Bouton « lecture aléatoire » d'une rangée d'albums : titres piochés dans toute sa sélection, sans toucher à son affichage. */
     addRandom(rail, title) {
       if (!App.can("stream")) return;
       const label = App.t("home.random_play", {title});
@@ -42,18 +42,20 @@ const DesktopHome = (() => {
     }
 
     async playRandom(rail) {
-      const cards = Array.from(rail.track.querySelectorAll("[data-album-id]"));
-      const ids = Player.shuffled(cards.map(card => card.dataset.albumId)).slice(0, RANDOM_ALBUMS);
-      if (!ids.length) { App.toast(App.t("home.random_empty"), "error"); return; }
+      const source = rail.albumSource;
+      if (!source) return;
+      const isLatest = App.player.requestPlayback();
+      const current = () => this.current() && isLatest() && rail.albumSource === source;
       try {
-        const albums = await Promise.all(ids.map(id => App.api.get("/api/album", {id})));
-        if (!this.current()) return;
-        const songs = albums.flatMap(data => Player.shuffled(data.songs).slice(0, RANDOM_TRACKS_PER_ALBUM)
-          .map(song => Object.assign({}, song, {coverId: song.coverId || data.coverId})));
+        const ids = await source.all(current);
+        if (!current()) return;
+        if (!ids.length) { App.toast(App.t("home.random_empty"), "error"); return; }
+        const {songs} = await App.api.post("/api/home/mix", {albumIds: ids});
+        if (!current()) return;
         if (!songs.length) { App.toast(App.t("mix.empty"), "error"); return; }
-        App.player.playList(songs, 0, true);
+        App.player.playList(songs, 0);
         App.toast(App.plural("album.tracks", songs.length));
-      } catch (error) { App.toast(App.errorText(error), "error"); }
+      } catch (error) { if (current()) App.toast(App.errorText(error), "error"); }
     }
 
     async load(rail, request, show) {
@@ -93,8 +95,10 @@ const DesktopHome = (() => {
 
     personal() {
       const recent = this.rail(App.t("home.personal_recent"), {className: ".home-recent"});
+      recent.albumSource = HomeAlbumSource.recent();
       const seen = new Set();
       const show = data => {
+        recent.albumSource.append({albums: data.recent, next: data.nextBefore});
         const albums = data.recent.filter(album => !seen.has(album.id) && seen.add(album.id));
         recent.append(this.albumNodes(albums));
         if (!seen.size) recent.empty(App.t("home.no_recent"));
@@ -126,7 +130,8 @@ const DesktopHome = (() => {
         const title = row.kind === "style"
           ? App.t("home.style_selection", {style: App.t("home.family_" + row.family)})
           : App.t("home.selection_" + row.kind, {album: row.seed.album || row.seed.title, artist: row.seed.artist});
-        const rail = this.rail(title, {className: ".home-suggestions.home-suggestions-" + row.kind});
+        const rail = this.rail(title, {className: ".home-suggestions.home-suggestions-" + row.kind,
+          sectionKey: "selection." + row.kind + "." + (row.family || row.seed.albumId || row.seed.id)});
         const artists = new Set();
         this.selectionAlbums(rail, row, artists);
         if (row.kind === "style") {
@@ -149,6 +154,9 @@ const DesktopHome = (() => {
     }
 
     selectionAlbums(rail, page, artists) {
+      if (!rail.albumSource) rail.albumSource = HomeAlbumSource.selection(() => ({
+        excluded: new Set(this.selectionKeys), artists: new Set(artists)}));
+      rail.albumSource.append(page);
       (page.albumKeys || []).forEach(key => this.selectionKeys.add(key));
       (page.artistKeys || []).forEach(key => artists.add(key));
       rail.append(this.albumNodes(page.albums));
@@ -166,7 +174,7 @@ const DesktopHome = (() => {
           rail.more(page.next ? () => this.selectionRequest(rail, {after: page.next}, artists, true) : null);
           return;
         }
-        if (replace) { rail.track.replaceChildren(); rail.track.scrollLeft = 0; artists.clear(); }
+        if (replace) { rail.albumSource = null; rail.track.replaceChildren(); rail.track.scrollLeft = 0; artists.clear(); }
         this.selectionAlbums(rail, page, artists);
       });
       this.selectionPending = load.catch(() => {});
@@ -191,8 +199,10 @@ const DesktopHome = (() => {
 
     newest() {
       const rail = this.rail(App.t("home.newest"), {href: "#/albums/newest", className: ".home-newest"});
+      rail.albumSource = HomeAlbumSource.newest();
       this.addRandom(rail, App.t("home.newest"));
       this.load(rail, () => App.api.get("/api/home"), data => {
+        rail.albumSource.append({albums: data.newest, next: 0});
         rail.append(this.albumNodes(data.newest));
         if (!data.newest.length) rail.empty(App.t("home.empty"));
       });
@@ -203,6 +213,8 @@ const DesktopHome = (() => {
       const rail = this.rail(title, {className: ".home-compilations"});
       rail.root.hidden = true;
       const show = data => {
+        rail.albumSource = HomeAlbumSource.compilations();
+        rail.albumSource.append({albums: data.albums, next: data.available ? data.folderId : null});
         rail.root.hidden = !data.available;
         rail.root.querySelector("h2").replaceChildren(App.el("a.home-rail-title", {href: "#/artist/" + data.folderId,
           text: title, "aria-label": App.t("home.see_section", {title})}));

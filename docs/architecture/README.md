@@ -64,6 +64,13 @@ n'embarque que sa zone + le partagé, et que le Dockerfile du site puisse ne plu
 
 ## Services externes (remise à plat du 27/11/2026)
 
+Les suggestions d'artistes (1.42) sont orchestrées dans `webapp/artist_similarities/`, réutilisé par la fiche,
+l'accueil, les mix et le radar. Les clients uniques Deezer et MusicBrainz portent leurs recherches supplémentaires.
+`ArtistRelationsCache` centralise les clés, la fusion, les liens réciproques et l'état de consultation propre à
+chaque artiste et fournisseur. Il utilise le dépôt de métadonnées existant, avec écriture atomique des deux sens.
+`shared/providers/artists.py` mutualise l'index d'identités employé par les deux unions durables : cache Last.fm
+importé et relations complétées. Aucun déplacement de code Pi/web, aucun nouveau transport ni migration.
+
 Depuis la 1.29, le client RSS/Atom `FeedFetcher` vit dans `shared/providers/feeds.py` : podcasts Pi et presse web
 partagent le transport HTTP public, la vérification de chaque redirection et les limites de taille.
 Le client relaie aussi les images des articles avec un cache borné. `server/podcasts/feeds.py` réexporte les
@@ -171,3 +178,10 @@ La présentation 1.26 sépare la navigation (`weekly-week.js`, commune aux deux 
 `GET /api/news/releases/sources/choices` appelle `RadarService.source_choices` : validation et normalisation
 commune dans le service, lecture bornée en SQL dans `ReleaseSources.choices`, réponse en entité
 `RadarSourceChoices`. Aucun nouvel appel externe, déplacement de zone ou changement de schéma.
+
+### Popularité des albums des votes (1.41)
+La classe partagée `shared/providers/deezer.py` fournit maintenant les titres d'un album exact avec leurs indices.
+Elle utilise `PublicMetadata`, le transport commun et un cache d'une semaine pour ces métadonnées ; l'édition web
+injecte son dépôt de cache existant et partage cette instance avec les imports. Le Pi garde le constructeur
+compatible avec un cache mémoire par défaut. La sélection et les replis vivent dans `webapp/album_votes/playback.py`.
+Aucun déplacement entre éditions ni migration ; seul le site web est livré pour cette fonctionnalité.

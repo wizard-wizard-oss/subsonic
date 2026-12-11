@@ -10,21 +10,13 @@
 .votes-search-input { flex: 0 1 280px; min-width: 0; }
 .votes-count { margin: 6px 0 14px; }
 
-/* Cartes : toute la carte est le bouton ; un album classé porte son rang sur la pochette. */
+/* Cartes communes : les votes ajoutent seulement le rang et une commande de sélection. */
 .votes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px 16px; }
-.votes-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; min-width: 0;
-  padding: 6px; border: 2px solid transparent;
-  border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.votes-card:hover:not(:disabled) { background: var(--bg-hover); }
-.votes-card:disabled { cursor: default; }
+.votes-card { margin: 0; border: 2px solid transparent; }
 .votes-card.picked { border-color: var(--accent); }
-.votes-card-cover { position: relative; display: block; width: 100%; margin-bottom: 6px; }
-.votes-card-cover img.cover { width: 100%; height: auto; aspect-ratio: 1; }
 .votes-card-rank:empty { display: none; }
 .votes-card-rank { position: absolute; top: 8px; left: 8px; padding: 2px 8px; border-radius: 999px;
-  background: var(--button-bg); color: var(--button-text); font-weight: 600; }
-.votes-card-title, .votes-card-artist { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.votes-card-artist, .votes-card-year { color: var(--text-soft); font-size: 13px; }
+  background: var(--button-bg); color: var(--button-text); font-weight: 600; pointer-events: none; }
 
 /* Mon top N : reste visible pendant qu'on parcourt la grille. */
 .votes-top { position: sticky; top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-raised); }
@@ -50,7 +42,8 @@
   align-items: center; column-gap: 12px; row-gap: 4px; }
 .votes-standing-rank { grid-area: rank; font-weight: 600; }
 .votes-standing img.cover { grid-area: cover; width: 56px; height: 56px; }
-.votes-standing-album { grid-area: album; }
+.votes-standing-album { grid-area: album; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.votes-standing-label { display: flex; flex-direction: column; flex: 1 1 180px; min-width: 0; }
 .votes-standing-points { grid-area: points; color: var(--text-soft); }
 .votes-bar { grid-area: bar; height: 8px; border-radius: 4px; background: var(--bg-sunken); overflow: hidden; }
 .votes-bar-fill { display: block; height: 100%; background: var(--accent); }
@@ -107,3 +100,14 @@
 .votes-home-box { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
   padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-raised); }
 .votes-home-box p { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; overflow-wrap: anywhere; }
+
+/* Commandes communes dans le top personnel. */
+.votes-top-item { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.votes-top-entry { display: grid; grid-template-columns: auto 40px minmax(0, 1fr); min-width: 0; row-gap: 2px; }
+.votes-top-entry .votes-top-rank { grid-column: 1; grid-row: 1 / span 2; }
+.votes-top-entry img.cover { grid-column: 2; grid-row: 1 / span 2; }
+.votes-top-entry .votes-top-album { grid-column: 3; }
+.votes-top-entry .votes-top-points { grid-column: 3; }
+.votes-top-actions { justify-content: flex-end; }
+.votes-top-actions:empty { display: none; }
+.artist-popular-play { margin-bottom: 12px; }

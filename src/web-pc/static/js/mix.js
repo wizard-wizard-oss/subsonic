@@ -183,25 +183,31 @@ Views.mix = (() => {
 
     async build(save) {
       if (this.seedPending || this.building) return;
+      const route = this.route;
       this.building = true;
       this.setBusy(true);
       App.toast(t("mix.building"));
       try {
         const result = await App.api.post("/api/mix/build", this.options);
+        if (route.stale) return;
         if (!save) {
           App.player.playList(result.songs, 0);
           App.toast(App.plural("album.tracks", result.songs.length));
           return;
         }
         const name = await Dialogs.ask(t("mix.save_name"), result.name);
-        if (!name) return;
-        await App.api.post("/api/playlist/create", {name, songIds: result.songs.map(s => s.id)});
+        if (!name || route.stale) return;
+        const playlist = await App.playlists.createNamed({name}, {songIds: result.songs.map(s => s.id)});
+        if (route.stale) return;
         App.toast(t("mix.saved", {name, count: result.songs.length}));
+        if (playlist.id) location.hash = "#/playlist/" + encodeURIComponent(playlist.id);
       } catch (error) {
-        App.toast(App.errorText(error), "error");
+        if (!route.stale) App.toast(App.errorText(error), "error");
       } finally {
-        this.building = false;
-        this.setBusy(false);
+        if (!route.stale) {
+          this.building = false;
+          this.setBusy(false);
+        }
       }
     },
   };

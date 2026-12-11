@@ -144,6 +144,7 @@ class QueueMemory {
   }
 
   suspend() {
+    this.player.requestPlayback();
     this.record();
     this.enabled = false;
     this.revision++;

@@ -6,14 +6,16 @@ import random
 import unittest
 import urllib.error
 import urllib.parse
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from pimedia.shared.text import normalize
 from pimedia.shared.providers.http import HttpClient
+from pimedia.webapp.artist_similarities.entities import RelatedLibraryArtist, SimilarArtistsPage
 from pimedia.webapp.avatars import image_type
 from pimedia.webapp.providers.gravatar import Gravatar, GravatarUnreachable, gravatar_url
 from tests.test_providers_http import FakeResponse
-from pimedia.webapp.mixes import MixError, MixOptions, spread_artists
+from pimedia.webapp.mixes import MixError, MixOptions, Mixes, spread_artists
 from pimedia.webapp.subsonic import SubsonicError, SubsonicUnreachable
 from tests.fake_subsonic import PNG
 from tests.webapp_support import FakeInfoSites, FakeLyricsSites, WebAppTestCase
@@ -54,6 +56,35 @@ class MixRulesTest(unittest.TestCase):
         for depth in (0, -1, 5, 1000, "2", None, True, False, 2.0, [], {}):
             with self.subTest(depth=depth), self.assertRaisesRegex(MixError, "mix.invalid"):
                 MixOptions.parse({"depth": depth})
+
+    def test_mix_caps_a_wide_level_and_uses_the_cache_at_every_level(self):
+        requests = []
+
+        def for_user(user, identity, limit, *, enrich=True):
+            requests.append((identity, enrich))
+            return SimilarArtistsPage(tuple(
+                RelatedLibraryArtist(f"{identity}-{i}", f"Artiste {identity}-{i}") for i in range(limit)))
+
+        mixes = Mixes(None, random.Random(0), similarities=SimpleNamespace(for_user=for_user))
+        found = mixes.similar_artists(None, "seed", max_depth=4, target=30)
+        self.assertEqual(len(found), 30)
+        self.assertEqual([level for _, _, level in found], [1] * 12 + [2] * 18)
+        self.assertFalse(any(enrich for _, enrich in requests))
+
+    def test_artist_songs_matches_numeric_subsonic_ids_to_the_mix_seed(self):
+        songs = [{"id": "wanted", "artistId": 123, "artist": "Artiste"},
+                 {"id": "homonym", "artistId": 124, "artist": "Artiste"}]
+
+        def call(credentials, endpoint, params):
+            replies = {"getArtist": {"artist": {"name": "Artiste", "album": {"id": "album"}}},
+                       "getAlbum": {"album": {"song": songs}}}
+            return replies[endpoint]
+
+        subsonic = SimpleNamespace(call=call)
+        user = SimpleNamespace(username="alice", subsonic_salt="salt", subsonic_token="token")
+        mixes = Mixes(subsonic, similarities=SimpleNamespace(offline_lastfm=True))
+        found = mixes.artist_songs(user, "123", "Artiste", 2)
+        self.assertEqual([song["id"] for song in found], ["wanted"])
 
 
 class GravatarTest(unittest.TestCase):
@@ -98,13 +129,14 @@ class MixHttpTest(WebAppTestCase):
         self.assertEqual(titles(bob.get("/api/radio/song?id=s4")), ["Army of Me"])
         self.assertEqual(len(titles(bob.get("/api/radio/song?id=s1"))), 3)          # Pop : les autres titres d'ABBA
 
-    def test_artist_radio_needs_lastfm(self):
+    def test_artist_radio_reuses_relations_kept_before_lastfm_went_offline(self):
         bob = self.client("bob", "pw2")
         self.assertEqual(len(titles(bob.get("/api/radio/artist?id=ar1&name=ABBA"))), 4)
         self.assertGreaterEqual(self.subsonic.calls["getArtistInfo2"], 1)          # artistes proches demandés
         self.subsonic.lastfm = False
         response = bob.get("/api/radio/artist?id=ar1&name=ABBA")
-        self.assertEqual((response.status, response.json()["error"]), (400, "mix.no_lastfm"))
+        self.assertEqual(response.status, 200)
+        self.assertTrue(response.json()["songs"])
         self.assertEqual(bob.get("/api/radio/artist?id=../x&name=ABBA").status, 400)
 
     def test_mix_builder(self):
@@ -133,7 +165,7 @@ class MixHttpTest(WebAppTestCase):
         def neighbours(h, p):
             level = int(p["id"].split("-")[1])
             visited.append(level)
-            h.reply_json({"artistInfo2": {"similarArtist": [
+            h.reply_json({"artistInfo2": {"lastFmUrl": "https://www.last.fm/music/Artist", "similarArtist": [
                 {"id": "artist-%s" % (level + 1), "name": "Artist %s" % (level + 1)}]}})
 
         def top_songs(h, p):
@@ -142,6 +174,10 @@ class MixHttpTest(WebAppTestCase):
                 {"id": "song-%s" % level, "title": "Level %s" % level, "artist": p["artist"]}]}})
 
         self.subsonic.api_getArtistInfo2 = neighbours
+        self.subsonic.api_getArtist = lambda h, p: h.reply_json({"artist": {
+            "id": p["id"], "name": "Artist " + p["id"].split("-")[1]}})
+        self.subsonic.api_search3 = lambda h, p: h.reply_json({"searchResult3": {"artist": [{
+            "id": "artist-" + p["query"].split()[1], "name": p["query"]}]}})
         self.subsonic.api_getTopSongs = top_songs
         self.subsonic.api_getRandomSongs = lambda h, p: h.reply_json({"randomSongs": {}})
         self.subsonic.api_getSimilarSongs2 = lambda h, p: h.reply_json({"similarSongs2": {}})
@@ -152,8 +188,8 @@ class MixHttpTest(WebAppTestCase):
                 response = bob.post_json("/api/mix/build", {"seedArtistId": "artist-0", "depth": depth})
                 self.assertEqual(response.status, 200)
                 self.assertEqual({s["id"] for s in response.json()["songs"]},
-                                 {"song-%s" % level for level in range(1, depth + 1)})
-                self.assertEqual(visited, list(range(depth)))
+                                 {"song-%s" % level for level in range(depth + 1)})
+                self.assertTrue(set(visited).issubset(set(range(depth))))
 
     def test_mix_builder_rejects_invalid_depth_before_querying_subsonic(self):
         bob = self.client("bob", "pw2")
@@ -187,7 +223,7 @@ class MixHttpTest(WebAppTestCase):
             ids = ["artist-%s" % (level + 1)] if level < 4 else []
             if level == 1:
                 ids += ["metal"]
-            h.reply_json({"artistInfo2": {"similarArtist": [
+            h.reply_json({"artistInfo2": {"lastFmUrl": "https://www.last.fm/music/" + names[aid], "similarArtist": [
                 {"id": i, "name": names[i]} for i in ids] + [{"id": "-1", "name": "Absent"}]}})
 
         self.subsonic.api_getArtist = artist
@@ -195,6 +231,8 @@ class MixHttpTest(WebAppTestCase):
             {"value": genre, "songCount": 10} for genre in ("Hip-Hop", "Rock", "Metal")]}})
         self.subsonic.api_getTopSongs = top
         self.subsonic.api_getArtistInfo2 = neighbours
+        self.subsonic.api_search3 = lambda h, p: h.reply_json({"searchResult3": {"artist": [
+            {"id": aid, "name": name} for aid, name in names.items() if name == p["query"]]}})
         self.subsonic.api_getAlbum = lambda h, p: h.reply_json({"album": {"song": [songs[p["id"]]]}})
         self.subsonic.api_getRandomSongs = lambda h, p: h.reply_json({"randomSongs": {"song": [songs["rock"]]}})
         self.subsonic.api_getSimilarSongs2 = lambda h, p: h.reply_json({"similarSongs2": {"song": list(songs.values())}})
@@ -243,6 +281,17 @@ class MixHttpTest(WebAppTestCase):
         self.assertEqual(set(titles(response)), {"Dancing Queen", "Knowing Me", "Waterloo"})
         self.assertEqual(self.subsonic.calls["getRandomSongs"], 0)
 
+    def test_seeded_mix_and_radio_use_local_albums_without_lastfm_requests_when_sealed(self):
+        self.app.lastfm.seal_preserved_cache()
+        bob = self.client("bob", "pw2")
+        mix = bob.post_json("/api/mix/build", {"seedArtistId": "ar1", "depth": 4})
+        radio = bob.get("/api/radio/artist?id=ar1&name=ABBA")
+        for result in (mix, radio):
+            self.assertEqual(result.status, 200)
+            self.assertEqual(set(titles(result)), {"Dancing Queen", "Knowing Me", "Waterloo"})
+        self.assertEqual(self.subsonic.calls["getTopSongs"], 0)
+        self.assertEqual(self.subsonic.calls["getSimilarSongs2"], 0)
+
     def test_missing_seed_never_falls_back_to_the_whole_library(self):
         bob = self.client("bob", "pw2")
         response = bob.post_json("/api/mix/build", {"seedArtistId": "missing"})
@@ -264,10 +313,13 @@ class SimilarArtistsHttpTest(WebAppTestCase):
     def test_similar_artists_of_the_library(self):
         bob = self.client("bob", "pw2")
         self.assertEqual(bob.get("/api/artist/similar?id=ar1").json()["artists"],
-                         [{"id": "ar3", "name": "Björk", "coverId": "", "albumCount": 0}])
+                         [{"id": "ar3", "name": "Björk", "coverId": "", "albumCount": 0,
+                           "sources": ["lastfm"], "sourceKeys": ["artist.similar_source_lastfm"]}])
         self.assertEqual(bob.get("/api/artist/similar?id=../x").status, 400)
-        self.subsonic.lastfm = False                                           # sans Last.fm : rien, sans erreur
-        self.assertEqual(bob.get("/api/artist/similar?id=ar3").json()["artists"], [])
+        self.subsonic.lastfm = False
+        reverse = bob.get("/api/artist/similar?id=ar3").json()["artists"]
+        self.assertEqual([a["id"] for a in reverse], ["ar1"])
+        self.assertEqual(reverse[0]["sourceKeys"], ["artist.similar_source_lastfm_inverse"])
         self.assertEqual(len(bob.get("/api/artist/similar?id=ar1").json()["artists"]), 1)   # gardé une heure
 
 

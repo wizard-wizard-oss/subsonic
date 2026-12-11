@@ -1,5 +1,10 @@
 # Actualités : flux RSS des webzines (site web)
 
+Depuis la 1.42, les artistes proches utilisent le [cache commun conservé et complété](artistes-similaires.md) :
+Last.fm importé en priorité, puis Deezer et les genres communs MusicBrainz. La fiche, l’accueil, les mix et
+le radar relisent la même fonction ; les anciens passages ci-dessous décrivant une dépendance obligatoire à Last.fm
+sont remplacés par ce fonctionnement.
+
 ## Ce que ça fait
 Page **« Actualités »** (`#/news`, lien **Webzines** dans le menu gauche sur ordinateur) : les derniers articles des webzines suivis par le site,
 du plus récent au plus ancien, 40 par page avec « Afficher plus ». Depuis la 1.29, chaque article est une carte :

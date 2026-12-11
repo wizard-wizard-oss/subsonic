@@ -78,9 +78,9 @@ class HomeCatalog:
         sources, complete = [], True
         if seed.artist_id:
             try:
-                sources = [SourcePosition("artist", str(artist["id"]))
-                           for artist in self.library.similar_artists(user, seed.artist_id)
-                           if str(artist["id"]) not in ("", "-1", seed.artist_id)]
+                sources = [SourcePosition("artist", artist.id)
+                           for artist in self.library.similar_artists(user, seed.artist_id).artists
+                           if artist.id not in ("", "-1", seed.artist_id)]
             except UNAVAILABLE:
                 complete = False
         if seed.genre:

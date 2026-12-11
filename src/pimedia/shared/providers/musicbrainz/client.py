@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 from ...text import normalize
 from ..metadata import ProviderUnavailable, PublicMetadata
 from . import parsing
-from .entities import (AlbumLabel, ArtistConnections, MusicArtist, MusicProfile, MusicWork, Release, ReleaseGenre,
+from .entities import (AlbumLabel, ArtistConnections, MusicProfile, MusicWork, Release, ReleaseGenre,
                        Result, WeeklyReleasePage)
 
 BASE = "https://musicbrainz.org/ws/2/"
@@ -19,6 +19,7 @@ PAGE_SIZE = 25
 MAX_LIMIT = 100                 # plus grande page acceptée par la recherche MusicBrainz
 IDS_PER_QUERY = 20              # identifiants regroupés dans une même recherche
 MAX_TAGS = 10
+RELATED_GENRES = 2
 ALBUM_OR_EP = "(primarytype:album OR primarytype:ep)"
 
 
@@ -62,9 +63,31 @@ class MusicBrainz(PublicMetadata):
     # ---------- exploration ----------
     def search_artists(self, name):
         response = self._get("artist", query="artist:" + parsing.search_phrase(name), limit=25)
-        artists = tuple(MusicArtist(parsing.mbid(a["id"]), a["name"], a.get("type") or "", a.get("country") or "",
-                                    a.get("disambiguation") or "") for a in response.data.get("artists", []))
+        artists = tuple(parsing.artist(a) for a in response.data.get("artists", []))
         return Result(artists, response.stale)
+
+    def related_artists(self, name, identity=None):
+        """Pistes par genres communs, sans score de similarité ; aucune sélection arbitraire d'homonyme."""
+        if identity:
+            identity = parsing.mbid(identity)
+        else:
+            matches = {a.id for a in self.search_artists(name).value if normalize(a.name) == normalize(name)}
+            if len(matches) != 1:
+                return ()
+            identity = matches.pop()
+        raw = self._get("artist/" + identity, inc="genres").data
+        if normalize(raw.get("name")) != normalize(name):
+            return ()
+        genres = parsing.genres(raw)[:RELATED_GENRES]
+        if len(genres) < RELATED_GENRES:
+            return ()
+        query = " AND ".join("tag:" + parsing.search_phrase(genre) for genre in genres)
+        response = self._get("artist", query=query, limit=MAX_LIMIT)
+        wanted = {normalize(genre) for genre in genres}
+        return tuple(parsing.artist(a) for a in response.data.get("artists", [])
+                     if a.get("id") and a.get("name") and a["id"] != identity
+                     and normalize(a["name"]) != normalize(name)
+                     and wanted <= {normalize(tag) for tag in parsing.tags(a)})
 
     def artist_connections(self, identity):
         """Un seul appel léger, sans catalogue : chargé à la demande pour chaque musicien."""

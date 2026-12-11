@@ -239,8 +239,8 @@ const ListenLaterUI = (() => {
 
   async function playSongs(targets, node, startId) {
     if (node.disabled || !App.can("stream")) return;
-    const owner = App.user.id, playback = ++playbackGeneration;
-    const current = () => playback === playbackGeneration && node.isConnected &&
+    const owner = App.user.id, playback = ++playbackGeneration, isLatest = App.player.requestPlayback();
+    const current = () => isLatest() && playback === playbackGeneration && node.isConnected &&
       App.user && App.user.id === owner && App.can("stream");
     node.disabled = true;
     node.setAttribute("aria-busy", "true");
@@ -282,7 +282,8 @@ const ListenLaterUI = (() => {
 
   async function playCollection(target, node) {
     if (node.disabled || !App.can("stream")) return;
-    const owner = App.user.id;
+    const owner = App.user.id, isLatest = App.player.requestPlayback();
+    const current = () => isLatest() && App.user && App.user.id === owner && App.can("stream");
     node.disabled = true;
     node.setAttribute("aria-busy", "true");
     try {
@@ -293,11 +294,11 @@ const ListenLaterUI = (() => {
       } else {
         songs = (await App.api.get("/api/radio/artist", {id: target.sourceId, name: target.title})).songs;
       }
-      if (!App.user || App.user.id !== owner) return;
+      if (!current()) return;
       if (!songs.length) { App.toast(t("song_unavailable"), "error"); return; }
       App.player.playList(songs, 0);
     } catch (failure) {
-      App.toast(App.errorText(failure), "error");
+      if (current()) App.toast(App.errorText(failure), "error");
     } finally {
       node.disabled = false;
       node.removeAttribute("aria-busy");

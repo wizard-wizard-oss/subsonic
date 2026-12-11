@@ -1,5 +1,9 @@
 # Bibliothèque : accueil, artiste, album, albums, recherche, favoris (site web)
 
+Depuis la 1.42, les artistes proches utilisent le [cache commun conservé et complété](artistes-similaires.md) :
+Last.fm importé en priorité, puis Deezer et les genres communs MusicBrainz. Les fiches artiste et album, l’accueil,
+les mix et le radar utilisent le même service.
+
 Sur téléphone, un menu cliquable donne accès aux mêmes artistes, playlists et pages sans modifier
 la navigation PC. Voir [Affichage mobile](mobile.md).
 
@@ -49,11 +53,12 @@ Pas de migration ni de nouveau fournisseur. Les favoris enregistrés dans Subson
   puis en anglais ; portrait chargé séparément, lien vers la source, repliée avec « Lire la suite »,
   `GET /api/artist/bio?name=&id=`, gardée un jour, `pimedia/webapp/facts.py`),
   **titres populaires** (5 puis 10, Last.fm via Subsonic, chargés après la page),
-  **artistes similaires** (Last.fm).
+  **artistes similaires** (sous les boutons, deux lignes de pastilles puis « Afficher plus »).
 - **Album** (`#/album/<id>`) : **le dossier de l'album** ; ses titres = ceux du dossier puis de ses dossiers de disques
   (CD1, CD2…), nom de l'album = nom du dossier, artiste = dossier parent. Pochette, année, genre, nombre de titres, durée,
   « Écouté N fois », étoiles, cœur, Lire, Aléatoire, Ajouter à la file, Télécharger (zip), Partager dans le salon, tableau
   des titres (lecture au double-clic, cœur, téléchargement d'un titre, « Ajouter à une playlist »), commentaires.
+  Depuis la 1.43, les artistes similaires à l'artiste crédité apparaissent sous les boutons de l'album.
   Depuis la 1.25, le bouton de chaque piste reste visible à gauche du numéro : `▶ 1 Titre`. Sa colonne reste
   disponible si les numéros sont masqués ; le même tableau sert aux autres pages de parcours.
 - **Albums** (`#/albums/<onglet>`) : Nouveaux, Plus écoutés, Mieux notés, Écoutés récemment, Au hasard, Favoris, Par

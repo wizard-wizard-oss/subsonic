@@ -1,5 +1,15 @@
 # Mix et radios (site web)
 
+Depuis la 1.42.1, le mix et la radio parcourent les relations conservées à chacun des niveaux. Les fiches et
+l'accueil continuent d'enrichir ce cache. Le rapprochement commence par les noms présents dans l'index local et
+s'arrête dès qu'il y a assez de résultats. Quand les consultations Last.fm sont désactivées, les titres viennent des
+albums locaux. Enregistrer un mix actualise la liste des playlists et ouvre la playlist créée.
+
+Depuis la 1.42, les artistes proches utilisent le [cache commun conservé et complété](artistes-similaires.md) :
+Last.fm importé en priorité, puis Deezer et les genres communs MusicBrainz. La fiche, l’accueil, les mix et
+le radar relisent la même fonction ; les anciens passages ci-dessous décrivant une dépendance obligatoire à Last.fm
+sont remplacés par ce fonctionnement.
+
 ## Ce que ça fait, de A à Z
 - Page **Mix** (`#/mix`, lien dans le menu) : 4 mix rapides (au hasard, mes favoris, découverte, nouveautés) lancés d'un clic.
 - **Créateur de mix** (porté du Pi) : artiste de départ (cherché, ou venu de la page artiste `#/mix/<id>`), styles de la

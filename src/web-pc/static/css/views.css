@@ -470,3 +470,11 @@ tr.song[draggable="true"], .album-card[draggable="true"] { cursor: grab; }
   .weekly-layout { grid-template-columns: 1fr; }
   .weekly-followed { grid-row: 1; }
 }
+
+/* Les listes réutilisent les outils des cartes sans leur positionnement sur la pochette. */
+.album-inline-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+.album-inline-actions:empty { display: none; }
+.album-inline-action { width: 36px; height: 36px; flex: none; padding: 0; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent; color: var(--text-soft); }
+.album-inline-action.album-card-play { background: var(--button-bg); border-color: var(--button-line); color: var(--button-text); }
+.album-inline-action.album-card-play:hover { background: var(--button-hover); }

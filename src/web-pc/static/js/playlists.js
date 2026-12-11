@@ -68,17 +68,22 @@ App.playlists = {
     const choice = await Dialogs.newPlaylist(payload && payload.label);
     if (!choice) return null;
     try {
-      const ids = payload && (payload.songIds || payload.albumId) ? await this.songIds(payload) : [];
-      const created = (await App.api.post("/api/playlist/create", {name: choice.name, songIds: ids,
-                                                                   community: choice.community})).playlist;
-      if (payload && created.id) await this.sendExt(created.id, payload);
+      const created = await this.createNamed(choice, payload);
       App.toast(App.t("playlist.created", {name: created.name}));
-      await this.load();
       return created;
     } catch (error) {
       App.toast(App.errorText(error), "error");
       return null;
     }
+  },
+
+  /** Crée une playlist après le choix du nom et actualise la liste affichée. */
+  async createNamed({name, community = false}, payload) {
+    const songIds = payload && (payload.songIds || payload.albumId) ? await this.songIds(payload) : [];
+    const {playlist} = await App.api.post("/api/playlist/create", {name, songIds, community});
+    if (payload && playlist.id) await this.sendExt(playlist.id, payload);
+    await this.load();
+    return playlist;
   },
 
   /** Menu « Ajouter à une playlist » : la même chose que le glisser-déposer, au clic. */

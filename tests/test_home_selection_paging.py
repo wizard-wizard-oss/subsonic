@@ -9,6 +9,7 @@ from pimedia.webapp.personal_home.pagination import selection_request
 from pimedia.webapp.personal_home.selection import album_keys, artist_keys
 from pimedia.webapp.personal_home.selections import HomeSelections
 from pimedia.webapp.subsonic import SubsonicError, SubsonicUnreachable
+from pimedia.webapp.artist_similarities.entities import RelatedLibraryArtist, SimilarArtistsPage
 
 
 class HomeSelectionPagingTest(unittest.TestCase):
@@ -18,7 +19,7 @@ class HomeSelectionPagingTest(unittest.TestCase):
         self.items = [dict(id=str(i), name='Album %s' % i, artist='Band %s' % i, artistId='ar-%s' % i)
                       for i in range(95)]
         self.library = SimpleNamespace(genres=lambda user: [dict(name='Metal', albums=len(self.items))],
-                                       albums=self.albums, similar_artists=lambda *args: [])
+                                       albums=self.albums, similar_artists=lambda *args: SimilarArtistsPage())
         self.catalog = HomeCatalog(self.library, None)
 
     def albums(self, user, kind, genre, page):
@@ -132,7 +133,8 @@ class HomeSelectionPagingTest(unittest.TestCase):
         self.assertEqual([album.id for album in resumed.albums], [str(i) for i in range(40, 52)])
 
     def test_removed_similar_artist_does_not_hide_the_remaining_candidates(self):
-        self.library.similar_artists = lambda *args: [dict(id='removed'), dict(id='valid')]
+        self.library.similar_artists = lambda *args: SimilarArtistsPage(tuple(
+            RelatedLibraryArtist(i, i) for i in ('removed', 'valid')))
         def albums(user, identity):
             if identity == 'removed':
                 raise SubsonicError(70)

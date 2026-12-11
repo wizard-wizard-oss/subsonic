@@ -4,6 +4,7 @@ from datetime import date
 
 from ...shared.text import normalize
 from ..entities import album_topic
+from ..artist_similarities.entities import SimilarArtistsPage
 from ..subsonic import Credentials, SubsonicError, SubsonicUnreachable
 from .cache import TtlCache
 
@@ -59,7 +60,7 @@ def song_row(raw):
             "album": text(raw.get("album")), "albumId": raw.get("albumId", ""), "track": raw.get("track"),
             "disc": raw.get("discNumber"), "duration": raw.get("duration", 0), "suffix": raw.get("suffix", ""),
             "bitRate": raw.get("bitRate"), "size": raw.get("size"), "coverId": raw.get("coverArt", ""),
-            "starred": bool(raw.get("starred")),
+            "starred": bool(raw.get("starred")), "plays": int(raw.get("playCount") or 0),
             "year": raw.get("year"), "genre": text(raw.get("genre")), "artistId": raw.get("artistId", "")}
 
 
@@ -71,6 +72,7 @@ class Library:
         self.artist_indexes = artist_indexes
         self.cache = cache or TtlCache(600)
         self.top_cache = TtlCache(3600)
+        self.similarities = None
 
     def _call(self, user, endpoint, params=()):
         return self.subsonic.call(Credentials.of(user), endpoint, params)
@@ -148,16 +150,8 @@ class Library:
         return self.top_cache.get(("top-songs", artist_name.lower()), load)
 
     def similar_artists(self, user, artist_id):
-        """Artistes proches présents dans la bibliothèque (Last.fm, par Subsonic) ; vide sans Last.fm.
-        Gardé une heure."""
-        def load():
-            try:
-                raw = self._call(user, "getArtistInfo2", [("id", artist_id), ("count", 15)]).get("artistInfo2") or {}
-            except (SubsonicError, SubsonicUnreachable):
-                return []
-            return [{"id": a["id"], "name": text(a.get("name"), "?"), "coverId": a.get("coverArt", ""),
-                     "albumCount": a.get("albumCount", 0)} for a in as_list(raw.get("similarArtist")) if a.get("id")]
-        return self.top_cache.get(("similar", artist_id), load)
+        """Les mêmes relations que les mix et le radar, limitées aux artistes visibles par ce compte."""
+        return self.similarities.for_user(user, artist_id) if self.similarities else SimilarArtistsPage()
 
     def album(self, user, album_id):
         raw = self._call(user, "getAlbum", [("id", album_id)]).get("album") or {}

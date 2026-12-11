@@ -11,6 +11,8 @@ faux Subsonic, mpv et jsdom).
 
 ## Site web (édition PC)
 
+Artistes proches : [cache Last.fm conservé et compléments Deezer/MusicBrainz](artistes-similaires.md).
+
 Exploitation : [sauvegardes et place disque](exploitation.md) — quatre instantanés, rotation et nettoyage ciblé Docker.
 
 | Fiche | Résumé | Interface | Vérifié en vrai |

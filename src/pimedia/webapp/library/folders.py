@@ -156,6 +156,7 @@ class Folders:
         if not id3_album:
             raise FolderNotFound(album_id)
         album = self.library.album(user, id3_album)          # note, favori, écoutes, commentaires : côté ID3
+        album.update(id3ArtistId=album["artistId"], id3ArtistName=album["artist"])
         album["starred"] = album["starred"] or bool(directory.get("starred"))
         parent = str(directory.get("parent") or "")
         album.update(folderId=folder_ref(folder), name=text(directory.get("name"), album["name"]), songs=songs,

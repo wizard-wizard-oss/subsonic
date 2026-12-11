@@ -67,7 +67,7 @@ class VotesBallot {
         App.el("span.votes-top-rank", {text: App.t("votes.rank", {rank: index + 1})}),
         VotesUI.cover(this.campaign.id, album, 40),
         App.el("span.votes-top-album", {}, App.el("strong", {text: album.title}), App.el("span.muted", {text: album.artist})),
-        App.el("span.votes-top-points", {text: App.plural("votes.points", this.rankPoints[index])})));
+        App.el("span.votes-top-points", {text: App.plural("votes.points", this.rankPoints[index])})), App.el("div.votes-top-actions.album-inline-actions", {}, ...Views.albumCardActions(VotesUI.libraryAlbum(album), true)));
   }
 
   async validate() {

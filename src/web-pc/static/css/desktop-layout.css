@@ -138,3 +138,14 @@ body[data-desktop-layout] .tabs a.active, body[data-desktop-layout] .tabs a:hove
   .home-rail-track { scroll-behavior: auto; }
   .home-rail-title, .home-rail-track :is(.album-card-play, .album-card-queue, .listen-later-play) { transition: none; }
 }
+
+/* Sections repliées : le titre et la commande de restauration restent accessibles. */
+.home-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.home-section-head h2 { margin: 0; font-size: 18px; }
+.home-section-collapsed > :not(.home-rail-head):not(.home-section-head):not(.personal-resume-details) { display: none; }
+.home-section-collapsed .home-rail-controls > :not(.home-section-toggle) { display: none; }
+.personal-resume .home-section-toggle { position: absolute; top: 12px; right: 12px; }
+.personal-resume:has(.home-section-toggle) { position: relative; padding-right: 56px; }
+.personal-resume.home-section-collapsed .personal-resume-details > :not(h1):not(.home-section-toggle) { display: none; }
+.personal-resume.home-section-collapsed { display: block; }
+.home-section-collapsed[hidden] { display: none; }

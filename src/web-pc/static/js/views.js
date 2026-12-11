@@ -13,50 +13,62 @@ const Views = (() => {
   function albumGrid(albums, options = {}) {
     const grid = el("div.album-grid" + (App.preferences.album_grid === "small" ? ".small" : ""));
     if (!albums.length) grid.appendChild(el("p.muted", {text: App.t("home.empty")}));
-    for (const album of albums) {
-      const meta = el("div.album-meta");
-      if (album.rating && album.rating.average) meta.appendChild(new StarRating(album.rating, {readonly: true, small: true}).element);
-      if (options.showPlays) {
-        if (album.plays) meta.appendChild(el("span.play-count", {text: playCount(album.plays)}));
-      } else if (album.genre) {
-        meta.appendChild(el("span.album-genre", {text: album.genre, title: album.genre}));
-      }
-      if (album.comments) meta.appendChild(el("span.comment-count", {title: App.plural("album.comments_count", album.comments)},
-                                              App.icon("chat", 12), " " + album.comments));
-      const play = App.can("stream") ? App.setIcon(el("button.play-big.album-card-play", {
-        type: "button", title: App.t("album.play_named", {name: album.name}),
-        "aria-label": App.t("album.play_named", {name: album.name}),
-        onclick: e => { e.stopPropagation(); playAlbum(album, e.currentTarget); }}), "play", 16) : null;
-      const queue = App.can("stream") ? App.setIcon(el("button.play-big.album-card-queue", {
-        type: "button", title: App.t("album.queue_named", {name: album.name}),
-        "aria-label": App.t("album.queue_named", {name: album.name}),
-        onclick: e => { e.stopPropagation(); queueAlbum(album, e.currentTarget); }}), "plus", 16) : null;
-      const card = el("div.album-card", {},
-        el("a.album-link", {href: "#/album/" + encodeURIComponent(album.id), title: album.name},
-          App.cover(album.coverId, 180, album.name),
-          el("strong.album-name", {text: album.name}),
-          options.hideArtist ? null : el("span.album-artist", {text: album.artist || ""}),
-          album.year ? el("span.album-year", {text: album.year}) : null,
-          album.uploadedBy ? el("span.album-uploader.muted", {text: App.t("upload.by", {name: album.uploadedBy.username})}) : null,
-          meta), play, queue);
-      if (App.can("playlist")) Dnd.source(card, {albumId: album.id, label: album.name});      // vers une playlist
-      grid.appendChild(card);
-    }
+    albums.forEach(album => grid.appendChild(albumCard(album, options)));
     return grid;
   }
 
+  function albumMeta(album, options) {
+    const meta = el("div.album-meta");
+    if (album.rating && album.rating.average) meta.appendChild(new StarRating(album.rating, {readonly: true, small: true}).element);
+    if (options.showPlays) {
+      if (album.plays) meta.appendChild(el("span.play-count", {text: playCount(album.plays)}));
+    } else if (album.genre) {
+      meta.appendChild(el("span.album-genre", {text: album.genre, title: album.genre}));
+    }
+    if (album.comments) meta.appendChild(el("span.comment-count", {title: App.plural("album.comments_count", album.comments)},
+      App.icon("chat", 12), " " + album.comments));
+    return meta;
+  }
+
+  /** Mêmes commandes sur les cartes et dans les listes compactes. */
+  function albumCardActions(album, compact = false) {
+    if (!App.can("stream")) return [];
+    return [["play", "play_named", playAlbum], ["plus", "queue_named", queueAlbum]].map(([icon, key, action]) => {
+      const label = App.t("album." + key, {name: album.name});
+      return App.setIcon(el("button.album-card-" + (icon === "play" ? "play" : "queue") + (compact ? ".icon-button.album-inline-action" : ".play-big"), {
+        type: "button", title: label, "aria-label": label,
+        onclick: event => { event.stopPropagation(); action(album, event.currentTarget); }}), icon, 16);
+    });
+  }
+
+  /** Carte commune de la bibliothèque, de l'accueil et des votes ; seule la source de pochette peut varier. */
+  function albumCard(album, options = {}) {
+    const card = el("div.album-card", {},
+      el("a.album-link", {href: "#/album/" + encodeURIComponent(album.id), title: album.name},
+        options.cover ? options.cover() : App.cover(album.coverId, 180, album.name),
+        el("strong.album-name", {text: album.name}),
+        options.hideArtist ? null : el("span.album-artist", {text: album.artist || ""}),
+        album.year ? el("span.album-year", {text: album.year}) : null,
+        album.uploadedBy ? el("span.album-uploader.muted", {text: App.t("upload.by", {name: album.uploadedBy.username})}) : null,
+        albumMeta(album, options)), ...albumCardActions(album));
+    if (App.can("playlist")) Dnd.source(card, {albumId: album.id, label: album.name});
+    return card;
+  }
+
   /** Titres d'un album (avec sa pochette) pour un bouton de carte ; le bouton reste occupé pendant la lecture de l'album. */
-  async function withAlbumSongs(album, button, use) {
+  async function withAlbumSongs(album, button, use, replacesQueue = false) {
     if (button.disabled) return;
+    const isLatest = replacesQueue ? App.player.requestPlayback() : () => true;
     button.disabled = true;
     button.setAttribute("aria-busy", "true");
     try {
       const data = await App.api.get("/api/album", {id: album.id});
+      if (!isLatest()) return;
       const songs = data.songs.map(song => Object.assign({}, song, {coverId: song.coverId || data.coverId}));
       if (!songs.length) { App.toast(App.t("mix.empty"), "error"); return; }
       use(songs);
     } catch (error) {
-      App.toast(App.errorText(error), "error");
+      if (isLatest()) App.toast(App.errorText(error), "error");
     } finally {
       button.disabled = false;
       button.removeAttribute("aria-busy");
@@ -70,7 +82,7 @@ const Views = (() => {
 
   /** La flèche lit l'album sans navigation ; le lien de la carte ouvre toujours sa fiche. */
   function playAlbum(album, button) {
-    return withAlbumSongs(album, button, songs => App.player.playList(songs, 0));
+    return withAlbumSongs(album, button, songs => App.player.playList(songs, 0), true);
   }
 
   /** « Écouté 18 719 fois », comme dans Subsonic. */
@@ -291,8 +303,8 @@ const Views = (() => {
         const heart = heartButton(data, 24, () => toggleFavorite("folder", data, heart));
         const profile = new ArtistProfile(data, route, heart);
         this.discogs = new ArtistDiscography(data, route, () => profile.loadImage(true));
-        const popular = el("section.popular"), similar = el("section.similar"),
-              press = el("section.press");
+        const popular = el("section.popular"), press = el("section.press");
+        this.similar = data.id3Id ? new SimilarArtists(data.id3Id, route) : null;
         const albums = PageSections.section("artist-albums");
         App.append(albums, [heading(App.t("artist.albums")), albumGrid(data.albums, {hideArtist: true})]);
         // radio, mix et artistes proches passent par l'artiste ID3 (tags) : absents s'il n'a aucun titre
@@ -308,6 +320,7 @@ const Views = (() => {
         App.append(main, [
           profile.root,
           actions,
+          this.similar?.root,
           PageSections.nav([{text: App.t("artist.albums"), section: albums},
             {text: App.t("artist.discogs_short"), section: this.discogs.root,
               open: () => { if (!this.discogs.identity) this.discogs.open(); }, className: ".discogs-section-link"},
@@ -317,12 +330,11 @@ const Views = (() => {
           this.discogs.root,
           this.discogs.relations,
           AlbumExploration.artistPanel(data.name, route),
-          similar,
           press]);
         profile.load();
         this.loadPopular(popular, data.name, route);
         News.pressSection(press, data.name, route);                 // articles des webzines suivis qui le citent
-        if (data.id3Id) this.loadSimilar(similar, data.id3Id, route);
+        this.similar?.load();
       } catch (error) { failed(main, error); }
     },
     /** Titres populaires (Last.fm, par Subsonic) : chargés après la page ; 5, puis 10 avec « Afficher plus ». */
@@ -336,18 +348,10 @@ const Views = (() => {
         const more = songs.length > count
           ? el("button.link-button.more-songs", {type: "button", text: App.t("artist.more_popular"), onclick: () => show(10)})
           : null;
-        App.append(App.clear(section), [heading(App.t("artist.popular")), this.table, more]);
+        App.append(App.clear(section), [heading(App.t("artist.popular")), App.can("stream") ? App.setIcon(el("button.primary.artist-popular-play", {type: "button", text: App.t("artist.play_popular"),
+          onclick: () => App.player.playList(songs, 0)}), "play", 18, false, App.t("artist.play_popular")) : null, this.table, more]);
       };
       show(5);
-    },
-    /** Artistes proches présents dans la bibliothèque (Last.fm, par Subsonic) : rien sans Last.fm. */
-    async loadSimilar(section, id, route) {
-      let artists;
-      try { artists = (await App.api.get("/api/artist/similar", {id})).artists; } catch (error) { return; }
-      if (route.stale || !artists.length) return;
-      App.append(section, [heading(App.t("artist.similar")), el("div.chips.big", {}, artists.map(a =>
-        el("a.chip", {href: "#/artist/" + encodeURIComponent(a.id)}, a.name,
-           a.albumCount ? el("span.chip-count", {text: " " + a.albumCount}) : null)))]);
     },
     /** Radio de l'artiste : ses titres, puis ceux des artistes proches (calculée par le serveur). */
     async radio(data) {
@@ -359,7 +363,8 @@ const Views = (() => {
     destroy() {
       if (this.table && this.table.destroy) this.table.destroy();
       if (this.discogs) this.discogs.destroy();
-      this.table = this.discogs = null;
+      this.similar?.destroy();
+      this.table = this.discogs = this.similar = null;
     },
   };
 
@@ -444,6 +449,7 @@ const Views = (() => {
       const coverBox = App.can("upload") ? coverWithPencil(cover, data) : cover;
       this.table = songTable(songs, {albumArtist: data.artist});
       const credits = new DiscogsCredits.Album(data.folderId || data.id, route);
+      this.similar = data.id3ArtistId ? new SimilarArtists(data.id3ArtistId, route, data.id3ArtistName) : null;
       const tracks = PageSections.section("album-tracks");
       tracks.appendChild(this.table);
       this.thread = new ChatThread("album:" + data.id, {mode: "comments", isVisible: () => !document.hidden,
@@ -460,6 +466,7 @@ const Views = (() => {
               title: App.fullDate(data.uploadedBy.uploadedAt)}) : null,
             el("div.album-rating", {}, el("span.label", {text: App.t("album.your_rating")}), stars.element))),
         albumActions(data, songs, heart),
+        this.similar?.root,
         PageSections.nav([{text: App.t("search.songs"), section: tracks},
           {text: App.t("discovery.credits_short"), section: credits.root, open: () => credits.open(), className: ".discogs-section-link"},
           {text: App.t("explore.labels"), section: credits.labels, open: () => credits.open()}]),
@@ -468,11 +475,13 @@ const Views = (() => {
         AlbumExploration.panel(data.folderId || data.id, route),
         el("section.comments", {}, heading(App.t("album.comments")), this.thread.element)]);
       this.thread.load();
+      this.similar?.load();
     },
     destroy() {
       if (this.thread) this.thread.destroy();
       if (this.table && this.table.destroy) this.table.destroy();
-      this.thread = this.table = null;
+      this.similar?.destroy();
+      this.thread = this.table = this.similar = null;
     },
   };
 
@@ -570,5 +579,5 @@ const Views = (() => {
     destroy() { FavoritesView.destroy(); },
   };
 
-  return {home, artist, album, search, favorites, albums, heading, songTable, albumGrid};
+  return {home, artist, album, search, favorites, albums, heading, songTable, albumGrid, albumCard, albumCardActions};
 })();

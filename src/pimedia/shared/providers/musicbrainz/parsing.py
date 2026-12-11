@@ -3,7 +3,7 @@ import re
 from datetime import date
 from uuid import UUID
 
-from .entities import Edition, MusicLabel, MusicLink, MusicWork, Track, WeeklyRelease
+from .entities import Edition, MusicArtist, MusicLabel, MusicLink, MusicWork, Track, WeeklyRelease
 
 ROLES = {"producer": "producer", "executive producer": "producer", "co-producer": "producer",
          "instrument": "musician", "vocal": "vocals", "performer": "musician", "guest performer": "musician",
@@ -28,6 +28,11 @@ def mbid(value):
 def artist_name(raw):
     return "".join((c.get("name") or c.get("artist", {}).get("name", "")) + c.get("joinphrase", "")
                    for c in raw.get("artist-credit") or [] if isinstance(c, dict))
+
+
+def artist(raw):
+    return MusicArtist(mbid(raw["id"]), raw["name"], raw.get("type") or "", raw.get("country") or "",
+                       raw.get("disambiguation") or "")
 
 
 def artist_names(raw):

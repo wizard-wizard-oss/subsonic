@@ -62,6 +62,12 @@ class ArtistIndexes:
                 return found.artists
             return self._build(user, folders, self._now_ms() - CLOCK_MARGIN_MS).artists
 
+    def cached_names(self, user):
+        """Indication de présence locale, sans recalculer l'index lors d'une recherche de proches."""
+        index = self.repository.get(self.folders(user))
+        return frozenset(normalize(artist["name"]) for group in index.artists for artist in group["artists"]) \
+            if index else frozenset()
+
     def folders(self, user):
         def load():
             raw = self.subsonic.call(Credentials.of(user), "getMusicFolders").get("musicFolders") or {}

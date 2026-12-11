@@ -74,6 +74,12 @@ function playerChecks() {
         run("App.player.queue.map(s => s.id).join()") === "s2,s3,s5,s6" && run("App.player.current.id") === "s2");
   run("App.player.undo()");
   check("retirer une sélection : un seul « Annuler » remet tout", run("App.player.queue.length") === 6 && run("App.player.current.id") === "s2");
+  run('App.player.playList(songs,0);window.pending=App.player.requestPlayback();App.player.ended()');
+  check("une fin automatique laisse le mix en préparation valide",run('pending()'));
+  run('App.player.next()');
+  check("Suivant annule les anciennes préparations",!run('pending()'));
+  run('window.pending=App.player.requestPlayback();App.player.playAt(2)');
+  check("choisir un titre de la file annule les anciennes préparations",!run('pending()') && run('App.player.index')===2);
   dom.window.close();
 }
 

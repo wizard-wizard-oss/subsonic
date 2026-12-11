@@ -1,5 +1,10 @@
 # Accueil personnel du site · 1.25
 
+Depuis la 1.42, les artistes proches utilisent le [cache commun conservé et complété](artistes-similaires.md) :
+Last.fm importé en priorité, puis Deezer et les genres communs MusicBrainz. La fiche, l’accueil, les mix et
+le radar relisent la même fonction ; les anciens passages ci-dessous décrivant une dépendance obligatoire à Last.fm
+sont remplacés par ce fonctionnement.
+
 Sur ordinateur, l’accueil présente la reprise de la file puis une grande rangée défilante par thème : recommandations
 reçues, albums écoutés personnellement sur le site, sélections personnelles par album et par grand style, sorties de la semaine, derniers ajouts et compilations au hasard.
 Les écrans tactiles sans survol jusqu’à 1100 px conservent la disposition mobile ; une fenêtre étroite sur ordinateur
@@ -263,7 +268,43 @@ reconnaissance musicale : les styles inconnus ne sont pas regroupés automatique
 
 ## Lecture aléatoire d'une rangée
 
-Chaque rangée d'albums de la bibliothèque (récents, sélections, derniers ajoutés, compilations) a un bouton aléatoire
-(`HomePage.addRandom`, `AlbumRail.action`) : il tire au plus 8 albums de la rangée, garde 2 titres par album
-(`/api/album`) et lance la file mélangée. Les rangées « Recommandations reçues » et « Sorties de la semaine » n'en ont pas
-(leurs cartes ne sont pas des albums de la bibliothèque). Test : `tests/e2e_desktop_home.js`.
+Chaque rangée d’albums de la bibliothèque (récents, sélections, derniers ajoutés, compilations) a un bouton
+aléatoire (`HomePage.addRandom`, `AlbumRail.action`). Depuis la 1.40, son réservoir contient aussi les pages non
+affichées : historique entier du compte pour les récents, suite de la sélection pour les rangées personnelles,
+liste Nouveaux complète pour les derniers ajouts, dossier entier pour les compilations. Les recommandations
+et les sorties de la semaine gardent leurs propres cartes et n’ont pas de bouton de mix de rangée.
+
+`HomeAlbumSource` parcourt les API paginées existantes avec une copie des curseurs et exclusions. Il ne modifie
+ni les cartes, ni le défilement, ni les positions de pagination. Une actualisation qui remplace la sélection
+invalide un tirage en préparation. Une pagination sans progrès est arrêtée avec une erreur, sans boucle infinie.
+
+`POST /api/home/mix` reçoit les identifiants du réservoir ; `personal_home/playback.py` (`HomeAlbumMix`) mélange
+les albums puis lit leurs titres via `Folders.album`, donc accepte aussi les identifiants de dossier. Il continue
+sur d’autres albums si nécessaire pour obtenir 30 titres uniques (minimum des tailles de mix existantes, défini
+côté serveur). Si tout le réservoir contient moins de titres, il les propose tous sans répétition. Les albums
+retirés sont ignorés ; une panne Subsonic est signalée. Le droit `stream`, l’authentification et CSRF sont requis.
+Les appels simultanés reprennent la limite commune aux mixes. Aucune nouvelle copie de tags ni route externe.
+
+La validation des identifiants est commune dans `library/identifiers.py` ; les anciens imports depuis le
+contrôleur sont conservés. Assemblage du service dans `personal_home/assembly.py`, contrôleur sans logique métier.
+Tests ciblés : `test_home_album_mix.py`, `test_webapp_routes.py`, `e2e_home_album_source.js`, `e2e_desktop_home.js`.
+
+## Sections repliables (1.40)
+Une croix réduit chaque section de l’accueil ordinateur à son titre ; la flèche la rouvre. Cela inclut la reprise,
+l’invitation au vote, les conseils, les écoutes récentes, les sélections, le radar, les nouveautés et les compilations.
+L’état se conserve dans `App.local` (localStorage), par compte et identifiant de section, sans cookie transmis,
+API de réglage ni stockage en base. Les sections sans données restent masquées selon leurs règles existantes.
+Le repli garde les nœuds, filtres et données en place, et suspend le chargement automatique de la suite d’une rangée.
+Les commandes existantes de renouvellement sont conservées ; aucun rechargement général n’est ajouté.
+Code : `home-sections.js`, assemblage `desktop-home.js` et `home-votes.js`, garde de pagination `album-rail.js`.
+Tests : `e2e_home_sections.js`, `e2e_desktop_home.js`. Effacer le stockage du navigateur efface ces choix.
+
+Correctif 1.40 : l’identité locale des sélections repose sur leur type et leur famille, ou sur `albumId || id`
+comme le regroupement des écoutes au serveur. Un changement de piste, de style ou de pochette du même départ
+ne réinitialise donc pas le repli. Le parcours `e2e_desktop_home.js` vérifie le passage d’une à deux pistes ;
+`e2e_home_sections.js` garde le premier compte replié lors de la bascule vers le second.
+
+Correctif 1.40.1 : le mix réutilise `mixes.spread_artists` pour alterner les artistes autant que leur répartition
+le permet ; le lecteur conserve l’ordre préparé au lieu de le remélanger. Le trait de réduction remplace la croix,
+et la flèche de réaffichage est conservée. Tests ciblés : `test_home_album_mix.py`, `e2e_desktop_home.js`,
+`e2e_home_sections.js`.

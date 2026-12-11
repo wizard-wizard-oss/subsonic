@@ -1,6 +1,9 @@
 """Vote annuel d'albums : parcours HTTP réels (admin, votant, droits, protection CSRF)."""
 from datetime import date, timedelta
+from unittest.mock import patch
 
+from pimedia.shared.providers.metadata import ProviderUnavailable
+from pimedia.shared.providers.deezer import DeezerTrack
 from pimedia.webapp.album_votes.entities import AlbumDraftRow
 from tests.fake_subsonic import PNG
 from tests.webapp_support import WebAppTestCase
@@ -72,6 +75,30 @@ class AlbumVotesHttpTest(VotesCase):
         self.assertEqual(self.alice.post_json("/api/votes/admin/album/remove", dict(id=campaign, albumId=albums[0])).status, 400)
         updated = self.alice.post_json("/api/votes/admin/update", dict(id=campaign, title="Top bis"))
         self.assertEqual(updated.json()["title"], "Top bis")
+
+    def test_album_playback_uses_deezer_then_subsonic_and_only_visible_candidates(self):
+        campaign, albums = self.create_open()
+        path = "/api/votes/album-song?campaign=%d&album=%d" % (campaign, albums[0])
+        original = self.subsonic._song
+        self.subsonic._song = lambda identity, album: dict(original(identity, album),
+                                                          playCount=100 if identity == "s1" else 1)
+        with patch.object(self.app.deezer, "album_tracks", return_value=(
+                DeezerTrack("Knowing Me", "ABBA", rank=100), DeezerTrack("Dancing Queen", "ABBA", rank=1))) as lookup:
+            response = self.bob.get(path)
+            self.assertEqual(response.status, 200, response.body)
+            self.assertEqual(response.json()["song"]["title"], "Knowing Me")
+            self.assertEqual(response.json()["selection"], "deezer")
+            lookup.assert_called_once_with("ABBA", "Arrival")
+            lookup.side_effect = ProviderUnavailable("deezer.unavailable")
+            fallback = self.bob.get(path).json()
+            self.assertEqual((fallback["song"]["title"], fallback["selection"]), ("Dancing Queen", "subsonic"))
+            self.assertEqual(self.bob.get("/api/votes/album-song?campaign=%d&album=99999" % campaign).status, 400)
+            draft = self.app.album_votes.create(self.app.users.by_name("alice"), dict(
+                title="Hidden", year=2026, topSize=3, opensOn="2099-01-01", closesOn="2099-12-31"))
+            self.assertEqual(self.bob.get("/api/votes/album-song?campaign=%d&album=%d" % (draft.id, albums[0])).status, 400)
+            self.app.users.save_roles(self.app.users.by_name("bob").id, ())
+            self.assertEqual(self.bob.get(path).status, 403)
+        self.assertIsNone(self.bob.get("/api/votes/campaign?id=%d" % campaign).json()["ballot"])
 
     def test_non_admin_cannot_call_admin_routes(self):
         campaign, albums = self.create_open()

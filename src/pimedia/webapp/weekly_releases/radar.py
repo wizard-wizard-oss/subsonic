@@ -1,6 +1,6 @@
 """Radar des sorties d'un compte, lu en base : aucune requête MusicBrainz à l'affichage ni au changement de semaine.
 « Mes artistes » rapproche par MBID les sorties ListenBrainz gardées ; « Autour de… » y cherche les proches qu'indique
-Last.fm (une requête). Les sources se gèrent ici ; la synchronisation (ReleaseSync) remplit la base."""
+le cache commun des artistes proches. Les sources se gèrent ici ; la synchronisation (ReleaseSync) remplit la base."""
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
@@ -27,9 +27,9 @@ def _text(value):
 
 
 class RadarService:
-    def __init__(self, musicbrainz, lastfm, sources, releases, profiles, sync, styles, local, today=date.today,
+    def __init__(self, musicbrainz, similarities, sources, releases, profiles, sync, styles, local, today=date.today,
                  clock=time.time):
-        self.musicbrainz, self.lastfm, self.sources, self.releases = musicbrainz, lastfm, sources, releases
+        self.musicbrainz, self.similarities, self.sources, self.releases = musicbrainz, similarities, sources, releases
         self.profiles, self.sync, self.styles, self.local = profiles, sync, styles, local
         self.today, self.clock = today, clock
         self.local_cache = TtlCache(LOCAL_CACHE_SECONDS, clock)
@@ -103,14 +103,14 @@ class RadarService:
 
     # ---------- autour d'un artiste ----------
     def around(self, user, name, artist_id, start, offset=0):
-        """Sorties de la semaine des proches d'un artiste selon Last.fm, cherchées parmi les sorties ListenBrainz
-        gardées : par MBID quand Last.fm le donne, sinon par nom normalisé."""
+        """Sorties de la semaine des proches d'un artiste selon le cache commun, cherchées parmi les sorties ListenBrainz
+        gardées : par MBID quand il est connu, sinon par nom normalisé."""
         name, monday = _text(name), self._monday(start, offset)
-        if not self.lastfm.enabled:
+        if not self.similarities.enabled:
             raise RadarError("weekly.around_unavailable", 503)
         if not self._in_window(monday):
             return RadarWeek(monday, out_of_window=True, around=name, default_style=self.styles.DEFAULT_GENRE)
-        neighbours = [s for s in self.lastfm.similar_artists(name, AROUND_SIMILAR)
+        neighbours = [s for s in self.similarities.similar_artists(name, AROUND_SIMILAR)
                       if s.mbid != artist_id and normalize(s.name) != normalize(name)]
         by_id = {s.mbid: s for s in neighbours if s.mbid}
         by_name = {normalize(s.name): s for s in neighbours}
@@ -156,14 +156,14 @@ class RadarService:
             raise ValueError("source")
         if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0 or offset % SOURCE_CHOICES_PAGE:
             raise ValueError("offset")
-        if kind == ARTIST and not self.lastfm.enabled:
+        if kind == ARTIST and not self.similarities.enabled:
             return RadarSourceChoices(available=False)
         sources = self.sources.choices(user.id, kind, normalize(query), offset, SOURCE_CHOICES_PAGE + 1)
         next_offset = offset + SOURCE_CHOICES_PAGE if len(sources) > SOURCE_CHOICES_PAGE else None
         return RadarSourceChoices(tuple(sources[:SOURCE_CHOICES_PAGE]), next_offset)
 
     def settings(self, user):
-        return RadarSettings(tuple(self.sources.for_user(user.id)), bool(self.lastfm.enabled), REFRESH_COOLDOWN,
+        return RadarSettings(tuple(self.sources.for_user(user.id)), bool(self.similarities.enabled), REFRESH_COOLDOWN,
                              KINDS, MANUAL_KINDS, self.profiles.basis(user.id), self._refresh_after(user))
 
     def add_source(self, user, kind, identity, name):

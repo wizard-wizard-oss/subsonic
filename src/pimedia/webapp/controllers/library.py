@@ -1,23 +1,14 @@
 """Bibliothèque, favoris, étoiles, pochettes et flux audio."""
-import re
 
 from ...server.transport import Reply, StreamReply
 from ..subsonic import Credentials
 from .base import get, ok, post
-
-ITEM_ID = re.compile(r"^[\w-]{1,100}$")
+from ..library.identifiers import ITEM_ID, item_id  # noqa: F401 (anciens imports)
 
 
 class DownloadReply(StreamReply):
     """Fichier ou zip d'album relayé avec le nom donné par Subsonic."""
     COPIED_HEADERS = StreamReply.COPIED_HEADERS + ("Content-Disposition",)
-
-
-def item_id(value):
-    value = value or ""
-    if not isinstance(value, str) or not ITEM_ID.fullmatch(value):
-        raise ValueError("identifiant")
-    return value
 
 
 class LibraryController:
@@ -51,7 +42,7 @@ class LibraryController:
         return ok({"songs": self.library.top_songs(user, name)})
 
     def similar(self, request, user):
-        return ok({"artists": self.library.similar_artists(user, item_id(request.param("id")))})
+        return ok(self.library.similar_artists(user, item_id(request.param("id"))).to_api())
 
     def album(self, request, user):
         album = self.folders.album(user, item_id(request.param("id")))

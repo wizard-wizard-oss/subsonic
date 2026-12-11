@@ -41,6 +41,10 @@ class AlbumVotesController:
     def results(self, request, user):
         return ok(self.votes.results(user, int_param(request, "id", strict=True), page_start(request)).to_api())
 
+    def album_song(self, request, user):
+        return ok(self.votes.album_song(user, int_param(request, "campaign", strict=True),
+                                       int_param(request, "album", strict=True)).to_api())
+
     def cover(self, request, user):
         image = self.votes.cover(user, int_param(request, "campaign", strict=True), int_param(request, "album", strict=True))
         if image is None:
@@ -93,6 +97,7 @@ class AlbumVotesController:
             get("/api/votes/admin/find", self.find),
             get("/api/votes/admin/genres", self.genres),
             get("/api/votes/albums", self.albums),
+            get("/api/votes/album-song", self.album_song, right="stream"),
             get("/api/votes/campaign", self.campaign),
             get("/api/votes/cover", self.cover),
             get("/api/votes/editions", self.editions),

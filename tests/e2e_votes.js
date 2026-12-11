@@ -157,7 +157,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.match($(".votes-top-item").textContent, /3 points/);
     assert.match($(".votes-top h2").textContent, /Mon top 3/);
     assert.equal($(".votes-top p.muted").textContent,
-      "Choisissez les albums dans l’ordre de votre préférence ; un clic sur un album classé le retire.");
+      "Ajoutez les albums à votre top dans l’ordre de votre préférence avec le bouton sous chaque carte. Pour retirer un album, utilisez « Retirer de mon top » ou cliquez sur sa ligne dans votre top.");
     // Un identifiant d'album réutilisé ne ressert pas la pochette d'un autre album depuis le cache.
     assert.equal(card(a1).querySelector("img").getAttribute("src"),
       "/api/votes/cover?campaign=" + current.id + "&album=" + a1 + "&v=al1");
@@ -203,13 +203,13 @@ async function campaign(alice, title, year, ballots = [], close = true) {
 
     // (a) + (j) : ajout, retrait, sans redessiner la page.
     const heading = $(".votes-head h1"), grid = $(".votes-grid"), firstCard = card(a1), results = $(".votes-results");
-    card(a1).click();
+    card(a1).querySelector(".votes-card-pick").click();
     assert.deepEqual(top(), [a2, a1]);
     assert.match($$(".votes-top-item")[1].textContent, /2 points/);
     assert.ok(card(a1).classList.contains("picked"));
-    card(a2).click();
+    card(a2).querySelector(".votes-card-pick").click();
     assert.deepEqual(top(), [a1], "un clic sur un album classé le retire");
-    card(a3).click();
+    card(a3).querySelector(".votes-card-pick").click();
     $('.votes-top-item[data-album-id="' + a3 + '"] .votes-top-entry').click();
     assert.deepEqual(top(), [a1], "un clic dans le top le retire aussi");
     assert.equal($(".votes-head h1"), heading, "le titre n'est pas redessiné");
@@ -224,13 +224,13 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     await delay(50);
     assert.equal(message(), "Il manque 2 albums pour compléter votre top 3");
     assert.equal(posts.length, before, "aucun appel réseau");
-    card(a2).click();
+    card(a2).querySelector(".votes-card-pick").click();
     $(".votes-validate").click();
     await delay(50);
     assert.equal(message(), "Il manque 1 album pour compléter votre top 3");
     assert.equal(posts.length, before);
-    card(a3).click();
-    card(EXTRA).click();
+    card(a3).querySelector(".votes-card-pick").click();
+    card(EXTRA).querySelector(".votes-card-pick").click();
     assert.equal(message(), "Votre top 3 est complet : retirez un album pour en choisir un autre.", "au-delà de N");
     assert.deepEqual(top(), [a1, a2, a3]);
     console.log("OK top incomplet refusé sans réseau, top complet");
@@ -365,7 +365,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.equal(topZephyr.querySelector("img").getAttribute("src"),
       "/api/votes/cover?campaign=" + long.id + "&album=" + zephyr + "&v=vl003");
     assert.equal(card(zephyr), null, "l'album classé n'est pas dans la page chargée");
-    assert.equal(card(byTitle.get("<b>gras</b>")).querySelector(".votes-card-title").textContent, "<b>gras</b>");
+    assert.equal(card(byTitle.get("<b>gras</b>")).querySelector(".album-name").textContent, "<b>gras</b>");
     assert.equal($(".votes-grid b"), null, "titre en texte");
     console.log("OK brouillon hors page résolu par identifiants, 120 albums annoncés");
 
@@ -405,7 +405,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     assert.equal(card(zephyr).querySelector(".votes-card-rank").textContent, "n°1");
     type("ETE");
     await until(() => cards().length === 1 && count() === "1 résultat", "recherche sans accent");
-    assert.equal(cards()[0].querySelector(".votes-card-title").textContent, "Été indien");
+    assert.equal(cards()[0].querySelector(".album-name").textContent, "Été indien");
     assert.equal($(".votes-head h1"), longHeading, "la page n'est pas redessinée");
     assert.equal($(".votes-top-list"), topList);
     // Deux recherches rapides : la première répond en dernier et n'écrase pas la seconde.
@@ -424,7 +424,7 @@ async function campaign(alice, title, year, ballots = [], close = true) {
     console.log("OK recherche, accents, réponse périmée ignorée");
 
     // Vote complet ; après rechargement, le top vient du vote enregistré (sans lecture par identifiants).
-    card(first).click();
+    card(first).querySelector(".votes-card-pick").click();
     assert.deepEqual(top(), [zephyr, g070bis, first]);
     $(".votes-validate").click();
     await until(() => /enregistré/.test(message()), "vote de la longue liste");

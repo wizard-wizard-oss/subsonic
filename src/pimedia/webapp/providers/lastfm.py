@@ -1,13 +1,14 @@
 """La seule classe Last.fm du site : popularité d'un album (découverte par label), pochettes proposées et artistes
 proches (radar des sorties)."""
 from dataclasses import asdict, dataclass
-from typing import Optional
 import urllib.parse
 
 from ...shared.external import query_url
 from ...shared.providers.metadata import PublicMetadata
-from ...shared.providers.musicbrainz.parsing import mbid
+from ...shared.providers.cache import CachedMetadata
 from ...shared.text import normalize
+from .lastfm_entities import PreservedImport, PreservedSimilarArtists, SimilarArtist, valid_mbid as _valid_mbid
+from .lastfm_preserved import STATE_KEY, merge_similar, read_similar_xml, similar_key
 
 LASTFM_BLANK = "2a96cbd8b46e442fc41c2b86b821562f"  # Visuel vide renvoyé par Last.fm.
 SIZES = ("mega", "extralarge", "large", "medium")     # du plus grand au plus petit
@@ -32,14 +33,6 @@ class CoverCandidate:
         return asdict(self)
 
 
-@dataclass(frozen=True)
-class SimilarArtist:
-    """Artiste proche selon Last.fm ; mbid vide quand Last.fm ne le connaît pas."""
-    name: str
-    mbid: Optional[str]
-    match: float
-
-
 def _text(value):
     return value.strip() if isinstance(value, str) else ""
 
@@ -57,7 +50,47 @@ class LastFm(PublicMetadata):
 
     @property
     def enabled(self):
-        return bool(self.api_key)
+        return bool(self.api_key) and not self.has_preserved_cache
+
+    @property
+    def has_preserved_cache(self):
+        return self.store.get(STATE_KEY) is not None
+
+    @property
+    def similar_enabled(self):
+        return self.enabled or self.has_preserved_cache
+
+    def seal_preserved_cache(self):
+        """L'import devient la source locale ; aucune consultation payante n'est lancée ensuite."""
+        self.store.save(CachedMetadata(STATE_KEY, {"offline": True}, int(self.clock())))
+
+    def preserve_subsonic_xml(self, payload, fetched_at):
+        incoming = read_similar_xml(payload)
+        if incoming is None:
+            return PreservedImport()
+        return self._preserve_similar(incoming, fetched_at)
+
+    def preserve_cached(self, entry):
+        """Fusionne une projection déjà validée ; les copies identiques n'imposent pas de reparcourir le graphe."""
+        key = similar_key(entry.data["name"])
+        existing = self.store.get(key)
+        if existing is None:
+            self.store.save(CachedMetadata(key, entry.data, entry.fetched_at))
+            return PreservedImport(True, len(entry.data["artists"]), entry.data["name"])
+        if existing.data == entry.data:
+            return PreservedImport(True, 0, entry.data["name"])
+        return self._preserve_similar(PreservedSimilarArtists.from_cache(entry.data), entry.fetched_at)
+
+    def _preserve_similar(self, incoming, fetched_at):
+        key = similar_key(incoming.name)
+        entry = self.store.get(key)
+        existing = PreservedSimilarArtists.from_cache(entry.data) if entry else None
+        merged = merge_similar(existing, incoming)
+        added = len(merged.artists) - (len(existing.artists) if existing else 0)
+        if existing != merged:
+            timestamp = max(int(fetched_at), entry.fetched_at if entry else 0)
+            self.store.save(CachedMetadata(key, merged.to_api(), timestamp))
+        return PreservedImport(True, added, merged.name)
 
     @staticmethod
     def canonical_image_url(value):
@@ -80,7 +113,12 @@ class LastFm(PublicMetadata):
         return self.fetch(key, url, read=lambda address: project(self.http.get_json(address))).data
 
     def similar_artists(self, name, limit):
-        """Proches d'un artiste, du plus proche au moins proche (gardés 7 jours) ; () sans clé Last.fm."""
+        """Relations importées en priorité, conservées sans expiration ; sinon accès API autorisé."""
+        if not isinstance(name, str) or not name.strip() or type(limit) is not int or limit < 1:
+            raise ValueError("artist.similar_invalid")
+        retained = self.store.get(similar_key(name))
+        if retained:
+            return PreservedSimilarArtists.from_cache(retained.data).artists[:limit]
         if not self.enabled:
             return ()
         params = {"method": "artist.getsimilar", "artist": name, "limit": limit, "autocorrect": 1}
@@ -157,10 +195,3 @@ class LastFm(PublicMetadata):
         if not urls:
             return None
         return CoverCandidate(urls[0], urls[min(1, len(urls) - 1)], _text(match.get("name")), _text(match.get("artist")))
-
-
-def _valid_mbid(value):
-    try:
-        return mbid(value)
-    except ValueError:
-        return None
