@@ -352,6 +352,27 @@ class LyricsHttpTest(WebAppTestCase):
         self.assertEqual(len(self.sites.urls), asked)
         self.assertEqual(self.subsonic.calls["getLyrics"], 0)
 
+    def test_word_timings_are_cached_and_sent_as_structured_json(self):
+        self.sites.lyricsfile = """version: '1.0'
+lines:
+  - text: Première ligne
+    start_ms: 1000
+    end_ms: 2000
+    words:
+      - {text: 'Première ', start_ms: 1000}
+      - {text: ligne, start_ms: 1550}
+"""
+        bob = self.client("bob", "pw2")
+        url = "/api/lyrics?artist=Bj%C3%B6rk&title=Army+of+Me&album=Post&duration=235"
+        found = bob.get(url).json()
+        self.assertEqual(found["synced"], FakeLyricsSites.LRC)
+        self.assertEqual([(word["text"], word["start_ms"]) for word in found["timedLines"][0]["words"]],
+                         [("Première ", 1000), ("ligne", 1550)])
+        self.assertNotIn("lyricsfile", found)
+        asked = len(self.sites.urls)
+        self.assertEqual(bob.get(url).json(), found)
+        self.assertEqual(len(self.sites.urls), asked)
+
     def test_title_with_a_subtitle_finds_the_short_catalogue_title(self):
         bob = self.client("bob", "pw2")
         query = urllib.parse.urlencode({"artist": "Guy Marchand", "title": "Delirium (Ma chérie je t'écris...)",

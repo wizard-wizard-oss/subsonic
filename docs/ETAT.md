@@ -1,5 +1,16 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Paroles colorées mot par mot · 1.45 publiée (13/12/2026)
+
+Le site exploite les temps de début de chaque mot fournis par Lyricsfile sur LRCLIB. Le lecteur colore les mots
+à leur passage dans le panneau latéral ou agrandi, en suivant aussi la pause et les sauts de lecture. Les débuts
+et fins de ligne fournis permettent de suivre les voix simultanées et de respecter les silences indiqués.
+Le LRC conserve le surlignage à la ligne à partir de son horodatage. Les tests ciblés Python, le panneau jsdom
+et le parcours général du site passent avec les sources simulées. Voir [Paroles et anecdotes](features/paroles.md).
+Publication vérifiée : image `d66f1864bebc`, conteneur sain, 403 fichiers exécutés et 110 ressources HTTPS
+conformes à la 1.45. Les 34 contrôles Python ciblés et les dix tests du panneau passent ; la coloration réelle
+d’un enregistrement n’a pas été vérifiée. Sauvegarde et retour dans [Déploiement](DEPLOIEMENT.md).
+
 ## Paroles agrandies pour le karaoké · 1.44 publiée (11/12/2026)
 Maquette validée puis intégrée au panneau existant : expansion vers la gauche sur la fenêtre, paroles agrandies,
 anecdotes et navigation masquées, lecteur accessible. « Réduire » ou Échap restaure le panneau sans rechargement

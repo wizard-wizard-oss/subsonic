@@ -1,5 +1,18 @@
 # Déployer le projet
 
+## Paroles colorées mot par mot · 1.45 publiée (13/12/2026)
+
+Huit fichiers applicatifs livrés à partir de la 1.44 vérifiée : projection Lyricsfile et entités de paroles,
+réponse HTTP typée, suivi des mots et styles. Les 34 contrôles Python ciblés et les dix tests jsdom du panneau
+passent ; le panneau a aussi été vérifié sur l’instantané exact livré. Aucune migration ni dépendance nouvelle.
+Le service web seul a été recréé ; aucune publication sur le Pi.
+
+Image `d66f1864bebc`, conteneur sain, 403 fichiers exécutés conformes. HTTPS annonce la 1.45 et les 110 scripts
+et feuilles de style correspondent à la livraison, avec le suivi mot par mot présent dans le fichier servi.
+Sauvegarde cohérente au schéma 35, intégrité et clés étrangères vérifiées :
+`../pimedia-backups/pre-1.45-20261213T143631Z/`. Sources archivées et image de retour :
+`pimedia-web:pre-1.45-20261213T143631Z`. La précision sur un enregistrement réel reste à vérifier.
+
 ## Paroles agrandies pour le karaoké · 1.44 publiée (11/12/2026)
 
 Livraison de six fichiers de présentation, isolée à partir des empreintes de la 1.43 en production.

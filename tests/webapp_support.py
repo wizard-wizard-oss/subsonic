@@ -38,6 +38,7 @@ class FakeLyricsSites:
 
     def __init__(self):
         self.urls = []
+        self.lyricsfile = ""
 
     def get_json(self, url, headers=None):
         """Comme HttpClient.get_json : l'adresse inconnue est une erreur réseau."""
@@ -59,7 +60,8 @@ class FakeLyricsSites:
                 return song if address.path.endswith("/get") else [song]
         if "lrclib.net/api/get" in url and ("Army+of+Me" in url or "Knowing+Me" in url):
             return {"trackName": title, "artistName": query["artist_name"][0],
-                    "syncedLyrics": self.LRC, "plainLyrics": "Première ligne\nDeuxième ligne", "duration": 235}
+                    "syncedLyrics": self.LRC, "plainLyrics": "Première ligne\nDeuxième ligne", "duration": 235,
+                    "hasWordSync": bool(self.lyricsfile), "lyricsfile": self.lyricsfile}
         if "lyrics.ovh" in url and "Waterloo" in url:
             return {"lyrics": "My my, at Waterloo"}
         return None

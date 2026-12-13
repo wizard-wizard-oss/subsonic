@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.45"
+  date: 2026-12-13
+  title: "Les paroles s’allument mot par mot"
+  changes:
+    - "Sur les titres dont LRCLIB fournit les temps mot par mot, chaque mot se colore à son passage dans le panneau des paroles, y compris en grand format. Un saut dans le morceau recale aussitôt la couleur."
+    - "Si seuls les débuts de ligne sont disponibles, la ligne entière s’allume à son passage."
+
 - version: "1.44"
   date: 2026-12-11
   title: "Les paroles s’agrandissent pour chanter"

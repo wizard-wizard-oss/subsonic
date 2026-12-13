@@ -128,6 +128,54 @@ test("les paroles simples restent agrandissables avec leur avertissement", async
   assert.equal(run("requests.length"), before);
 });
 
+test("les mots se colorent à leur horodatage, y compris après un retour en arrière", async t => {
+  const {d, run, expand} = page(t, {src: "LRCLIB", synced: "[00:05.80]Un <départ>", timedLines: [
+    {text: "Un <départ>", start_ms: 5800, end_ms: 7000, words: [
+      {text: "Un ", start_ms: 6000, end_ms: 6300}, {text: "<départ>", start_ms: 6750, end_ms: 7000}]},
+    {text: "Et la suite", start_ms: 9000, end_ms: 10000, words: []}
+  ]});
+  await wait();
+  expand();
+  const line = d.querySelector(".lyric-line.current");
+  const words = [...line.querySelectorAll(".lyric-word")];
+  const sung = () => [...d.querySelectorAll(".lyric-line.current .lyric-word.sung")].map(word => word.textContent);
+  const seek = time => run(`App.player.audio.currentTime = ${time}; App.bus.emit("player");`);
+  assert.equal(line.textContent, "Un <départ>");
+  assert.deepEqual(sung(), ["Un "]);
+  seek(6.74); assert.deepEqual(sung(), ["Un "]);
+  seek(6.75); assert.deepEqual(sung(), ["Un ", "<départ>"]);
+  assert.strictEqual(d.querySelectorAll(".lyric-word")[1], words[1]);
+  seek(5.95); assert.deepEqual(sung(), []);
+  seek(7); assert.equal(d.querySelector(".lyric-line.current"), null);
+  seek(8.9); assert.equal(d.querySelector(".lyric-line.current"), null);
+  seek(9); assert.equal(d.querySelector(".lyric-line.current").textContent, "Et la suite");
+});
+
+test("une ligne LRC seule s’allume au début indiqué et s’éteint au passage instrumental", async t => {
+  const {d, run} = page(t, {synced:"[00:06.10]Première ligne\n[00:07.00]\n[00:09.00]Deuxième ligne",src:"LRCLIB"});
+  await wait();
+  assert.equal(d.querySelector(".lyric-line.current"), null);
+  run('App.player.audio.currentTime = 6.1; App.bus.emit("player")');
+  assert.equal(d.querySelector(".lyric-line.current").textContent, "Première ligne");
+  run('App.player.audio.currentTime = 7; App.bus.emit("player")');
+  assert.equal(d.querySelector(".lyric-line.current").textContent, "♪");
+  assert.equal(d.querySelectorAll(".lyric-word").length, 0);
+});
+
+test("le suivi mot par mot lit l’horloge entre les événements du lecteur et s’arrête en pause", async t => {
+  const {w, d, run} = page(t, {src: "LRCLIB", timedLines: [
+    {text: "Un mot", start_ms: 6000, end_ms: 8000, words: [
+      {text: "Un ", start_ms: 6000}, {text: "mot", start_ms: 6100}]}
+  ]});
+  await wait();
+  run('App.player.playing = true; App.bus.emit("player"); App.player.audio.currentTime = 6.15;');
+  await new Promise(resolve => w.requestAnimationFrame(resolve));
+  assert.equal(d.querySelectorAll(".lyric-word.sung").length, 2);
+  run('App.player.playing = false; App.bus.emit("player"); App.player.audio.currentTime = 6;');
+  await new Promise(resolve => w.requestAnimationFrame(resolve));
+  assert.equal(d.querySelectorAll(".lyric-word.sung").length, 2);
+});
+
 test("le recentrage respecte la préférence de réduction des animations", async t => {
   const {w, d, expand} = page(t);
   await wait();

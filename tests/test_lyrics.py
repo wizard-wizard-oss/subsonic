@@ -77,7 +77,7 @@ class LyricsFinderTest(unittest.TestCase):
         self.sites.answer("/api/search", {"track_name": "Destinée", "artist_name": "Guy Marchand"},
                           [lyric(artist="Autre artiste", text="Mauvais artiste"),
                            lyric(title="Une autre destinée", text="Mauvais titre"), correct])
-        found = self.finder.find("AnyMusics", "Destinée ; Guy Marchand", duration=275)
+        found = self.finder.find("AnyMusics", "Destinée ; Guy Marchand", duration=275).to_api()
         self.assertEqual(found, {"synced": correct["syncedLyrics"], "plain": correct["plainLyrics"], "src": "LRCLIB"})
         self.subsonic.assert_not_called()
 
@@ -87,18 +87,18 @@ class LyricsFinderTest(unittest.TestCase):
         self.sites.answer("/api/get", {"artist_name": "Guy Marchand", "track_name": title}, correct)
         self.sites.answer("/api/get", {"artist_name": "Guy Marchand", "track_name": "Delirium"},
                           lyric(title="Delirium", text="Autre version"))
-        self.assertEqual(self.finder.find("Guy Marchand", title)["plain"], correct["plainLyrics"])
+        self.assertEqual(self.finder.find("Guy Marchand", title).plain, correct["plainLyrics"])
         self.assertFalse(any("track_name=Delirium&" in url or url.endswith("track_name=Delirium")
                              for url in self.sites.urls))
 
     def test_free_search_never_accepts_an_unrelated_song(self):
         self.sites.answer("/api/search", {"q": "Destinée Guy Marchand"},
                           [lyric(artist="Autre artiste"), lyric(title="Une autre destinée")])
-        self.assertEqual(self.finder.find("Guy Marchand", "Destinée"), {})
+        self.assertEqual(self.finder.find("Guy Marchand", "Destinée").to_api(), {})
 
     def test_short_catalogue_title_is_also_used_for_lyrics_ovh(self):
         self.sites.answer("/v1/Guy%20Marchand/Delirium", {}, {"lyrics": "Paroles de secours"})
-        found = self.finder.find("Guy Marchand", "Delirium (Ma chérie je t'écris...)")
+        found = self.finder.find("Guy Marchand", "Delirium (Ma chérie je t'écris...)").to_api()
         self.assertEqual(found, {"synced": "", "plain": "Paroles de secours", "src": "lyrics.ovh"})
         self.subsonic.assert_not_called()
 
@@ -106,8 +106,41 @@ class LyricsFinderTest(unittest.TestCase):
         correct = lyric(duration=275)
         self.sites.answer("/api/search", {"track_name": "Destinée", "artist_name": "Guy Marchand"},
                           [lyric(duration=193, text="Version courte"), correct])
-        self.assertEqual(self.finder.find("AnyMusics", "Destinée ; Guy Marchand", duration=274)["plain"],
+        self.assertEqual(self.finder.find("AnyMusics", "Destinée ; Guy Marchand", duration=274).plain,
                          correct["plainLyrics"])
+
+    def test_word_timing_wins_when_recording_durations_match(self):
+        timed = dict(lyric(text="Un départ"), hasWordSync=True, lyricsfile="""
+version: '1.0'
+lines:
+  - text: Un départ
+    start_ms: 1000
+    end_ms: 2700
+    words:
+      - {text: 'Un ', start_ms: 1300, end_ms: 1550}
+      - {text: départ, start_ms: 2000}
+""")
+        self.sites.answer("/api/search", {"track_name": "Destinée", "artist_name": "Guy Marchand"},
+                          [lyric(), timed, lyric(duration=276)])
+        found = self.finder.find("Guy Marchand", "Destinée", duration=275).to_api()
+        self.assertEqual(found["timedLines"], [{
+            "text": "Un départ", "start_ms": 1000, "end_ms": 2700,
+            "words": [{"text": "Un ", "start_ms": 1300, "end_ms": 1550},
+                      {"text": "départ", "start_ms": 2000, "end_ms": None}],
+        }])
+        closest = self.finder.find("Guy Marchand", "Destinée", duration=276).to_api()
+        self.assertNotIn("timedLines", closest)
+
+    def test_bad_lyricsfile_preserves_lrc(self):
+        for malformed in ("[", "version: '2.0'", "version: '1.0'\nlines: &lines [*lines]",
+                          "version: '1.0'\nlines: [{text: Bonjour, start_ms: -1}]",
+                          "version: '1.0'\nlines: [{text: Bonjour, start_ms: 5, start_ms: 6}]"):
+            with self.subTest(malformed=malformed):
+                record = dict(lyric(), hasWordSync=True, lyricsfile=malformed)
+                self.sites.answer("/api/get", {"artist_name": "Guy Marchand", "track_name": "Destinée"}, record)
+                found = self.finder.find("Guy Marchand", "Destinée").to_api()
+                self.assertEqual(found["synced"], record["syncedLyrics"])
+                self.assertNotIn("timedLines", found)
 
 
 class LyricsCandidateFilterTest(unittest.TestCase):

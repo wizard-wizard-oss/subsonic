@@ -21,7 +21,11 @@ class ExternalInfo:
 
     def lyrics(self, artist, title, album="", duration=0):
         params = [("artist", artist), ("title", title), ("album", album), ("duration", str(duration))]
-        return self._cached("lyrics2", params, lambda: self.lyrics_finder.find(artist, title, album, duration))
+
+        def search():
+            return self.lyrics_finder.find(artist, title, album, duration).to_api(include_timing=False)
+
+        return self._cached("lyrics2", params, search)
 
     def facts(self, artist, title, artist_id, album=""):
         params = [("artist", artist), ("title", title), ("aid", artist_id), ("album", album)]
