@@ -603,6 +603,8 @@ webapp:
     none: "Aucune parole trouvée pour ce titre."
     nothing_playing: "Lancez un titre pour voir ses paroles."
     source: "Source : {source}"
+    estimated: " · Synchronisation estimée"
+    enriched: "Synchronisation enrichie (expérimental)"
     not_synced: " · non synchronisées, défilement estimé"
     facts: "Anecdotes"
     next_fact: "Anecdote suivante"

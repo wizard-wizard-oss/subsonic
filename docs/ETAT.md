@@ -1,5 +1,20 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Karaoké estimé · 1.47 publiée (14/12/2026)
+
+Pour Psycho Killer (Talking Heads: 77, 259 s), LRCLIB fournit des temps par ligne.
+Avec cette réponse et une horloge simulée, la 1.46 ne colore aucun mot. La 1.47, option activée, estime
+230 temps de début de mot. Deux mots se colorent successivement et un retour en arrière rétablit la couleur
+du premier seul. Les 40 tests Python ciblés et les 14 tests jsdom passent sur la livraison préparée.
+L’alignement avec le chant reste à vérifier. HTTPS confirme la 1.47 et les ressources de l’image `a63bbfd1ecef`.
+Voir [Paroles](features/paroles.md) et [Déploiement](DEPLOIEMENT.md).
+
+## Better Lyrics expérimental · 1.46 publiée (13/12/2026)
+
+Option locale désactivée par défaut, réservée au site. LRCLIB reste prioritaire pour les mots horodatés.
+Conversion TTML vérifiée sur Bohemian Rhapsody, We Will Rock You et Road to Nowhere. Psycho Killer reste
+à la ligne pour l’édition testée. Voir [Paroles](features/paroles.md).
+
 ## Paroles colorées mot par mot · 1.45 publiée (13/12/2026)
 
 Le site exploite les temps de début de chaque mot fournis par Lyricsfile sur LRCLIB. Le lecteur colore les mots

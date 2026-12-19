@@ -19,7 +19,7 @@ function page(t, response = {synced: "[00:00]Première ligne\n[00:05]Deuxième l
   }
   w.response = response;
   run(`App.music.boot = () => {}; window.requests = [];
-    App.texts = {"lyrics.title":"Paroles", "lyrics.close":"Fermer les paroles (L)",
+    App.texts = {"lyrics.estimated":" · Synchronisation estimée", "lyrics.title":"Paroles", "lyrics.close":"Fermer les paroles (L)",
       "lyrics.expand":"Agrandir", "lyrics.reduce":"Réduire", "lyrics.reduce_hint":"Échap pour réduire",
       "lyrics.not_synced":" · non synchronisées, défilement estimé", "lyrics.source":"Source : {source}"};
     App.api.get = async url => { requests.push(url); return url === "/api/lyrics" ? window.response
@@ -199,4 +199,62 @@ test("un changement de titre et une vidéo conservent le mode karaoké", async t
   assert.equal(d.querySelector(".lyrics-song").textContent, "Nouveau titre — Artiste");
   assert.strictEqual(d.querySelector("iframe"), frame);
   assert.equal(d.body.dataset.video, "on");
+});
+
+test("Better Lyrics facultatif, mémorisé et sans nouvelle demande d’anecdotes", async t => {
+  const {w, d, run} = page(t);
+  await wait();
+  const option = d.querySelector(".lyrics-better");
+  assert.equal(option.checked, false);
+  run('App.api.get = async (url, params) => { requests.push(url); window.params = params; return {src:"Better Lyrics", synced:"[00:00]Test"}; }');
+  option.click();
+  await wait();
+  assert.equal(w.params.better, "1");
+  assert.equal(run('App.local.get("betterLyrics")'), true);
+  assert.match(d.querySelector(".lyrics-source").textContent, /Better Lyrics/);
+  assert.equal(w.requests.filter(url => url === "/api/facts").length, 1);
+});
+
+test("estimation pondérée, espaces conservés et silence de fin borné", t => {
+  const {run} = page(t);
+  const lines = run('estimateLyrics(parseLrc("[00:01]Un  panorama, ici!\\n[00:20]Fin du test"), 23)');
+  const words = lines[0].words;
+  assert.equal(words.map(word => word.text).join(""), "Un  panorama, ici!");
+  assert.equal(words[0].start_ms, 1000);
+  assert.ok(words[2].start_ms - words[1].start_ms > words[1].start_ms - words[0].start_ms);
+  assert.ok(lines[0].end_ms < 20000);
+  assert.ok(lines[1].words[2].start_ms < 23000);
+});
+
+test("Psycho Killer : la même case estime les mots en dernier recours et permet de revenir aux lignes", async t => {
+  const {d, run} = page(t, {src:"LRCLIB", synced:"[00:05]Un autre jour\n[00:08]Suite"});
+  run('App.player.current.title = "Psycho Killer"; App.player.current.duration = 259;');
+  await wait();
+  const option = d.querySelector(".lyrics-better");
+  assert.equal(d.querySelectorAll(".lyric-word").length, 0);
+  option.click();
+  await wait();
+  assert.match(d.querySelector(".lyrics-source").textContent, /Synchronisation estimée/);
+  assert.equal(d.querySelectorAll(".current .lyric-word").length, 3);
+  assert.equal(d.querySelectorAll(".current .sung").length, 2);
+  option.click();
+  await wait();
+  assert.equal(d.querySelectorAll(".lyric-word").length, 0);
+});
+
+test("les vrais temps restent prioritaires et les paroles simples ne sont pas estimées", async t => {
+  const {d, w} = page(t, {src:"Better Lyrics", timedLines:[{text:"Ici", start_ms:5000,
+    words:[{text:"Ici", start_ms:7000}]}]});
+  await wait();
+  const option = d.querySelector(".lyrics-better");
+  option.click();
+  await wait();
+  assert.equal(d.querySelectorAll(".sung").length, 0);
+  assert.doesNotMatch(d.querySelector(".lyrics-source").textContent, /estimée/);
+  w.response = {src:"lyrics.ovh", plain:"Un autre jour"};
+  option.click();
+  option.click();
+  await wait();
+  assert.equal(d.querySelectorAll(".lyric-word").length, 0);
+  assert.ok(d.querySelector(".lyric-plain"));
 });

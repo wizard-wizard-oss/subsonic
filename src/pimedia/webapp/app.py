@@ -59,6 +59,8 @@ from .playlist_import import PlaylistImport
 from .facts import Facts
 from .exploration import Exploration
 from ..shared.providers.musicbrainz import MusicBrainz
+from ..shared.providers.cache import MemoryStore
+from .providers.betterlyrics import BetterLyrics
 from .providers.discogs import Discogs
 from .discogs_catalogs import DiscogsCatalogs
 from .discogs_exploration import DiscogsExploration
@@ -185,7 +187,8 @@ class WebApplication:
         self.discogs_exploration = DiscogsExploration(self.discogs, self.folders)
         self.artist_discogs = ArtistDiscogsLinks(ArtistLinkRepository(self.db), self.folders, self.artist_indexes,
                                                self.discogs, self.discogs_catalogs, self.config.subsonic_url)
-        self.lyrics = Lyrics(LyricsFinder(self.external_http, lambda artist, title: ""))    # sans Subsonic
+        better = BetterLyrics(MemoryStore(), HttpClient(timeout=2))
+        self.lyrics = Lyrics(LyricsFinder(self.external_http, lambda artist, title: ""), better=better)    # sans Subsonic
         self.facts = Facts(self.subsonic, self.musicbrainz, Wikipedia(self.external_http))
         self.artist_portraits = ArtistPortraits(self.artist_discogs, self.discogs, self.subsonic, self.facts.wikipedia)
 

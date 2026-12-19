@@ -1,5 +1,26 @@
 # Déployer le projet
 
+## Karaoké estimé · 1.47 publiée (14/12/2026)
+
+Trois fichiers livrés à partir de la 1.46. Le service web est sain sur l’image `a63bbfd1ecef`, avec
+404 fichiers exécutés conformes. HTTPS annonce la 1.47, affiche la mention « Synchronisation estimée »
+et sert les 110 scripts et feuilles de style attendus. Le schéma SQLite reste à 35.
+
+Les 40 tests Python ciblés et les 14 tests du panneau passent. Avec les horodatages LRCLIB de Psycho Killer
+et une horloge simulée, la couleur progresse mot par mot et se recale après un retour en arrière.
+L’alignement avec le chant reste à vérifier.
+
+Sauvegarde SQLite et sources dans `../pimedia-backups/pre-1.47-20261214T212204Z/`.
+Image de retour `pimedia-web:pre-1.47-20261214T212204Z`.
+
+## Better Lyrics expérimental · 1.46 publiée (13/12/2026)
+
+Huit fichiers modifiés sur la 1.45. Les 462 fichiers sources correspondent au manifeste de livraison.
+Docker ciblé a validé 40 tests Python et 11 parcours jsdom du panneau. Image `bb2beb5959a4` saine,
+404 fichiers vérifiés dans le conteneur. HTTPS confirme la version et l’empreinte de lyrics.js.
+Seul le service web a été recréé. Sauvegarde SQLite vérifiée au schéma 35 dans
+`../pimedia-backups/pre-1.46-20261213T151102Z/`, image de retour `pimedia-web:pre-1.46-20261213T151102Z`.
+
 ## Paroles colorées mot par mot · 1.45 publiée (13/12/2026)
 
 Huit fichiers applicatifs livrés à partir de la 1.44 vérifiée : projection Lyricsfile et entités de paroles,
