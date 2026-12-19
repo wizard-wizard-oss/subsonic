@@ -1,5 +1,14 @@
 # Déployer le projet
 
+## Mix acoustiques et contribution automatique · 1.53.1 (19/12/2026)
+
+Publication web vérifiée par HTTPS, conteneur sain et schéma 38. La migration a archivé 19 335
+signatures terminées ; le nouveau profil comptait déjà 5 titres et 116 passages au contrôle initial.
+Sauvegarde cohérente : `../pimedia-backups/pre-1.53-20261219T150434Z/`, image `pimedia-web:pre-analysis-1.53`.
+Validation ciblée : 26 tests Python et parcours jsdom analyse, mix et contribution. Le modèle a également
+produit une signature et trois caractéristiques temporelles sur un signal synthétique dans Chrome.
+Les rapprochements musicaux réels restent expérimentaux.
+
 ## Colonne YouTube libérée · 1.48.1 publiée (15/12/2026)
 
 Correctif CSS livré sur la 1.48 : les deux dispositions n’ouvrent plus une colonne pour YouTube masqué

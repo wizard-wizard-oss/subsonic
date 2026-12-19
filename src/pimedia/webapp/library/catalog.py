@@ -90,6 +90,12 @@ class Library:
         return [album_card(a) for a in as_list(
             (self._call(user, "getAlbumList2", params).get("albumList2") or {}).get("album"))]
 
+    def analysis_albums(self, user, offset):
+        start = offset - offset % PAGE_SIZE
+        albums = self.cache.get(("analysis-albums", user.username, start),
+                                lambda: self._album_list(user, "alphabeticalByName", PAGE_SIZE, start))
+        return albums[offset-start:offset-start+1]
+
     def albums(self, user, kind, value="", page=0):
         """Une page (40 albums) d'un onglet de la page Albums. value : décennie (1990) ou genre."""
         if kind not in ALBUM_KINDS or not isinstance(page, int) or not 0 <= page <= 1000:
@@ -132,11 +138,17 @@ class Library:
         return self.cache.get(("genres", user.username), load)
 
     # --- pages ---
-    def song(self, user, song_id):
+    def _song_raw(self, user, song_id):
         raw = self._call(user, "getSong", [("id", song_id)]).get("song") or {}
         if not raw.get("id") or raw.get("isDir") or raw.get("isVideo") or mac_leftover(raw):
             raise SubsonicError(70)
-        return song_row(raw)
+        return raw
+
+    def song(self, user, song_id):
+        return song_row(self._song_raw(user, song_id))
+
+    def song_path(self, user, song_id):
+        return self._song_raw(user, song_id).get("path")
 
     def top_songs(self, user, artist_name):
         """Titres les plus populaires d'un artiste (Last.fm, par Subsonic) présents dans la bibliothèque ;

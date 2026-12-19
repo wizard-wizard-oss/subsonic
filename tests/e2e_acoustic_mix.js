@@ -1,0 +1,33 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const {JSDOM} = require(process.argv[2] || "jsdom");
+const dom = new JSDOM("<main></main>",{runScripts:"outside-only",url:"https://music.example/"});
+const w=dom.window;
+w.eval(fs.readFileSync("src/web-pc/static/js/core.js","utf8")+"\nwindow.App=App;");
+w.eval(fs.readFileSync("src/web-pc/static/js/acoustic-mix.js","utf8")+"\nwindow.MixTest=AcousticMix;");
+let sent, played;
+w.App.api.get=async(path)=>path.endsWith("options") ? {weights:{genre:1,texture:1,construction:1},maximum:5} :
+  {songs:[{id:"s1",title:"Titre",artist:"Artiste"}]};
+w.App.api.post=async(path,body)=>{sent=body;return {songs:[{id:"s1"},{id:"s2"}]};};
+w.App.toast=()=>{};
+w.App.player={playList:(songs)=>{played=songs;}};
+const pause=()=>new Promise(resolve=>setTimeout(resolve,0));
+(async()=>{
+  const panel=w.MixTest.panel({});
+  w.document.querySelector("main").append(panel);
+  await pause();
+  const sliders=panel.querySelectorAll("input[type=range]");
+  assert.equal(sliders.length,3);
+  panel.querySelector("input[type=search]").value="Titre";
+  panel.querySelector("button").click();
+  await pause();
+  panel.querySelector(".chip").click();
+  sliders[0].value="0"; sliders[1].value="2"; sliders[2].value="5";
+  panel.querySelector("button.primary").click();
+  await pause();
+  assert.equal(sent.song,"s1");
+  assert.equal(JSON.stringify(sent.weights),'{"genre":0,"texture":2,"construction":5}');
+  assert.equal(played.length,2);
+  await w.MixTest.quick({id:"s2"},panel.querySelector("button"));
+  assert.equal(sent.song,"s2");
+})().finally(()=>w.close());

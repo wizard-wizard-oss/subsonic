@@ -1542,3 +1542,26 @@ moyenne relue ; album en plusieurs disques ; « Mieux notés » (`highest`) reli
 dossier ; écoutes ; listes par décennie et par genre.
 Édition PC contre le vrai Subsonic ; nouveau menu Tk sur le Pi ; install.sh sur un Pi neuf ; bouton Éteindre ;
 AirPlay (sortie PulseAudio) ; mpv sur le Pi.
+
+Analyse acoustique expérimentale pour les administrateurs, développée localement le 17/12/2026. Voir [fonctionnement et limites](features/analyse-acoustique.md).
+
+Analyse acoustique 1.53 : profil temporel et échantillonnage lié à la durée, contribution rapide des
+navigateurs connectés avec suspension locale, mix acoustique pondéré. Les signatures anciennes sont
+archivées par la migration 38 ; la file commune calcule les nouvelles signatures.
+
+Version 1.53.1 publiée le 19/12/2026 : contribution automatique active aussi sur Analyse. HTTPS sain, schéma 38, aucune clé étrangère orpheline, 19 335 anciens titres archivés et 5 nouveaux profils / 116 passages au contrôle.
+
+Version 1.54 : réutilisation des vecteurs de la version précédente pour la recherche et les mix pendant le recalcul des profils temporels. Le mix direct privilégie le genre musical et l’esthétique sonore.
+
+Version 1.55 : compteurs de contribution par navigateur depuis les passages validés, fenêtre de
+débit de 60 secondes et activité de 120 secondes. Migration 39 additive, sans changement des signatures.
+
+Version 1.56 : cumul acoustique dédupliqué, distinction entre signatures utilisables, profils enrichis,
+premières analyses et enrichissements en attente, échecs séparés. Priorité aux titres jamais analysés,
+puis aux enrichissements par durée croissante. Aucun changement de schéma.
+
+Analyse 1.56 : schéma 40, données acoustiques par passage (vecteur, 50 tags estimés, spectre mel,
+classes de hauteur, enveloppe et mesures temporelles). Reprise détaillée indépendante des anciens
+profils, priorité aux titres jamais analysés. Source audio dédiée sans comptage d'écoute ; accès
+Subsonic download ou fichier autorisé via getSong pour les comptes stream sans téléchargement.
+La page expose la place disponible sur le volume SQLite et suspend les contributions sous la réserve de 4 Gio.

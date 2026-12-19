@@ -739,4 +739,75 @@ MIGRATIONS = [
     """,
     # 35 : recherche paginée et pochettes différées des albums en lice.
     migrate_vote_album_search,
+    # Analyse acoustique MusiCNN v1, réservations partagées entre navigateurs.
+    """
+    CREATE TABLE acoustic_tracks (
+        song TEXT PRIMARY KEY, vector BLOB, token TEXT, available INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX acoustic_available ON acoustic_tracks(available) WHERE vector IS NULL;
+    CREATE TABLE acoustic_scan (cursor INTEGER NOT NULL);
+    INSERT INTO acoustic_scan VALUES (0)
+    """,
+    # File classée et reprise au passage suivant. Les anciennes signatures sont conservées.
+    """
+    ALTER TABLE acoustic_tracks ADD COLUMN listed INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN complete INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN plays INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN duration INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN artist_key TEXT NOT NULL DEFAULT '';
+    ALTER TABLE acoustic_tracks ADD COLUMN genre_key TEXT NOT NULL DEFAULT '';
+    ALTER TABLE acoustic_tracks ADD COLUMN passage INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN accumulated BLOB;
+    CREATE INDEX acoustic_priority ON acoustic_tracks(listed, complete, plays DESC, song);
+    CREATE TABLE acoustic_rate (minute INTEGER PRIMARY KEY, passages INTEGER NOT NULL, first_at INTEGER NOT NULL);
+    UPDATE acoustic_tracks SET token=NULL, available=0;
+    UPDATE acoustic_scan SET cursor=0
+    """,
+    # 38 : profil temporel et nouvel échantillonnage, sauvegarde de la première génération.
+    """
+    CREATE TABLE acoustic_legacy (
+        song TEXT PRIMARY KEY, vector BLOB, accumulated BLOB, passage INTEGER NOT NULL,
+        complete INTEGER NOT NULL
+    );
+    INSERT INTO acoustic_legacy SELECT song,vector,accumulated,passage,complete FROM acoustic_tracks
+    WHERE vector IS NOT NULL OR accumulated IS NOT NULL OR passage>0;
+    ALTER TABLE acoustic_tracks ADD COLUMN structure_state TEXT;
+    ALTER TABLE acoustic_tracks ADD COLUMN construction TEXT;
+    ALTER TABLE acoustic_tracks ADD COLUMN owner_id INTEGER;
+    ALTER TABLE acoustic_scan ADD COLUMN refreshed_at INTEGER NOT NULL DEFAULT 0;
+    UPDATE acoustic_tracks SET vector=NULL,accumulated=NULL,passage=0,complete=0,available=0,token=NULL;
+    DELETE FROM acoustic_rate
+    """,
+    # 39 : activité récente des navigateurs, sans identité matérielle ni données personnelles.
+    """
+    CREATE TABLE acoustic_device_rate (
+        second INTEGER NOT NULL,
+        device TEXT NOT NULL,
+        tracks INTEGER NOT NULL,
+        passages INTEGER NOT NULL,
+        PRIMARY KEY(second,device)
+    )
+    """,
+    # 40 : passages individuels et reprise indépendante des profils déjà calculés.
+    """
+    ALTER TABLE acoustic_tracks ADD COLUMN detail_complete INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN detail_passage INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE acoustic_tracks ADD COLUMN detail_accumulated BLOB;
+    ALTER TABLE acoustic_tracks ADD COLUMN detail_structure_state TEXT;
+    CREATE TABLE acoustic_passages (
+        song TEXT NOT NULL REFERENCES acoustic_tracks(song) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        seconds INTEGER NOT NULL,
+        embedding BLOB NOT NULL,
+        tags BLOB NOT NULL,
+        features BLOB NOT NULL,
+        mel_mean BLOB NOT NULL,
+        mel_variance BLOB NOT NULL,
+        chroma BLOB NOT NULL,
+        envelope BLOB NOT NULL,
+        PRIMARY KEY(song,position)
+    ) WITHOUT ROWID;
+    CREATE INDEX acoustic_detail_priority ON acoustic_tracks(listed,detail_complete,plays DESC,song);
+    UPDATE acoustic_tracks SET available=0,token=NULL,owner_id=NULL WHERE token IS NOT NULL
+    """,
 ]

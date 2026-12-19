@@ -99,3 +99,9 @@ vérifiés ; les quatre fichiers du conteneur correspondent aux sources testées
 - Le bouton « Radio de ce titre » est déployé avec la version 1.7.7 le 07/11/2026 (HTTPS, version et fichiers servis vérifiés). Ses interactions sont vérifiées avec le faux Subsonic et jsdom, pas dans un navigateur connecté au serveur de production.
 - Sans Last.fm : radio d'un titre → même style ; radio d'artiste → erreur `mix.no_lastfm`.
 - Pas de mix sauvegardé « vivant » (une playlist enregistrée est figée).
+
+## Mix acoustique expérimental (1.53)
+
+Depuis Mix, choisir un titre déjà analysé et pondérer genre, esthétique sonore et construction musicale.
+Le bouton de mix sur un titre privilégie le genre (4) et l’esthétique (5) à partir de la version 1.54. Le mix part dans la file du lecteur, où
+l’enregistrement en playlist reste disponible. Voir [Analyse acoustique](analyse-acoustique.md).
