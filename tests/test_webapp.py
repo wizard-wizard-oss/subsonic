@@ -37,6 +37,8 @@ class SchemaTest(unittest.TestCase):
     def test_comments_never_contain_a_semicolon(self):
         """Les scripts sont découpés sur « ; » : un point-virgule dans un commentaire casserait la migration."""
         for script in schema.MIGRATIONS:
+            if callable(script):  # Les migrations Python ne passent pas par le découpage SQL.
+                continue
             for line in script.splitlines():
                 if "--" in line:
                     self.assertNotIn(";", line.split("--", 1)[1], line)
