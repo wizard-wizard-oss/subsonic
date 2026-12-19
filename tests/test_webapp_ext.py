@@ -42,6 +42,43 @@ class ExtMusicHttpTest(WebAppTestCase):
     def search(self, client, source, term):
         return client.get("/api/ext/search?src=%s&q=%s" % (source, term))
 
+    def test_youtube_errors_log_the_browser_without_refusing_the_video(self):
+        bob = self.client("bob", "pw2")
+        for code in ("150", "youtube-unreachable", "autoplay-blocked"):
+            with self.subTest(code=code), self.assertLogs("pimedia.webapp.extmusic", level="WARNING") as logs:
+                response = bob.post_json("/api/ext/error", {"id": "abc123def45", "code": code},
+                                         headers={"User-Agent": "Mobile test browser"})
+            self.assertEqual(response.status, 200)
+            self.assertEqual(len(logs.records), 1)
+            event, details = logs.records[0].getMessage().split(" ", 1)
+            self.assertEqual(event, "youtube_playback_error")
+            details = json.loads(details)
+            self.assertEqual((details["video_id"], details["code"], details["user_agent"]),
+                             ("abc123def45", code, "Mobile test browser"))
+            self.assertIsInstance(details["user_id"], int)
+            self.assertNotIn("abc123def45", self.app.extmusic.videos)
+        self.assertEqual(self.youtube_searches(), 0)
+
+    def test_youtube_error_log_rejects_bad_reports_and_requires_a_session_and_csrf(self):
+        bob = self.client("bob", "pw2")
+        report = {"id": "abc123def45", "code": "150"}
+        with self.assertNoLogs("pimedia.webapp.extmusic", level="WARNING"):
+            for invalid in ({}, dict(report, id="invalid/id"), dict(report, code="x" * 33),
+                            dict(report, code="150\nforged"), dict(report, code=[])):
+                self.assertEqual(bob.post_json("/api/ext/error", invalid).status, 400)
+            self.assertEqual(self.client().post_json("/api/ext/error", report).status, 401)
+            self.assertEqual(bob.post_json("/api/ext/error", report, csrf=False).status, 403)
+
+    def test_youtube_error_log_escapes_and_bounds_the_browser_header(self):
+        browser = "Mobile\nforged\r\x00" + "x" * 600
+        with self.assertLogs("pimedia.webapp.extmusic", level="WARNING") as logs:
+            self.app.extmusic.report_error(types.SimpleNamespace(id=7), "abc123def45", "5", browser)
+        message = logs.records[0].getMessage()
+        self.assertNotIn("\n", message)
+        self.assertNotIn("\r", message)
+        self.assertNotIn("\x00", message)
+        self.assertEqual(json.loads(message.split(" ", 1)[1])["user_agent"], browser[:512])
+
     def test_sources_come_from_the_site_env_and_keys_never_leave_the_server(self):
         bob = self.client("bob", "pw2")
         status = bob.get("/api/ext/status")

@@ -111,6 +111,54 @@ async function preferenceChecks() {
     "App.preferences.browse_album && App.preferences.queue_album && App.preferences.queue_format && preferenceErrors.length === 1"));
 }
 
+async function youtubeErrorChecks() {
+  const w = component();
+  w.eval(`
+    window.youtubeReports = []; window.youtubeRefusals = 0;
+    App.api.post = async (url, body) => { youtubeReports.push({url, body}); return {}; };
+    App.player.videoRefused = () => { youtubeRefusals++; };
+    window.YT = {Player: class {
+      constructor(node, options) { window.youtubeEvents = options.events; }
+      loadVideoById() {}
+      stopVideo() {}
+    }};
+    window.youtubeSong = {id: "yt-test", title: "Vidéo", ext: "youtube", youtubeId: "abc123def45"};
+    App.player.playList([youtubeSong]);
+  `);
+  await until(() => w.youtubeEvents);
+  const blocked = () => { if (w.youtubeEvents.onAutoplayBlocked) w.youtubeEvents.onAutoplayBlocked(); };
+  const reports = () => w.youtubeReports.filter(report => report.url === "/api/ext/error");
+  blocked(); blocked();
+  check("YouTube : blocage automatique remonté une fois, sans refuser ni changer le titre",
+    reports().length === 1 && reports()[0].body.id === "abc123def45" &&
+    reports()[0].body.code === "autoplay-blocked" && w.youtubeRefusals === 0 &&
+    w.eval("App.player.current === youtubeSong && App.player.audio.error === null"));
+  w.youtubeEvents.onError({data: 150});
+  check("YouTube : code du lecteur remonté, traitement du refus conservé",
+    reports().some(report => report.body.code === "150") && w.youtubeRefusals === 1);
+  w.eval("App.player.load(0)");
+  blocked();
+  check("YouTube : une nouvelle tentative peut de nouveau signaler le blocage",
+    reports().filter(report => report.body.code === "autoplay-blocked").length === 2);
+  w.eval(`App.api.post = async () => { throw new Error("log unavailable"); }; App.player.load(0);`);
+  blocked();
+  await wait(0);
+  check("YouTube : serveur de logs indisponible, titre et refus inchangés",
+    w.eval("App.player.current === youtubeSong && youtubeRefusals === 1"));
+
+  const unreachable = component();
+  unreachable.eval(`
+    window.youtubeReports = []; window.youtubeRefusals = 0;
+    App.api.post = async (url, body) => { youtubeReports.push({url, body}); return {}; };
+    App.player.videoRefused = () => { youtubeRefusals++; };
+    App.player.audio.loader.load = async () => { throw new Error("API unavailable"); };
+    App.player.playList([{id: "yt-test", title: "Vidéo", ext: "youtube", youtubeId: "abc123def45"}]);
+  `);
+  await until(() => unreachable.youtubeRefusals === 1);
+  check("YouTube : échec de chargement de l’API remonté avec son code", unreachable.youtubeReports.some(
+    report => report.url === "/api/ext/error" && report.body.code === "youtube-unreachable"));
+}
+
 async function componentChecks() {
   const w = component();
   await w.eval("App.memory.start()");
@@ -359,6 +407,7 @@ async function pageChecks() {
 
 (async () => {
   await preferenceChecks();
+  await youtubeErrorChecks();
   await componentChecks();
   await pageChecks();
   console.log(failures ? "ÉCHECS : " + failures : "TOUT PASSE");

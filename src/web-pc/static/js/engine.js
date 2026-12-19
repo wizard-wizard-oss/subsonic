@@ -1,6 +1,6 @@
 "use strict";
 /* Moteur de lecture : l'élément <audio> (Subsonic, Jamendo), le lecteur officiel YouTube ou celui de SoundCloud
-   (son « widget »), dans une petite fenêtre visible (exigé par YouTube, demandé par SoundCloud). Il se comporte comme un élément audio (paused, currentTime,
+   (son « widget »). Il se comporte comme un élément audio (paused, currentTime,
    duration, volume, play(), pause() et les mêmes événements) : le lecteur n'a pas à savoir qui joue.
    Aucun contournement : ni bloqueur de publicité, ni téléchargement. */
 
@@ -157,6 +157,7 @@ class PlaybackEngine extends EventTarget {
       events: {
         onReady: () => this.call("setVolume", null, Math.round(this.level * 100)),
         onStateChange: event => this.changed(event.data),
+        onAutoplayBlocked: () => this.emit("autoplayblocked"),
         onError: event => this.fail(event.data)}});
   }
 

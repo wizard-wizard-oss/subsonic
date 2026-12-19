@@ -113,10 +113,10 @@ body:where(:not([data-desktop-layout]))[data-lyrics="open"][data-sidebar="pinned
 body:where(:not([data-desktop-layout]))[data-lyrics="open"][data-sidebar="hover"] .app,
 body:where(:not([data-desktop-layout]))[data-lyrics="open"][data-sidebar="hidden"] .app { grid-template-columns: 0 minmax(0, 1fr) var(--chat-width); }
 
-/* Vidéo YouTube en cours : la colonne de droite s'ouvre pour elle, même salon fermé */
-body:where(:not([data-desktop-layout]))[data-video="on"][data-chat="closed"][data-sidebar="pinned"] .app { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--chat-width); }
-body:where(:not([data-desktop-layout]))[data-video="on"][data-chat="closed"][data-sidebar="hover"] .app,
-body:where(:not([data-desktop-layout]))[data-video="on"][data-chat="closed"][data-sidebar="hidden"] .app { grid-template-columns: 0 minmax(0, 1fr) var(--chat-width); }
+/* Une vidéo visible ouvre sa colonne, même salon fermé ; YouTube masqué ne réserve aucune place. */
+body:where(:not([data-desktop-layout]))[data-video="on"]:not([data-video-source="youtube"])[data-chat="closed"][data-sidebar="pinned"] .app { grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--chat-width); }
+body:where(:not([data-desktop-layout]))[data-video="on"]:not([data-video-source="youtube"])[data-chat="closed"][data-sidebar="hover"] .app,
+body:where(:not([data-desktop-layout]))[data-video="on"]:not([data-video-source="youtube"])[data-chat="closed"][data-sidebar="hidden"] .app { grid-template-columns: 0 minmax(0, 1fr) var(--chat-width); }
 
 /* écouté en ce moment : en haut du panneau de droite, au-dessus du salon */
 .listening { flex: none; max-height: 38%; overflow-y: auto; padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
