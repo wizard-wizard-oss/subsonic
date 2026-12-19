@@ -4,6 +4,7 @@ import sqlite3
 import threading
 
 from .schema import MIGRATIONS
+from ..shared.text import normalize
 
 
 def statements(script):
@@ -33,6 +34,7 @@ class Database:
         if conn is None:
             conn = sqlite3.connect(self.path, timeout=10, isolation_level=None, check_same_thread=False)
             conn.row_factory = sqlite3.Row
+            conn.create_function("normalize_music", 1, normalize, deterministic=True)
             conn.execute("PRAGMA journal_mode=WAL")      # lectures pendant les écritures, robuste aux coupures
             conn.execute("PRAGMA foreign_keys=ON")
             conn.execute("PRAGMA busy_timeout=5000")
@@ -78,8 +80,11 @@ class Database:
         conn.execute("PRAGMA foreign_keys=OFF")
         try:
             with self.transaction():
-                for statement in statements(script):
-                    conn.execute(statement)
+                if callable(script):
+                    script(conn)
+                else:
+                    for statement in statements(script):
+                        conn.execute(statement)
                 if conn.execute("PRAGMA foreign_key_check").fetchone() is not None:
                     raise RuntimeError("migration %d : clé étrangère orpheline" % number)
                 conn.execute("PRAGMA user_version = %d" % number)

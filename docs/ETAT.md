@@ -1,5 +1,11 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Compatibilité des votes · schéma 35
+
+La migration 34 du dépôt est conservée. La migration 35 accepte aussi la variante du schéma
+déployée avant la recherche paginée, en complétant les colonnes manquantes. Les tests conservent
+les albums, les bulletins et leurs classements dans les deux cas.
+
 ## Diagnostic YouTube sur iPhone (16/12/2026)
 
 Un premier titre fonctionne selon l’utilisateur après la 1.48.1, puis 20 vidéos distinctes renvoient `150`

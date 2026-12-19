@@ -1,5 +1,17 @@
-"""Schéma de la base de l'édition PC (webapp.db). Une migration = un script SQL, appliqué une seule fois.
+"""Schéma de la base de l'édition PC (webapp.db). Chaque migration est appliquée une seule fois.
 Ne jamais modifier une migration publiée : en ajouter une à la fin."""
+
+def migrate_vote_album_search(connection):
+    """La version 34 distribuée et celle du dépôt ont deux formes de la table des albums."""
+    columns = {row[1] for row in connection.execute("PRAGMA table_info(vote_campaign_albums)")}
+    for column in ("cover_ref", "sort_key", "search_key"):
+        if column not in columns:
+            connection.execute(f"ALTER TABLE vote_campaign_albums ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    connection.execute("UPDATE vote_campaign_albums SET sort_key = normalize_music(artist) || ' ' || "
+                       "normalize_music(title), search_key = normalize_music(title) || ' ' || normalize_music(artist)")
+    connection.execute("DROP INDEX vote_campaign_albums_campaign")
+    connection.execute("CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id, sort_key, id)")
+
 
 MIGRATIONS = [
     # 1 : comptes, sessions, réglages, notes d'albums, salon et commentaires
@@ -725,4 +737,6 @@ MIGRATIONS = [
     VALUES ('Meilleurs albums 2026', 2026, 5, '2026-12-01', '2026-12-31', 'on_close', 'draft',
             CAST(strftime('%s', 'now') AS INTEGER))
     """,
+    # 35 : recherche paginée et pochettes différées des albums en lice.
+    migrate_vote_album_search,
 ]
