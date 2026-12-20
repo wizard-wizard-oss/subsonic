@@ -33,6 +33,10 @@ class HomeCatalog:
         except UNAVAILABLE:
             return None
 
+    def with_comments(self, user, albums):
+        rows = self.library._with_site_data(user, [album.to_api() for album in albums])
+        return [replace(album, comments=row["comments"]) for album, row in zip(albums, rows)]
+
     def current(self, user):
         try:
             queue = self.listening.play_queue(user)

@@ -62,7 +62,11 @@ Pas de migration ni de nouveau fournisseur. Les favoris enregistrés dans Subson
   Depuis la 1.25, le bouton de chaque piste reste visible à gauche du numéro : `▶ 1 Titre`. Sa colonne reste
   disponible si les numéros sont masqués ; le même tableau sert aux autres pages de parcours.
 - **Albums** (`#/albums/<onglet>`) : Nouveaux, Plus écoutés, Mieux notés, Écoutés récemment, Au hasard, Favoris, Par
-  décennie, Par genre, De A à Z ; 40 par page, « Afficher plus ».
+  décennie, Par genre, De A à Z ; 40 par page, « Afficher plus ». L’onglet Écoutés récemment utilise depuis
+  1.57.1 les écoutes confirmées par PiMedia de tous les comptes, sans identifier les auditeurs. Il parcourt
+  l’historique local par curseur (`GET /api/albums/recent`) et masque les albums répétés au fil des pages.
+  Les occurrences de lecture technique de Subsonic et les écoutes d’autres applications sont absentes.
+  Les autres classements Subsonic gardent leur fonctionnement.
   Sur ordinateur depuis la 1.25, la page s’appelle Bibliothèque et Compilations rejoint ses filtres après Nouveaux.
   Les dossiers épinglés proviennent du même chargement que la barre historique ; un événement met à jour ces liens
   sans reconstruire la page (`library-shortcuts.js`, `e2e_library_shortcuts.js`).

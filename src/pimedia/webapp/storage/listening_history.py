@@ -25,12 +25,13 @@ class ListeningHistoryRepository:
             return HistoryEntry(cursor.lastrowid, target.source_id, played_at)
 
     def recent(self, user_id, library_key, limit, before=None):
+        scope = " AND h.user_id = ?" if user_id is not None else ""
+        params = (library_key,) + ((user_id,) if user_id is not None else ()) + (before, before, limit)
         rows = self.db.query(
             "SELECT MAX(h.id) AS latest_id, t.source_id, MAX(h.played_at) AS played_at "
             "FROM listening_history h JOIN listening_targets t ON t.id = h.target_id "
-            "WHERE h.user_id = ? AND t.library_key = ? GROUP BY h.target_id "
-            "HAVING (? IS NULL OR MAX(h.id) < ?) ORDER BY latest_id DESC LIMIT ?",
-            (user_id, library_key, before, before, limit))
+            "WHERE t.library_key = ?" + scope + " GROUP BY h.target_id "
+            "HAVING (? IS NULL OR MAX(h.id) < ?) ORDER BY latest_id DESC LIMIT ?", params)
         return tuple(HistoryEntry(*row) for row in rows)
 
     def signals(self, user_id, library_key, since, limit):

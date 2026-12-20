@@ -30,9 +30,10 @@ class HomeAlbumSource {
     return isCurrent() ? [...ids] : null;
   }
 
-  static recent() {
+  static recent(collective = false) {
+    const path = collective ? "/api/albums/recent" : "/api/home/personal";
     return new HomeAlbumSource(async before => {
-      const page = await App.api.get("/api/home/personal", {before});
+      const page = await App.api.get(path, before == null ? undefined : {before});
       return {albums: page.recent, next: page.nextBefore};
     });
   }

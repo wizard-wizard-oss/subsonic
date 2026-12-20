@@ -49,6 +49,7 @@ class Album:
     genre: str = ""
     year: Optional[int] = None
     plays: int = 0                      # écoutes de tout le serveur (Subsonic ne compte pas par compte)
+    comments: int = 0
 
     @classmethod
     def of(cls, data):
@@ -56,8 +57,11 @@ class Album:
                    data.get("coverId") or "", data.get("genre") or "", data.get("year"), int(data.get("plays") or 0))
 
     def to_api(self):
-        return dict(id=self.id, name=self.name, artist=self.artist, artistId=self.artist_id,
+        data = dict(id=self.id, name=self.name, artist=self.artist, artistId=self.artist_id,
                     coverId=self.cover_id, genre=self.genre, year=self.year)
+        if self.comments:
+            data["comments"] = self.comments
+        return data
 
 
 @dataclass(frozen=True)
@@ -179,7 +183,7 @@ class SelectionPlan:
 
 
 @dataclass(frozen=True)
-class PersonalPage:
+class RecentAlbumsPage:
     """Albums écoutés récemment, page par page."""
     recent: tuple
     next_before: Optional[int] = None

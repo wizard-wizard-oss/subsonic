@@ -23,6 +23,22 @@ class PersonalHomeHttpTest(WebAppTestCase):
         self.assertEqual(mine["seed"]["id"], "s1")
         self.assertNotEqual(bob.get("/api/home/selections").json()["basis"], "history")
 
+    def test_collective_recent_albums_use_only_confirmed_listens(self):
+        alice, bob = self.client("alice", "secret"), self.client("bob", "pw2")
+        self.assertEqual(alice.post_json("/api/listening/history", dict(id="s1",requestId="a"*32)).status, 200)
+        self.assertEqual(bob.post_json("/api/listening/history", dict(id="s4",requestId="b"*32)).status, 200)
+        self.assertEqual(bob.get("/api/stream?id=s3").status, 200)
+        self.assertEqual(alice.post_json("/api/chat/post", {"topic":"album:al1","body":"Un classique"}).status, 200)
+        for client in (alice,bob):
+            response = client.get("/api/albums/recent")
+            self.assertEqual(response.status, 200)
+            self.assertEqual([album["id"] for album in response.json()["recent"]], ["al3","al1"])
+            self.assertEqual(response.json()["recent"][1]["comments"], 1)
+            self.assertIsNone(response.json()["nextBefore"])
+        self.assertEqual([album["id"] for album in alice.get("/api/home/personal").json()["recent"]], ["al1"])
+        self.assertEqual(self.client().get("/api/albums/recent").status, 401)
+        self.assertEqual(alice.get("/api/albums/recent?before=bad").status, 400)
+
     def test_current_queue_song_is_used_without_creating_a_listen(self):
         alice = self.client("alice", "secret")
         alice.post_json("/api/play-queue/save", dict(ids=["s1", "s4"], current="s4", position=42))

@@ -481,6 +481,7 @@ webapp:
       decade: "Par décennie"
       genre: "Par genre"
       alphabetical: "De A à Z"
+    recent_confirmed: "Écoutes confirmées sur PiMedia, tous comptes confondus, depuis la création de l’historique. Les analyses acoustiques sont exclues."
     decade: "Années {decade}"
     genre_count: "{count} albums"
     genre_count_one: "1 album"
