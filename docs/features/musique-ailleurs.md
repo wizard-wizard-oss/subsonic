@@ -9,9 +9,21 @@ titres, chaînes et durées étant dans `youtube_videos` et **relus tous les 30 
 **Vidéos déjà trouvées** (par n'importe qui) proposées tout de suite dans la recherche, sans quota (`/api/ext/known`,
 début de mot, les plus lues d'abord). 120 recherches YouTube par personne et par heure. Vidéos : refus gardé avec le code d'erreur
 YouTube (réessayée après 90 jours), lectures réussies comptées (« déjà lue ici », en tête). Lecture : audio Jamendo, ou
-**lecteur officiel YouTube**, vidéo en haut du panneau de droite (ouvert pour elle, salon ou paroles en dessous) ; vidéo refusée → autre version sûre, sinon « Ouvrir
+**lecteur officiel YouTube**, image masquée par CSS depuis la 1.48, sur ordinateur et mobile ; la hauteur
+réservée au-dessus du salon et des paroles est supprimée, y compris en mode agrandi. Depuis la 1.48.1,
+la grille ne réserve plus de colonne vide quand le salon et les paroles sont fermés. Le moteur et l’iframe
+restent en place ; le masquage ne nécessite aucun JavaScript. Vidéo refusée → autre version sûre, sinon « Ouvrir
 sur YouTube » et titre suivant. Politique de sécurité de la page : seuls youtube.com, i.ytimg.com et *.jamendo.com sont ajoutés.
 **Lecture YouTube sans contournement** (ni bloqueur de pub ni téléchargement). La **recherche** passe par un moyen non officiel, sans clé ni quota (décision du 27/10/2026).
+
+**Diagnostic du lecteur (1.48)** : le navigateur transmet les codes d’erreur YouTube, `youtube-unreachable`
+(échec de chargement de l’API) et `autoplay-blocked` à `POST /api/ext/error`, protégé par session et CSRF.
+Le service valide la demande et écrit `youtube_playback_error` dans les logs du serveur : identifiant vidéo,
+code, identifiant du compte et User-Agent reçu par HTTP, limité à 512 caractères et échappé dans un JSON
+sur une ligne. Aucune écriture en base ni recherche de vidéo pour ce diagnostic. Une seule remontée par
+code et tentative ; un échec d’envoi est ignoré. Un blocage de lecture automatique ne provoque aucun refus
+de vidéo ni changement de titre. Lecture des événements : `docker compose logs --tail 100 --timestamps web`
+(chercher `youtube_playback_error`).
 
 **Recherche par YouTube Music** (27/10/2026) : `server/extmusic/ytmusic.py`, bibliothèque `ytmusicapi` (dans
 `requirements.txt`, délai de 10 s). Une recherche « titres » puis une « vidéos » (6 places gardées aux vidéos),

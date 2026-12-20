@@ -1,5 +1,46 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Diagnostic YouTube sur iPhone (16/12/2026)
+
+Un premier titre fonctionne selon l’utilisateur après la 1.48.1, puis 20 vidéos distinctes renvoient `150`
+sur Firefox iPhone (iOS 18.7). Les 20 fiches relues par le fournisseur existant sont publiques, intégrables
+et acceptées par le filtre régional FR. Le site avait compté deux démarrages pour `yAPizvVugU0`.
+Ces données ne suffisent pas à identifier la cause du refus dans le lecteur.
+
+Comparaison locale avec les quatre fichiers du lecteur de la 1.47, extraits de la sauvegarde de production
+et vérifiés par SHA-256 : `yAPizvVugU0` et `LOZuxwVk7TU` échouent avec `150`, image visible comme masquée.
+La vidéo témoin officielle `M7lc1UVf-VE` démarre dans les deux variantes et dépasse trois secondes.
+Test Chrome Mac sans interface, profils isolés et sortie sonore coupée : ce résultat ne reproduit pas
+exactement Firefox iPhone. Aucun nouveau code applicatif ni retour arrière en production pour ce diagnostic.
+
+## Colonne YouTube libérée · 1.48.1 publiée (15/12/2026)
+
+La 1.48 masquait la fenêtre YouTube, mais les règles de grille ouvraient encore la colonne de droite
+sur `data-video="on"`, même salon et paroles fermés. Les deux dispositions CSS excluent désormais
+YouTube masqué de ce déclenchement. Salon ou paroles ouverts et lecteur SoundCloud visible gardent
+leur place. Aucun changement de JS ni de lecture. Test de régression vu en échec puis vert sur le calcul
+des styles, avec les menus fixe, au survol et masqué. Les cinq tests des versions et les parcours ordinateur
+et mobile passent sur l’instantané livré. Image `3c2e8831d350` saine, 404 fichiers exécutés et 110 ressources
+HTTPS conformes ; version publique 1.48.1. Aucun traceback au contrôle initial. Voir [Déploiement](DEPLOIEMENT.md).
+
+## Image YouTube masquée · 1.48 publiée (15/12/2026)
+
+Deux déclarations CSS dans `web-pc/static/css/player.css` masquent la fenêtre YouTube et ramènent à zéro
+sa hauteur réservée au-dessus des paroles et du salon, sur ordinateur et mobile. La priorité couvre aussi
+le mode paroles agrandi et les éléments créés après le chargement. Le masquage ne nécessite aucun JS.
+Un diagnostic séparé transmet les erreurs du lecteur YouTube, les échecs de chargement de son API et les
+blocages de lecture automatique à `POST /api/ext/error` : une ligne `youtube_playback_error` dans les logs
+du serveur, avec vidéo, code, compte et User-Agent borné. Le contrôleur transporte la demande ; le service
+valide et journalise, sans écriture en base. Une seule remontée par code et tentative, sans attendre la réponse
+ni modifier le traitement de la lecture. Lecture réelle sur téléphone à confirmer avec l’utilisateur.
+Validation : 22 tests Python ciblés, parcours de file d’attente (dont cinq contrôles du diagnostic) et parcours
+général jsdom verts. Un contrôle de cache des vidéos déjà connues a échoué au premier passage du parcours
+général ; non reproduit lors des comparaisons suivantes, avec le diagnostic désactivé puis actif.
+Livraison de six fichiers sur la 1.47 : image `059b08cbadce` saine, 404 fichiers exécutés conformes,
+version HTTPS 1.48 et 110 ressources publiques vérifiées. Les 28 tests Python de livraison et les parcours
+lecteur, file et site passent sur l’instantané exact. Aucun traceback ni événement YouTube au contrôle initial.
+Logs Docker accessibles avec rotation active ; sauvegarde et retour dans [Déploiement](DEPLOIEMENT.md).
+
 ## Karaoké estimé · 1.47 publiée (14/12/2026)
 
 Pour Psycho Killer (Talking Heads: 77, 259 s), LRCLIB fournit des temps par ligne.

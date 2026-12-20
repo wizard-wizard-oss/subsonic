@@ -122,6 +122,9 @@ body[data-video="on"] .chat-panel, body[data-video="on"] .lyrics-panel { padding
 /* un seul lecteur officiel visible : celui de YouTube ou celui de SoundCloud */
 body[data-video-source="soundcloud"] #video-frame { display: none; }
 body[data-video-source="youtube"] .video-window .soundcloud-frame { display: none; }
+/* YouTube : masquer l’image et rendre sa place aux paroles et au salon, même si le lecteur est créé plus tard. */
+body[data-video-source="youtube"] { --video-height: 0px; }
+body[data-video-source="youtube"] .video-window { display: none !important; }
 /* anecdotes, au-dessus des paroles */
 .facts-box { display: flex; gap: 10px; align-items: flex-start; margin: 10px 14px 0; padding: 10px 12px; text-align: left;
              background: var(--bg-hover); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; }

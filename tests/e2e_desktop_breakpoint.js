@@ -31,3 +31,42 @@ for(const width of [600,809,820,1024,1440])check(width,false,"desktop");
 for(const width of [390,809,1024])check(width,true,"mobile");
 check(1440,true,"desktop");
 console.log("OK fenêtre ordinateur étroite : menu vertical conservé ; tactile isolé");
+
+// Une vidéo masquée ne doit pas réserver la place d’un panneau fermé.
+function videoColumnCheck(desktop, sidebar, closedColumns, openColumns) {
+  const dom = new JSDOM('<body data-chat="closed" data-video="on" data-video-source="youtube"><div class="app"><main></main></div></body>');
+  const w = dom.window, d = w.document, body = d.body, app = d.querySelector(".app");
+  for (const file of ["layout", "desktop-layout", "player"]) {
+    const style = d.createElement("style");
+    style.textContent = fs.readFileSync(path.join(root, "static/css/" + file + ".css"), "utf8");
+    d.head.append(style);
+  }
+  body.dataset.sidebar = sidebar;
+  if (desktop) body.dataset.desktopLayout = "true";
+  // jsdom expose les variables déclarées ; leur héritage se lit sur le parent.
+  const columns = () => desktop
+    ? w.getComputedStyle(app).getPropertyValue("--desktop-right-column").trim() ||
+      w.getComputedStyle(body).getPropertyValue("--desktop-right-column").trim()
+    : w.getComputedStyle(app).gridTemplateColumns;
+  const label = desktop ? "ordinateur" : "classique, menu " + sidebar;
+  try {
+    assert.equal(columns(), closedColumns, label + " : YouTube masqué, salon fermé, aucune colonne vide");
+    body.dataset.chat = "open";
+    assert.equal(columns(), openColumns, label + " : le salon ouvert garde sa place");
+    body.dataset.chat = "closed";
+    body.dataset.lyrics = "open";
+    assert.equal(columns(), openColumns, label + " : les paroles ouvertes gardent leur place");
+    delete body.dataset.lyrics;
+    assert.equal(columns(), closedColumns, label + " : fermer les paroles rend la place à la page");
+    body.dataset.videoSource = "soundcloud";
+    assert.equal(columns(), openColumns, label + " : SoundCloud visible garde sa place");
+    body.dataset.videoSource = "youtube";
+    assert.equal(columns(), closedColumns, label + " : retour à YouTube sans colonne résiduelle");
+  } finally { w.close(); }
+}
+videoColumnCheck(true, "pinned", "0px", "var(--chat-width)");
+videoColumnCheck(false, "pinned", "var(--sidebar-width) minmax(0, 1fr) 0", "var(--sidebar-width) minmax(0, 1fr) var(--chat-width)");
+for (const sidebar of ["hover", "hidden"]) {
+  videoColumnCheck(false, sidebar, "0 minmax(0, 1fr) 0", "0 minmax(0, 1fr) var(--chat-width)");
+}
+console.log("OK YouTube masqué : aucune colonne vide ; salon, paroles et SoundCloud restent accessibles");

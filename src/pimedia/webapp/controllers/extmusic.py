@@ -30,6 +30,10 @@ class ExtMusicController:
         self.extmusic.mark_played(body.get("id"))
         return ok()
 
+    def error(self, request, user, body):
+        self.extmusic.report_error(user, body.get("id"), body.get("code"), request.header("User-Agent"))
+        return ok()
+
     def favorite_list(self, request, user):
         return ok({"items": self.favorites.all(user)})
 
@@ -50,6 +54,7 @@ class ExtMusicController:
             get("/api/ext/search", self.search),
             get("/api/ext/status", self.status),
             post("/api/ext/alternative", self.alternative),
+            post("/api/ext/error", self.error),
             post("/api/ext/favorite", self.favorite),
             post("/api/ext/link", self.add_link),
             post("/api/ext/played", self.played),
