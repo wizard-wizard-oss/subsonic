@@ -7,16 +7,21 @@ w.eval(fs.readFileSync("src/web-pc/static/js/core.js","utf8")+"\nwindow.App=App;
 w.App.user={id:1,roles:["stream"]};
 w.App.toast=()=>{};
 let work=0, fast=false, closed=false, analyzed=false;
-w.App.api.post=async()=> ++work===1?{job:{song:"t"}}:{status:"complete"};
+w.App.api.post=async(path)=> {
+  assert.equal(path, "/api/acoustic/v4/next");
+  return ++work===1?{job:{song:"t"}}:{status:"complete"};
+};
 w.AcousticAudio=class {
   constructor(accelerated,automatic){fast=accelerated&&automatic;}
   async initialize(){}
   close(){closed=true;}
 };
-w.analysePassages=async()=>{analyzed=true;};
+w.markAnalyzed=()=>{analyzed=true;};
 const timer=w.setTimeout.bind(w);
 w.setTimeout=(fn,delay)=>timer(fn,Math.min(delay,5));
-w.eval(fs.readFileSync("src/web-pc/static/js/acoustic-auto.js","utf8")+"\nwindow.AutoTest=AcousticAuto;");
+w.eval(fs.readFileSync("src/web-pc/static/js/acoustic-session.js","utf8") +
+  "\nanalysePassages=async()=>window.markAnalyzed();\n" +
+  fs.readFileSync("src/web-pc/static/js/acoustic-auto.js","utf8")+"\nwindow.AutoTest=AcousticAuto;");
 (async()=>{
   w.AutoTest.start();
   await new Promise(resolve=>setTimeout(resolve,30));

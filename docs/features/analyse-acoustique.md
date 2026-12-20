@@ -107,3 +107,11 @@ Pour préparer un audit, `python -m pimedia.webapp.acoustic.audit /chemin/vers/w
 par identifiant avec le compteur du dernier inventaire et les passages des trois générations séparés.
 Ce rapport est en lecture seule et ne calcule pas de soustraction automatique : le nombre de connexions
 stream ayant incrémenté le compteur n'a pas été conservé.
+
+## Correctifs 1.56.2
+
+Les contributions manuelles et automatiques utilisent la même demande de tâche v4. L’inventaire
+conserve le catalogue actif pendant le parcours, puis retire les titres absents de la bibliothèque
+à la fin du scan (migration 41). Les profils et passages restent archivés, y compris si un titre
+revient plus tard. Le classement du mix continue jusqu’à la taille maximale parmi les titres accessibles.
+Les tests de régression sont dans `test_acoustic_legacy.py`, `e2e_acoustic.js` et `e2e_acoustic_auto.js`.

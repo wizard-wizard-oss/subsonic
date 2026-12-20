@@ -13,6 +13,10 @@ const acousticDeviceId = (() => {
     return id;
   };
 })();
+function nextAcousticTask() {
+  return App.api.post("/api/acoustic/v4/next", {});
+}
+
 // Une seule transmission validée par passage. Le jeton et l’index protègent aussi les reprises concurrentes.
 async function analysePassages(audio, task, update, acknowledged) {
   const job = task.job;

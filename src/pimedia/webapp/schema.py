@@ -810,4 +810,9 @@ MIGRATIONS = [
     CREATE INDEX acoustic_detail_priority ON acoustic_tracks(listed,detail_complete,plays DESC,song);
     UPDATE acoustic_tracks SET available=0,token=NULL,owner_id=NULL WHERE token IS NOT NULL
     """,
+    # 41 : suivre les titres rencontrés pendant chaque inventaire, sans effacer les analyses.
+    """
+    ALTER TABLE acoustic_tracks ADD COLUMN inventory_seen INTEGER NOT NULL DEFAULT 0;
+    UPDATE acoustic_scan SET cursor=0 WHERE cursor>=0
+    """,
 ]

@@ -32,10 +32,13 @@ class AcousticRepository:
             changed = conn.execute("UPDATE acoustic_scan SET cursor=? WHERE cursor=?",
                                    (-1 if finished else cursor + 1, cursor))
             if changed.rowcount:
-                conn.executemany("INSERT INTO acoustic_tracks(song,plays,duration,artist_key,genre_key,listed) "
-                                 "VALUES (?,?,?,?,?,1) ON CONFLICT(song) DO UPDATE SET plays=excluded.plays,"
+                conn.executemany("INSERT INTO acoustic_tracks(song,plays,duration,artist_key,genre_key,listed,inventory_seen) "
+                                 "VALUES (?,?,?,?,?,1,1) ON CONFLICT(song) DO UPDATE SET plays=excluded.plays,"
                                  "duration=CASE WHEN detail_passage=0 AND complete=0 AND passage=0 THEN excluded.duration ELSE duration END,"
-                                 "artist_key=excluded.artist_key,genre_key=excluded.genre_key,listed=1", tracks)
+                                 "artist_key=excluded.artist_key,genre_key=excluded.genre_key,listed=1,inventory_seen=1", tracks)
+                if finished:
+                    conn.execute("UPDATE acoustic_tracks SET listed=0,token=NULL,owner_id=NULL,available=0 "
+                                 "WHERE listed=1 AND inventory_seen=0")
 
     def claim(self, now, owner=None):
         with self.db.transaction() as conn:
@@ -89,7 +92,7 @@ class AcousticRepository:
     def restart(self):
         with self.db.transaction() as conn:
             if conn.execute("UPDATE acoustic_scan SET cursor=0 WHERE cursor=-1").rowcount:
-                conn.execute("UPDATE acoustic_tracks SET available=CASE WHEN available=-1 THEN 0 ELSE available END")
+                conn.execute("UPDATE acoustic_tracks SET inventory_seen=0, available=CASE WHEN available=-1 THEN 0 ELSE available END")
 
     def counts(self):
         return tuple(self.db.one("SELECT count(CASE WHEN detail_complete=1 THEN 1 END),count(*),"
@@ -142,8 +145,10 @@ class AcousticRepository:
                              " WHERE "+PROFILE_AVAILABLE+PROFILE_ORDER+" LIMIT ?", (limit,))
 
     def scan_refresh(self, stamp):
-        self.db.execute("UPDATE acoustic_scan SET cursor=0,refreshed_at=? WHERE cursor=-1 AND refreshed_at<?",
-                        (stamp, stamp))
+        with self.db.transaction() as conn:
+            if conn.execute("UPDATE acoustic_scan SET cursor=0,refreshed_at=? WHERE cursor=-1 AND refreshed_at<?",
+                            (stamp, stamp)).rowcount:
+                conn.execute("UPDATE acoustic_tracks SET inventory_seen=0")
 
     def mix_seed(self, song):
         return self.db.one("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+PROFILE_JOIN+

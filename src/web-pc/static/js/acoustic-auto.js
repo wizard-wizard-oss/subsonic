@@ -26,7 +26,7 @@ const AcousticAuto = (() => {
     let idle = 0;
     metrics = {started:Date.now(),tracks:0,passages:0};
     while (enabled && id===generation) {
-      const task = await App.api.post("/api/acoustic/v4/next",{});
+      const task = await nextAcousticTask();
       if (id!==generation) return;
       if (!task.job) {
         if (task.status==="complete" || task.status==="storage_full" || ++idle>=8) return;

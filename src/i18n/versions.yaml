@@ -6,6 +6,14 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.56.2"
+  date: 2026-12-20
+  title: "Analyse et mix acoustiques fiabilisés"
+  changes:
+    - "Le lancement manuel de l’analyse fonctionne avec les nouvelles données détaillées."
+    - "Les titres retirés de la bibliothèque sont exclus des recherches et mix après l’inventaire, leurs analyses restent conservées."
+    - "Les mix cherchent des morceaux supplémentaires lorsque certains titres ne sont pas accessibles au compte."
+
 - version: "1.56"
   date: 2026-12-19
   title: "Analyse musicale détaillée"

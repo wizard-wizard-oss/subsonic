@@ -14,7 +14,7 @@ from .pairs import SAMPLE_SIZE, acoustic_pairs
 from .sampling import ACTIVE_SECONDS, RATE_SECONDS, DIMENSIONS, SECONDS, aggregate, interval_for
 from .structure import construct
 from .details import PassageDetails
-from .mixer import DEFAULT_WEIGHTS, MAX_WEIGHT, rank, weights_from
+from .mixer import DEFAULT_WEIGHTS, MAX_WEIGHT, MIX_SIZE, rank, weights_from
 from ..mixes import MixError
 
 QUEUE_PAGE = 8
@@ -151,6 +151,8 @@ class AcousticAnalysis:
             try:
                 songs.append(self.library.song(user,key))
                 partial = partial or fallback
+                if len(songs) == MIX_SIZE:
+                    break
             except SubsonicError:
                 continue
         if len(songs)==1:
@@ -166,7 +168,13 @@ class AcousticAnalysis:
             scores = ((sum((a-b)**2 for a,b in zip(seed,v)),key)
                       for key,v in self.repo.candidates(song,include_artist,other_genre))
             ids = [key for _,key in heapq.nsmallest(10,scores)]
-        return Matches([self.library.song(user,key) for key in ids])
+        songs = []
+        for key in ids:
+            try:
+                songs.append(self.library.song(user, key))
+            except SubsonicError:
+                continue
+        return Matches(songs)
 
     def pairs(self, user):
         return acoustic_pairs(self.repo.sample_vectors(SAMPLE_SIZE), lambda key: self.library.song(user,key))

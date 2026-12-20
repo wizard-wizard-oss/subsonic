@@ -33,7 +33,8 @@ w.App.api.get = async (path, params) => {
   return {songs:[{id, title:id, artist:"Artiste"}]};
 };
 w.App.api.post = async (path, data) => {
-  if (path.endsWith("passage")) { assert.equal(data.song, "s1"); assert.match(data.device,/^[0-9a-f]{32}$/); assert.deepEqual(data.tags,[.8]); assert.deepEqual(data.melMean,[.1]); assert.deepEqual(data.envelope,[.4]); saved = data.index === 39; return {status:saved ? "saved":"more"}; }
+  if (path === "/api/acoustic/v4/passage") { assert.equal(data.song, "s1"); assert.match(data.device,/^[0-9a-f]{32}$/); assert.deepEqual(data.tags,[.8]); assert.deepEqual(data.melMean,[.1]); assert.deepEqual(data.envelope,[.4]); saved = data.index === 39; return {status:saved ? "saved":"more"}; }
+  assert.equal(path, "/api/acoustic/v4/next");
   if (assigned) throw new Error("batch exceeded");
   assigned = true;
   return {status:"work", interval:15, seconds:5, job:{song:"s1",token:"test",passage:0,duration:600}};

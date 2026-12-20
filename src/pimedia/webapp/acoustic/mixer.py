@@ -1,5 +1,4 @@
 """Classement pondéré des titres analysés, avec trois axes indépendants."""
-import heapq
 import json
 import math
 from ..personal_home.families import family_of
@@ -46,7 +45,8 @@ def construction_score(a,b):
     return 1-sum(differences)/len(differences)
 
 
-def rank(seed, rows, weights, limit=MIX_SIZE-1):
+def rank(seed, rows, weights):
+    """Classe tous les candidats, pour que le service puisse ignorer les titres inaccessibles."""
     _, vector, genre, structure = seed
     construction = json.loads(structure) if structure else None
     complete, fallback = [], []
@@ -58,12 +58,8 @@ def rank(seed, rows, weights, limit=MIX_SIZE-1):
             continue
         scores = (genre_score(genre,g), texture_score(vector,v),
                   construction_score(construction,json.loads(s)) if use_construction and active[2] else 0)
-        heap = fallback if partial else complete
-        item = weighted_score(scores,active), key
-        if len(heap) < limit:
-            heapq.heappush(heap,item)
-        else:
-            heapq.heappushpop(heap,item)
-    ranked = [(key,False) for _,key in sorted(complete,reverse=True)]
-    ranked += [(key,True) for _,key in sorted(fallback,reverse=True)[:limit-len(ranked)]]
-    return ranked
+        group = fallback if partial else complete
+        group.append((weighted_score(scores, active), key))
+    for group, partial in ((complete, False), (fallback, True)):
+        for _, key in sorted(group, reverse=True):
+            yield key, partial

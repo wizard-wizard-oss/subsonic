@@ -1565,3 +1565,6 @@ classes de hauteur, enveloppe et mesures temporelles). Reprise détaillée indé
 profils, priorité aux titres jamais analysés. Source audio dédiée sans comptage d'écoute ; accès
 Subsonic download ou fichier autorisé via getSong pour les comptes stream sans téléchargement.
 La page expose la place disponible sur le volume SQLite et suspend les contributions sous la réserve de 4 Gio.
+
+Correctifs de revue 1.56.2 : route v4 commune, réconciliation des titres à la fin de chaque inventaire
+(schéma 41, profils conservés) et mix complété après refus Subsonic.

@@ -118,7 +118,7 @@ Views.acoustic = (() => {
         started = Date.now(); tracks = passages = 0; local.max = limit; local.value = 0; updateRate();
         batch.disabled = true;
         while (!route.stale && audio === current) {
-          const task = await App.api.post(api+"v3/next", {});
+          const task = await nextAcousticTask();
           if (audio !== current) break;
           if (task.status === "storage_full") { note.textContent = t("storage_paused"); break; }
           if (task.status === "complete") { note.textContent = t("complete"); break; }

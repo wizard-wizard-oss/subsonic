@@ -105,3 +105,5 @@ vérifiés ; les quatre fichiers du conteneur correspondent aux sources testées
 Depuis Mix, choisir un titre déjà analysé et pondérer genre, esthétique sonore et construction musicale.
 Le bouton de mix sur un titre privilégie le genre (4) et l’esthétique (5) à partir de la version 1.54. Le mix part dans la file du lecteur, où
 l’enregistrement en playlist reste disponible. Voir [Analyse acoustique](analyse-acoustique.md).
+
+Depuis la correction 1.56.2, le mix continue le classement après les titres inaccessibles au compte.
