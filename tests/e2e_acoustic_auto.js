@@ -23,7 +23,11 @@ w.eval(fs.readFileSync("src/web-pc/static/js/acoustic-session.js","utf8") +
   "\nanalysePassages=async()=>window.markAnalyzed();\n" +
   fs.readFileSync("src/web-pc/static/js/acoustic-auto.js","utf8")+"\nwindow.AutoTest=AcousticAuto;");
 (async()=>{
+  w.App.player={playing:true};
   w.AutoTest.start();
+  await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(work,0,"la contribution générale cède la priorité à la lecture");
+  w.App.player.playing=false;w.App.bus.emit("player",w.App.player);
   await new Promise(resolve=>setTimeout(resolve,30));
   assert.ok(fast&&analyzed);
   w.document.querySelector("button").click();

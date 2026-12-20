@@ -1,6 +1,10 @@
 # Lecteur et file d'attente (site web)
 
 ## Ce que ça fait
+- Pendant le chargement d'un titre, la mise en mémoire tampon ou l'attente du prochain flux d'un fondu (1.65.2),
+  un cercle animé entoure le bouton Lecture et une indication s'affiche sur la barre de progression.
+  Le lecteur retire l'indication lorsque le flux est prêt, sur pause ou en cas d'erreur. Le chargement anticipé
+  d'un fondu affiche l'indication quand le passage au titre suivant est demandé.
 - Barre du bas : précédent/lecture/suivant, position, volume (gardé dans le navigateur), pochette et titre, boutons file
   et paroles. Raccourcis : Espace, N, P, ← →, S (mélanger), R (répétition), M (son), / (recherche), A (barre),
   C (salon), L (paroles), ? (aide), Échap.

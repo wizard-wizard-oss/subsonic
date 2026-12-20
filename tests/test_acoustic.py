@@ -7,6 +7,42 @@ from tests.test_acoustic_details import detail_measures
 
 
 class AcousticTest(unittest.TestCase):
+    def test_public_coverage_counts_distinct_profiles_and_inventory_estimate(self):
+        from unittest.mock import Mock
+        from pimedia.webapp.acoustic.service import AcousticAnalysis
+        from pimedia.webapp.entities import LibraryStatistics
+        db = Database(':memory:', MIGRATIONS)
+        self.addCleanup(db.close)
+        repo = AcousticRepository(db)
+        repo.discover(0, [(s,0,5,'','') for s in ('initial','detailed','pending')])
+        db.execute("INSERT INTO acoustic_legacy VALUES ('initial',X'FF',NULL,1,1)")
+        db.execute("INSERT INTO acoustic_legacy VALUES ('detailed',X'FF',NULL,1,1)")
+        db.execute("UPDATE acoustic_tracks SET vector=X'FF',complete=1,detail_complete=1 WHERE song='detailed'")
+        db.execute("INSERT INTO acoustic_tracks(song,listed) VALUES ('unlisted',0)")
+        db.execute("INSERT INTO acoustic_legacy VALUES ('unlisted',X'FF',NULL,1,1)")
+        statistics = Mock()
+        statistics.get.return_value = LibraryStatistics(1,1,10,0,0,1)
+        service = AcousticAnalysis(repo,Mock(),statistics)
+        self.assertEqual(service.coverage().to_api(),{'total':10,'initial':1,'detailed':1,'leaders':[]})
+
+    def test_home_contributors_credit_only_completed_detailed_analyses_by_account(self):
+        from unittest.mock import Mock
+        from pimedia.webapp.acoustic.service import AcousticAnalysis
+        from pimedia.webapp.storage.users import UserRepository
+        db=Database(':memory:',MIGRATIONS)
+        self.addCleanup(db.close)
+        repo=AcousticRepository(db)
+        users=UserRepository(db)
+        manu=users.save_login('Manu','s','t',('stream',)).id
+        roberto=users.save_login('Roberto','s','t',('stream',)).id
+        repo.discover(0,[(key,0,5,'','') for key in ('one','two','three','unfinished','anonymous')],finished=True)
+        for key,owner in [('one',manu),('two',manu),('three',roberto),('anonymous',None)]:
+            db.execute('UPDATE acoustic_tracks SET vector=?,complete=1,detail_complete=1,owner_id=? WHERE song=?',
+                       (b'\xff',owner,key))
+        db.execute("UPDATE acoustic_tracks SET owner_id=? WHERE song='unfinished'",(roberto,))
+        self.assertEqual(AcousticAnalysis(repo,Mock(),Mock()).coverage().to_api()['leaders'],
+                         [{'name':'Manu','tracks':2},{'name':'Roberto','tracks':1}])
+
     def test_three_workers_and_expired_reservation(self):
         db = Database(':memory:', MIGRATIONS)
         repo = AcousticRepository(db)

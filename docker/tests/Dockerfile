@@ -12,6 +12,8 @@ COPY requirements.txt /tmp/requirements.txt
 COPY tests/requirements.txt /tmp/tests/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/tests/requirements.txt \
     && useradd --create-home --uid 1000 pimedia
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=jsdom /usr/local/bin/node /usr/local/bin/node
 COPY --from=jsdom /opt/jsdom/node_modules /opt/jsdom/node_modules
 WORKDIR /app

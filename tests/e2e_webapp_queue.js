@@ -183,6 +183,12 @@ async function componentChecks() {
   check("reprise explicite à la position sauvée", restored.eval("App.player.playing && App.player.position === 47.125"));
   restored.eval("App.player.previous()");
   check("précédent remet la position à zéro", restored.eval("App.player.position === 0"));
+  w.eval('App.player.playList(songs.slice(0,2),0,false,[{source:"s1",target:"s2",start:196,seconds:4,offset:10}])');
+  const mixed=component(memory(w));
+  mixed.eval("App.api.get=async()=>{throw new Error('offline');}");
+  await mixed.eval("App.memory.start()");
+  check("file de mix restaurée : le plan local de fondu est conservé sans lire",
+        mixed.eval("App.player.mixTransitions.length===1 && App.player.mixTransitions[0].offset===10 && !App.player.audio.src"));
 
   const externals = [
     {id: "yt-a", title: "Vidéo", ext: "youtube", youtubeId: "a"},

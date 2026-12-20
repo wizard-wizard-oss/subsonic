@@ -33,6 +33,7 @@ from .controllers.covers import CoverController
 from .controllers.tags import TagController
 from .acoustic.service import AcousticAnalysis
 from .acoustic.source import AcousticSource
+from .acoustic.cues import CueAnalyzer
 from .acoustic.capacity import StorageMonitor
 from .controllers.acoustic import AcousticController
 from .storage.acoustic import AcousticRepository
@@ -292,9 +293,10 @@ class WebApplication:
         imports = ImportController(self.imports)
         album_votes = AlbumVotesController(self.album_votes)
         acoustic_repo = AcousticRepository(self.db)
-        acoustic = AcousticAnalysis(acoustic_repo, self.library, self.library_statistics, self.users,
-                                    StorageMonitor(os.path.join(self.data_dir, "webapp.db")))
         acoustic_source = AcousticSource(acoustic_repo, self.library, self.subsonic, self.config.music_dir)
+        acoustic = AcousticAnalysis(acoustic_repo, self.library, self.library_statistics, self.users,
+                                    StorageMonitor(os.path.join(self.data_dir, "webapp.db")),
+                                    CueAnalyzer(acoustic_repo,acoustic_source))
         return (AcousticController(acoustic, acoustic_source), PersonalHomeController(self.personal_home, self.listening_history, self.home_album_mix),
                 PlaylistGalleryController(self.playlist_gallery),
                 auth, library, chat, mixes, playlists, listening, listen_later, profile, lyrics, facts, exploration,

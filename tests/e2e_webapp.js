@@ -133,8 +133,15 @@ function makeEventSource(jar) {
   type($("#artist-filter"), "");
   check("barre : dossiers d'artistes, sans Incoming", $$(".letter-head").map(h => h.textContent).join() === "A,B" &&
         $(".artist").getAttribute("href") === "#/artist/fdir-ar1");
+  check("accueil : invitation à contribuer visible et fermable", await until(() => $(".acoustic-invitation")) &&
+    $(".acoustic-invitation").textContent.includes("puissance de calcul"));
+  if ($(".acoustic-invitation")) $(".acoustic-invitation-toggle").click();
+  check("accueil : invitation repliée sans recharger", !!$(".acoustic-invitation") && $(".acoustic-invitation-content").hidden);
+  $(".acoustic-invitation-toggle").click();
+  check("accueil : le message peut être déplié", !$(".acoustic-invitation-content").hidden);
+  $(".acoustic-invitation-toggle").click();
   check("collection : cinq compteurs du serveur en haut de l’accueil", await until(() => $(".library-collection")) &&
-        $("#main").firstElementChild.classList.contains("library-collection") && $$(".collection-metric").length === 5);
+        $(".acoustic-invitation").nextElementSibling.classList.contains("library-collection") && $$(".collection-metric").length === 5);
   const figure = key => $("[data-metric=" + key + "] strong").textContent.replace(/\s/g, "");
   check("collection : nombres français, stockage arrondi sans décimales et heures", figure("artists") === "5440" &&
         figure("albums") === "11843" && figure("songs") === "137315" && figure("storage") === "1479" &&

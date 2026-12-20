@@ -1,5 +1,11 @@
 # Accueil personnel du site · 1.25
 
+Depuis la 1.63, l'encart acoustique explique d'abord comment contribuer en laissant un onglet ouvert
+en arrière-plan. La progression et le classement des cinq comptes ayant terminé le plus d'analyses
+approfondies restent visibles lorsque le détail du message est replié. Le classement provient de la
+même requête `/api/acoustic/coverage` ; les comptes sont crédités de leur travail déjà attribué,
+sans compter une analyse inachevée ni inventer d'attribution pour les signatures anciennes.
+
 Depuis la 1.42, les artistes proches utilisent le [cache commun conservé et complété](artistes-similaires.md) :
 Last.fm importé en priorité, puis Deezer et les genres communs MusicBrainz. La fiche, l’accueil, les mix et
 le radar relisent la même fonction ; les anciens passages ci-dessous décrivant une dépendance obligatoire à Last.fm
@@ -314,3 +320,15 @@ les comptes (`GET /api/albums/recent`), sans exposer leur identité. L'accueil p
 L'analyse acoustique n'a jamais enregistré de ligne dans `listening_history`. Les écoutes comptées par les
 applications externes et les écoutes antérieures à l'historique local ne sont pas importées.
 
+Version 1.58 : encart de contribution acoustique sur les accueils ordinateur et mobile, fermable et
+mémorisé localement pour le compte. Le mode de contribution est indépendant de la fermeture du message.
+En 1.59.2, le titre de l'encart reste visible avec une commande Déplier ou Replier ; la préférence
+est mémorisée comme auparavant et réversible sur place.
+En 1.59.3, l'encart est déplié à chaque nouvelle visite de l'accueil ; son repli reste possible sur place.
+En 1.60, l'encart présente les trois premiers profils expérimentaux, les accès depuis les titres, le lecteur
+et Mix, le choix du titre de référence et l'état encore incomplet de l'analyse.
+Il affiche les titres repérés ayant seulement une signature utilisable, les analyses détaillées et leur
+couverture de la collection. `GET /api/acoustic/coverage` est accessible aux comptes ayant le droit
+d'écoute. Les compteurs sont mis en cache et actualisés par sondage à intervalles croissants, avec reprise manuelle.
+En 1.61, l'introduction d'origine et l'explication de la contribution précèdent les premiers profils de mix,
+présentés dans un paragraphe distinct.

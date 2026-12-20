@@ -1,4 +1,5 @@
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
+from .details import PassageDetails
 
 
 @dataclass
@@ -30,6 +31,7 @@ class AcousticProfile:
     vector: bytes
     genre: str
     construction: str | None
+    artist: str = ""
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,23 @@ class ContributionTotals:
     tracks: int
     passages: int
     unidentified: int
+
+
+@dataclass(frozen=True)
+class ContributionLeader:
+    name: str
+    tracks: int
+
+
+@dataclass(frozen=True)
+class Coverage:
+    total: int
+    initial: int
+    detailed: int
+    leaders: list[ContributionLeader]
+
+    def to_api(self):
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -99,11 +118,16 @@ class Progress:
 class Assignment:
     status: str
     job: Job | None = None
+    previewPassages: int | None = None
 
     def to_api(self):
-        from .sampling import FAST_BYTES, FAST_DURATION, interval_for, SECONDS
-        return {"status": self.status, "job": self.job.to_api() if self.job else None,
-                "interval": interval_for(self.job.duration if self.job else 0), "seconds": SECONDS, "fastBytes": FAST_BYTES, "fastDuration": FAST_DURATION}
+        from .sampling import FAST_BYTES, FAST_DURATION, MODEL_SAMPLE_RATE, interval_for, SECONDS
+        value={"status": self.status, "job": self.job.to_api() if self.job else None,
+               "interval": interval_for(self.job.duration if self.job else 0), "seconds": SECONDS, "fastBytes": FAST_BYTES, "fastDuration": FAST_DURATION}
+        if self.previewPassages is not None:
+            value["previewPassages"]=self.previewPassages
+            value["previewSampleRate"]=MODEL_SAMPLE_RATE
+        return value
 
 
 @dataclass
@@ -151,9 +175,116 @@ class Pairs:
 class MixConfiguration:
     weights: dict
     maximum: int
+    presets: list[str]
 
     def to_api(self):
         return asdict(self)
+
+
+@dataclass(frozen=True)
+class MixTrack:
+    song: str
+    vector: bytes
+    genre: str
+    artist: str
+    duration: int
+    construction: str | None
+    has_passages: bool = False
+    detail_complete: bool = False
+
+
+@dataclass(frozen=True)
+class MixPassage:
+    song: str
+    detail: PassageDetails
+
+
+@dataclass(frozen=True)
+class MixTransition:
+    source: str
+    target: str
+    seconds: float
+    start: float
+    offset: float = 0.
+    rate: float = 1.
+    aligned: bool = False
+    sourceDuration: float | None = None
+    rateRampSeconds: float = 0.
+    style: str = "crossfade"
+
+
+@dataclass(frozen=True)
+class CueRefinement:
+    transition: MixTransition | None = None
+
+    def to_api(self):
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class CueClip:
+    song: str
+    duration: float
+    position: float
+    pcm: str
+    signature: list[int]
+    cuePosition: float
+
+
+@dataclass(frozen=True)
+class CueGuide:
+    position: int
+    vector: tuple[float, ...]
+    mel: tuple[float, ...]
+    energy: float
+    periodicity: float
+
+
+@dataclass(frozen=True)
+class CuePolicy:
+    sampleRate: int
+    envelopeRate: int
+    windowSeconds: int
+    minimumBpm: float
+    maximumBpm: float
+    pulseConfidence: float
+    percussiveGate: float
+    attackScale: float
+    maxBpmDelta: float
+    fadeSeconds: float
+    rateRampSeconds: float
+    cueSkipWeight: float
+    minimumSimilarity: float
+    cueGuideImprovement: float
+    softFadeSeconds: float
+
+
+@dataclass(frozen=True)
+class CuePreparation:
+    status: str = "unavailable"
+    source: CueClip | None = None
+    target: CueClip | None = None
+    policy: CuePolicy | None = None
+    reference: CueGuide | None = None
+    entries: tuple[CueGuide, ...] = ()
+
+    def to_api(self):
+        return asdict(self)
+
+
+@dataclass
+class PresetMatches:
+    songs: list
+    partial: bool
+    transitions: list[MixTransition]
+    enrichment: list[str] = field(default_factory=list)
+    reserve: list[str] = field(default_factory=list)
+    insertAt: int | None = None
+
+    def to_api(self):
+        return {"songs": self.songs, "partial": self.partial,
+                "transitions": [asdict(item) for item in self.transitions],
+                "enrichment": self.enrichment, "reserve": self.reserve,"insertAt":self.insertAt}
 
 
 @dataclass

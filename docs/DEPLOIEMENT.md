@@ -1,5 +1,109 @@
 # Déployer le projet
 
+## Priorité des titres les plus écoutés · 1.66
+
+Deux fichiers publiés le 20/12/2026, sans migration. Santé HTTPS et 441 fichiers vérifiés.
+Sauvegarde ciblée `../pimedia-backups/pre-1.66-20261220T173512Z/` et image
+`pimedia-web:pre-1.66-20261220T173512Z`.
+
+## Attente des réponses API · 1.65.3
+
+Sept fichiers ciblés publiés le 20/12/2026. Santé HTTPS, version et 441 fichiers de l'image vérifiés.
+Sauvegarde ciblée `../pimedia-backups/pre-1.65.3-20261220T102921Z/` et image
+`pimedia-web:pre-1.65.3-20261220T102921Z`.
+
+## Indication de chargement du lecteur · 1.65.2
+
+Six fichiers ciblés publiés le 20/12/2026. Santé HTTPS, version et 441 fichiers de l'image vérifiés.
+Sauvegarde ciblée `../pimedia-backups/pre-1.65.2-20261220T102407Z/` et image
+`pimedia-web:pre-1.65.2-20261220T102407Z`.
+
+## Priorité à la lecture et aux fondus · 1.65.1
+
+Le 20/12/2026, 14 fichiers ciblés ont été publiés. Aucun changement de schéma ni de dépendance.
+Santé HTTPS, version et 441 fichiers de l'image vérifiés. Sauvegarde ciblée des sources précédentes
+`../pimedia-backups/pre-1.65.1-20261220T100857Z/` et image `pimedia-web:pre-1.65.1-20261220T100857Z`.
+
+## Analyses prioritaires et mix évolutifs · 1.65
+
+Le 20/12/2026, 18 fichiers ciblés et le nouveau script de prolongation du mix ont été publiés.
+FFmpeg reste la seule dépendance d'extraction des clips ; le navigateur réutilise le modèle existant.
+Aucune migration. Santé HTTPS et 441 fichiers vérifiés. Sauvegarde ciblée de la version précédente
+`../pimedia-backups/pre-1.65-20261220T092144Z/` et image `pimedia-web:pre-1.65-20261220T092144Z`.
+
+## Préparation client des fondus · 1.64
+
+Le 20/12/2026, 12 fichiers ciblés ont été publiés. Le navigateur calcule la pulsation et les points
+d'entrée, FFmpeg fournit les extraits PCM locaux autorisés. Aucune nouvelle dépendance ni migration.
+Santé HTTPS, version et 440 fichiers de l'image vérifiés. Sauvegarde ciblée de la version précédente
+`../pimedia-backups/pre-1.64-20261220T090026Z/` et image `pimedia-web:pre-1.64-20261220T090026Z`.
+
+## Dépendance des transitions locales · 1.62
+
+L'image Web et l'image de tests incluent FFmpeg pour le décodage de deux courts extraits
+de transition via les fichiers musicaux locaux autorisés. La construction habituelle
+du conteneur installe cette dépendance. Le schéma SQLite et la configuration de la bibliothèque
+restent identiques ; les tests du décodeur utilisent un WAV synthétique.
+Publié le 20/12/2026 avec 22 fichiers ciblés et une reconstruction du seul conteneur Web.
+Sauvegarde de la 1.61 : `../pimedia-backups/pre-1.62-20261220T081725Z/` (485 Mio, schéma 40,
+`quick_check` OK, aucune clé étrangère orpheline) ; image `pimedia-web:pre-1.62-20261220T081725Z`.
+La 1.62 répond en HTTPS, les 436 fichiers de l'image sont identiques à la livraison,
+FFmpeg 5.1.9 est présent et le schéma SQLite 40 est intact.
+
+## Commande de publication habituelle du Sub
+
+Depuis la racine d'un instantané de livraison validé, charger la clé de déploiement dans l'agent SSH,
+puis lancer le script du dépôt.
+
+```bash
+ssh-add ~/.ssh/pimedia_ed25519
+bash deploy/pc/push.sh subsonic@music.foos.fr pimedia
+```
+
+Le script synchronise l'instantané complet, reconstruit le site web et redémarre le conteneur.
+Pour une livraison isolée quand le dépôt comporte d'autres travaux, préparer un dossier de livraison
+`release` contenant uniquement les fichiers validés et une liste de chemins relatifs `release-files.txt`.
+Après la sauvegarde cohérente de la production et de son image précédente, utiliser la commande
+de transfert ciblée suivante depuis le Mac.
+
+```bash
+rsync -az --files-from="$release/release-files.txt" \
+  -e 'ssh -i ~/.ssh/pimedia_ed25519 -o BatchMode=yes' \
+  "$release/" subsonic@music.foos.fr:pimedia/
+ssh -i ~/.ssh/pimedia_ed25519 -o BatchMode=yes subsonic@music.foos.fr \
+  'cd pimedia && docker compose up -d --build web && docker compose ps web'
+```
+
+Contrôles publics de la publication.
+
+```bash
+curl -fsS https://music2.foos.fr/health
+curl -fsS https://music2.foos.fr/api/versions
+```
+
+## Profils acoustiques expérimentaux · 1.60 (20/12/2026)
+
+Publication isolée de 18 fichiers applicatifs sur la 1.59.4, image `9e83a302bd31`.
+Les 432 fichiers du conteneur correspondent à l'instantané, HTTPS et version 1.60 confirmés,
+service sain. Nouveau script de fondu conforme et route de couverture protégée par session.
+Schéma 40 conservé, 23 293 titres avec signatures utilisables dont 3 918 détaillés au contrôle.
+Sauvegarde SQLite cohérente de 478 Mio et contrôle des clés étrangères sans violation :
+`../pimedia-backups/pre-1.60-20261220T065523Z/`, image précédente
+`pimedia-web:pre-1.60-20261220t065523z`.
+
+La suite Python initiale a exécuté 1 427 tests ; son seul contrôle en erreur concernait la migration 35
+devenue une fonction Python dans le dépôt. Le test de commentaire SQL a été adapté à ce format.
+La suite des parcours jsdom a révélé une initialisation du lecteur corrigée ensuite ; ce parcours
+et les autres parcours affectés sont verts sur le candidat publié, dont 31 tests Python ciblés et
+les parcours de l'accueil, du lecteur, du mix, des votes et du site complet.
+Les premières écoutes et le calage effectif des transitions restent à évaluer avec la collection réelle.
+
+Version 1.61 publiée le même jour : trois fichiers de présentation et d'historique ajustés pour rétablir
+l'introduction d'origine et expliquer les premiers profils dans un paragraphe distinct. Cinq tests
+des versions, YAML, syntaxe JavaScript et version publique vérifiés ; conteneur sain sur
+`b3673f32d12a`. Sources de présentation précédentes conservées dans
+`../pimedia-backups/pre-1.61-20261220T072053Z/`, image `pimedia-web:pre-1.61-20261220t072053z`.
+
 ## Mix acoustiques et contribution automatique · 1.53.1 (19/12/2026)
 
 Publication web vérifiée par HTTPS, conteneur sain et schéma 38. La migration a archivé 19 335

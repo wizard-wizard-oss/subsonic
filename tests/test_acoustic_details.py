@@ -7,6 +7,7 @@ from pimedia.storage.database import Database
 from pimedia.webapp.schema import MIGRATIONS
 from pimedia.webapp.storage.acoustic import AcousticRepository
 from pimedia.webapp.acoustic.service import AcousticAnalysis
+from pimedia.webapp.acoustic.entities import Checkpoint
 
 
 def detail_measures(value=.25, seconds=5):
@@ -20,6 +21,29 @@ def detailed_fields(job, index=0, value=.25):
 
 
 class DetailedAcousticTest(unittest.TestCase):
+    def test_selected_reference_gets_priority_and_can_resume_after_three_passages(self):
+        db=Database(':memory:',MIGRATIONS)
+        self.addCleanup(db.close)
+        repo=AcousticRepository(db)
+        library=Mock()
+        library.song.return_value={'id':'marsch','duration':446}
+        service=AcousticAnalysis(repo,library,Mock())
+        repo.discover(0,[('other',100,60,'',''),('marsch',0,446,'spitzer','electronic')],finished=True)
+        db.execute("INSERT INTO acoustic_legacy VALUES ('marsch',?,NULL,1,1)",(bytes([18]*200),))
+        task=service.next(None,'marsch').to_api()
+        self.assertEqual(task['job']['song'],'marsch')
+        self.assertEqual(task['previewPassages'],3)
+        self.assertEqual(service.next(None,'marsch').status,'waiting')
+        job=task['job']
+        for index in range(3):
+            fields=dict(song=job['song'],token=job['token'],duration=446,index=index,**detail_measures())
+            if index==2: fields['release']=True
+            result=service.passage(fields)
+        self.assertEqual(result.status,'paused')
+        self.assertEqual(db.one("SELECT detail_passage,detail_complete,token FROM acoustic_tracks WHERE song='marsch'")[:],(3,0,None))
+        self.assertEqual(repo.mix_track('marsch').has_passages,1)
+        self.assertEqual(service.next(None,'marsch').job.passage,3)
+
     def test_passages_are_individual_and_resumable(self):
         db = Database(":memory:", MIGRATIONS)
         self.addCleanup(db.close)
@@ -82,6 +106,23 @@ class DetailedAcousticTest(unittest.TestCase):
 
 
 class SilentSourceTest(unittest.TestCase):
+    def test_preview_reads_only_the_reserved_five_second_passage(self):
+        from unittest.mock import patch
+        from pimedia.webapp.acoustic.source import AcousticSource
+        from pimedia.webapp.errors import Forbidden
+        repo=Mock()
+        repo.leased.return_value=True
+        repo.checkpoint.return_value=Checkpoint(446,None,None)
+        user=Mock()
+        user.can.return_value=True
+        source=AcousticSource(repo,Mock(),Mock(),'')
+        source.local_path=Mock(return_value='marsch.mp3')
+        with patch('pimedia.webapp.acoustic.source.decode_pcm',return_value=b'\x00\x10'*80000) as decode:
+            self.assertEqual(len(source.sample(user,'marsch','token',1)),160000)
+            decode.assert_called_once_with('marsch.mp3',15,5,16000)
+            repo.checkpoint.return_value=None
+            with self.assertRaises(Forbidden):source.sample(user,'marsch','token',2)
+
     def test_reserved_audio_uses_download_or_authorized_local_path(self):
         from pathlib import Path
         from pimedia.webapp.acoustic.source import AcousticSource

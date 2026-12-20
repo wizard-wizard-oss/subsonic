@@ -17,6 +17,7 @@ let releaseRadar;
 w.get = async (url,params) => {
   calls.push({url,params});
   if (url === "/api/home") return {newest:[album("new","Newest")],mostPlayed:[],topRated:[],discussed:[]};
+  if (url === "/api/acoustic/coverage") return {total:100,initial:20,detailed:10,leaders:[{name:"Manu",tracks:6},{name:"Roberto",tracks:4}]};
   if (url === "/api/home/personal") return {recent:[album("old","Recent")],nextBefore:null};
   if (url === "/api/home/selections" && w.deferSelections) return new Promise(resolve => {w.resolveSelections=resolve;});
   if (url === "/api/home/selections" && w.selectionSeed) return {selections:[
@@ -57,6 +58,8 @@ try {
     Views.listen={link:(artist,title)=>"#/listen/"+encodeURIComponent(artist)+"/"+encodeURIComponent(title)};
     App.user={id:1,roles:["stream"]}; App.preferences={}; App.texts={
       "home.resume":"Reprendre l’écoute","home.continue":"Reprendre à {position}","home.personal_recent":"Écoutés récemment",
+      "home.acoustic_coverage":"{initial} signatures — {detailed} détaillées — {percent} % sur {total}",
+      "home.acoustic_leaders":"Top des contributeurs","home.acoustic_leader":"{name} · {tracks}",
       "home.because":"Parce que vous avez écouté {artist}","home.selection_history":"Parce que vous avez écouté {album} — {artist}","home.style_selection":"Du {style} pour vous","home.family_hiphop":"hip-hop","home.family_metal":"metal","home.recommendations":"Recommandations reçues",
       "weekly.title":"Sorties de la semaine","home.newest":"Derniers albums ajoutés","home.see_all":"Tout voir",
       "votes.home.title":"{title}","votes.home.vote":"Voter","votes.home.add":"Ajouter {title} à mon top",
@@ -80,6 +83,30 @@ try {
 (async () => {
   run('window.route={};DesktopHome.render(document.querySelector("main"),window.route)');
   await settle();
+  const invitation=d.querySelector(".acoustic-invitation");
+  assert.ok(invitation, "invitation au calcul sur l’accueil");
+  assert.equal(d.querySelector(".desktop-home").firstElementChild,invitation);
+  assert.ok(invitation.querySelector(".acoustic-invitation-preview svg"), "icône du mix montrée dans le message");
+  assert.ok(invitation.querySelectorAll(".acoustic-invitation-content > p").length >= 5,"message aéré en paragraphes");
+  assert.equal(invitation.querySelector(".acoustic-invitation-preview svg path").getAttribute("d"),run("ICONS.music"));
+  assert.match(invitation.querySelector(".acoustic-coverage").textContent,/20 signatures — 10 détaillées — 30 % sur 100/);
+  assert.equal(invitation.querySelector(".acoustic-coverage").closest(".acoustic-invitation-content"),null,
+    "l'avancement reste visible lorsque le message est replié");
+  assert.ok(invitation.querySelector(".acoustic-leaders").textContent.includes("Manu"));
+  assert.ok(invitation.querySelector(".acoustic-leaders").textContent.includes("6"));
+  assert.ok(invitation.querySelector(".acoustic-invitation-lead strong"),"consigne simple mise en gras");
+  const toggleInvitation=invitation.querySelector(".acoustic-invitation-toggle");
+  toggleInvitation.click();
+  assert.equal(d.querySelector(".acoustic-invitation"),invitation,"le titre reste visible");
+  assert.equal(invitation.querySelector(".acoustic-invitation-content").hidden,true);
+  assert.equal(toggleInvitation.getAttribute("aria-expanded"),"false");
+  assert.equal(run('Views.acousticInvitation().querySelector(".acoustic-invitation-content").hidden'),false,"déplié à chaque nouvelle visite");
+  toggleInvitation.click();
+  assert.equal(invitation.querySelector(".acoustic-invitation-content").hidden,false);
+  assert.equal(toggleInvitation.getAttribute("aria-expanded"),"true");
+  toggleInvitation.click();
+  assert.equal(run('App.user={id:2,roles:["stream"]};Views.acousticInvitation().querySelector(".acoustic-invitation-content").hidden'),false,"autre compte non replié");
+  run('App.user={id:1,roles:["stream"]}');
   assert.ok(d.querySelector(".desktop-home"));
   assert.equal(d.querySelector(".home-rail-all"),null);
   assert.equal(d.querySelector('.home-newest h2 a').getAttribute("href"),"#/albums/newest");
@@ -255,7 +282,7 @@ try {
   await renderHome(votesOf({kind:"vote",daysLeft:2,voters:5,candidates:[votesCard(11,"Zed <b>x</b>"),votesCard(12,"Alpha"),votesCard(13,"Mid")]}));
   const row=d.querySelector(".home-votes");
   assert.ok(row.classList.contains("home-rail"),"la rangée réutilise AlbumRail");
-  assert.equal(d.querySelector(".desktop-home").children[1],row,"juste sous la reprise, avant les recommandations");
+  assert.equal(d.querySelector(".personal-resume").nextElementSibling,row,"juste sous la reprise, avant les recommandations");
   assert.equal(votesCalls(),1);
   assert.ok(row.textContent.includes("Top 2026") && row.textContent.includes("2 jours restants") && row.textContent.includes("5 votants"));
   const names=[...row.querySelectorAll(".votes-home-title")].map(n=>n.textContent);

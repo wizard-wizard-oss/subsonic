@@ -1,7 +1,7 @@
 "use strict";
 // L'enveloppe des niveaux à 20 ms permet d'estimer la périodicité rythmique.
-function temporalFeatures(samples) {
-  const block = Math.round(sampleRate * .02);
+function rmsLevels(samples, rate, envelopeRate) {
+  const block = Math.max(1,Math.round(rate/envelopeRate));
   const levels = [];
   let power = 0;
   for (let i=0; i<samples.length; i+=block) {
@@ -11,6 +11,10 @@ function temporalFeatures(samples) {
     power += energy;
     levels.push(Math.sqrt(energy/(end-i)));
   }
+  return {levels,power};
+}
+function temporalFeatures(samples) {
+  const {levels,power}=rmsLevels(samples,sampleRate,50);
   const energy = Math.max(0, Math.min(1, (10*Math.log10(power/samples.length+1e-12)+60)/60));
   const avg = levels.reduce((a,b)=>a+b,0)/levels.length;
   const centered = levels.map(x=>x-avg);

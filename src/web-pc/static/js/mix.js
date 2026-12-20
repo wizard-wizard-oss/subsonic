@@ -18,12 +18,13 @@ Views.mix = (() => {
   }
 
   async function play(request) {
-    App.toast(t("mix.building"));
+    const loading = App.loadingToast(t("mix.building"));
     try {
       const songs = (await request()).songs;
       App.player.playList(songs, 0);
       App.toast(App.plural("album.tracks", songs.length));
     } catch (error) { App.toast(App.errorText(error), "error"); }
+    finally { loading.close(); }
   }
 
   return {
@@ -187,9 +188,10 @@ Views.mix = (() => {
       const route = this.route;
       this.building = true;
       this.setBusy(true);
-      App.toast(t("mix.building"));
+      const loading = App.loadingToast(t("mix.building"));
       try {
         const result = await App.api.post("/api/mix/build", this.options);
+        loading.close();
         if (route.stale) return;
         if (!save) {
           App.player.playList(result.songs, 0);
@@ -205,6 +207,7 @@ Views.mix = (() => {
       } catch (error) {
         if (!route.stale) App.toast(App.errorText(error), "error");
       } finally {
+        loading.close();
         if (!route.stale) {
           this.building = false;
           this.setBusy(false);

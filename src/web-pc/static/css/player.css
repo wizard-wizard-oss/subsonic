@@ -6,12 +6,26 @@
 .player-now { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .player-text { min-width: 0; }
 .player-title { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.player-acoustic-mix { display: block; padding: 0; font-size: 12px; color: var(--accent-strong); white-space: nowrap; }
+.player-acoustic-mix[hidden] { display: none; }
+.player-mix-actions { display: flex; align-items: center; gap: 5px; }
+.player-mix-options { padding: 0; color: var(--accent-strong); }
+.player-mix-options[hidden] { display: none; }
 .player-artist { color: var(--text-soft); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player-controls { display: grid; gap: 4px; justify-items: center; }
 .player-buttons { display: flex; align-items: center; gap: 10px; }
 .round { width: 34px; height: 34px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: none; border-color: transparent; }
-.round.play { width: 40px; height: 40px; background: var(--button-bg); color: var(--button-text); border-color: var(--button-line); font-size: 15px; }
-.player-progress { display: flex; align-items: center; gap: 10px; width: 100%; }
+.round.play { width: 40px; height: 40px; background: var(--button-bg); color: var(--button-text); border-color: var(--button-line); font-size: 15px; position: relative; }
+.round.play[aria-busy="true"]::after { content: ""; position: absolute; inset: -2px; border: 2px solid transparent;
+  border-top-color: var(--accent-strong); border-right-color: var(--accent-strong); border-radius: 50%; pointer-events: none;
+  animation: player-loading-spin .8s linear infinite; }
+@keyframes player-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .round.play[aria-busy="true"]::after { animation: none; } }
+.player-progress { display: flex; align-items: center; gap: 10px; width: 100%; position: relative; }
+.player-loading-status { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100% - 92px);
+  padding: 0 6px; background: var(--bg-raised); color: var(--accent-strong); font-size: 11px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.player-loading-status:empty { padding: 0; }
 .time { font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; min-width: 36px; text-align: center; }
 .progress { flex: 1; height: 6px; background: var(--line); border-radius: 3px; cursor: pointer; position: relative; }
 .progress-fill { height: 100%; width: 0; background: var(--accent); border-radius: 3px; }

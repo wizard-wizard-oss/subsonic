@@ -3,6 +3,7 @@ import math
 import struct
 
 DIMENSIONS = 200
+MODEL_SAMPLE_RATE = 16000
 INTERVALS = ((180, 30), (360, 20), (600, 15), (float("inf"), 10))
 INTERVAL = INTERVALS[0][1]
 

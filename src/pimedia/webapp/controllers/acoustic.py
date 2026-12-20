@@ -1,4 +1,4 @@
-from ...server.transport import FileReply, StreamReply
+from ...server.transport import FileReply, Reply, StreamReply
 from .base import get, ok, post
 from ..acoustic.details import PASSAGE_BODY_LIMIT
 
@@ -9,6 +9,9 @@ class AcousticController:
         self.source = source
 
     def audio(self, request, user):
+        if request.param("sample")!="":
+            pcm=self.source.sample(user,request.param("id"),request.param("token"),int(request.param("sample")))
+            return Reply(body=pcm,ctype="application/octet-stream",headers={"Cache-Control":"no-store"})
         request.set_timeout(3600)
         range_header = request.header("Range")
         source = self.source.open(user, request.param("id"), request.param("token"), range_header)
@@ -19,11 +22,14 @@ class AcousticController:
     def progress(self, request, user):
         return ok(self.service.progress().to_api())
 
+    def coverage(self, request, user):
+        return ok(self.service.coverage().to_api())
+
     def contributors(self, request, user):
         return ok(self.service.contributors(int(request.param("page") or 0)).to_api())
 
     def next(self, request, user, body):
-        return ok(self.service.next(user).to_api())
+        return ok(self.service.next(user,body.get("song")).to_api())
 
     def passage(self, request, user, body):
         return ok(self.service.passage(body,user).to_api())
@@ -33,6 +39,9 @@ class AcousticController:
 
     def mix(self, request, user, body):
         return ok(self.service.mix(user,body).to_api())
+
+    def transition(self,request,user,body):
+        return ok(self.service.refine_transition(user,body).to_api())
 
     def matches(self, request, user):
         return ok(self.service.matches(user, request.param("song"), request.param("includeArtist") == "1",
@@ -50,6 +59,7 @@ class AcousticController:
     def routes(self):
         return [get("/api/acoustic/audio", self.audio, right="stream"),
                 get("/api/acoustic/progress", self.progress, right="admin"),
+                get("/api/acoustic/coverage", self.coverage, right="stream"),
                 get("/api/acoustic/contributors", self.contributors, right="admin"),
                 get("/api/acoustic/matches", self.matches, right="admin"),
                 get("/api/acoustic/pairs", self.pairs, right="admin"),
@@ -58,4 +68,5 @@ class AcousticController:
                 post("/api/acoustic/v4/passage", self.passage, right="stream", body_limit=PASSAGE_BODY_LIMIT),
                 get("/api/acoustic/mix/options", self.mix_configuration, right="stream"),
                 post("/api/acoustic/mix", self.mix, right="stream"),
+                post("/api/acoustic/transition", self.transition, right="stream"),
                 post("/api/acoustic/restart", self.restart, right="admin")]

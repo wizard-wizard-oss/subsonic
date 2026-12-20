@@ -1,5 +1,8 @@
 # Playlists, communautaires, glisser-déposer (site web)
 
+En 1.65.3, l'ouverture d'une playlist affiche un indicateur animé de chargement des titres
+jusqu'à la réponse de l'API, puis les titres ou le message d'erreur correspondant.
+
 Depuis la 1.7.10, la découverte et le Top d’un label réutilisent ces mêmes playlists mixtes : pistes Subsonic
 prioritaires, versions YouTube choisies explicitement, ordre conservé et titres ignorés exclus.
 Voir [`decouverte-labels.md`](decouverte-labels.md). Aucun format de stockage ni droit supplémentaire.

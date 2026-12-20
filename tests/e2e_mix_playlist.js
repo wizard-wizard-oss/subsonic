@@ -51,10 +51,12 @@ async function until(test) {
   await until(() => document.querySelector(".mix-seed-chosen"));
   document.querySelector(".mix-save").click();
   assert.ok(document.querySelector(".mix-save").disabled);
+  assert.ok(document.querySelector(".toast.loading-indicator"), "loader pendant le calcul côté serveur");
   assert.equal(run("requests[0].body.depth"), 4);
   assert.equal(run("requests[0].body.seedArtistId"), "ar1");
   run("releaseBuild()");
   await until(() => document.querySelector(".dialog-input"));
+  assert.equal(document.querySelector(".toast.loading-indicator"), null, "loader retiré avant le choix du nom");
   document.querySelector(".dialog-input").value = "Mon mix";
   document.querySelector(".dialog-ask button.primary").click();
   await until(() => !document.querySelector(".mix-save").disabled);
@@ -73,5 +75,13 @@ async function until(test) {
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(document.querySelector(".dialog-input"), null);
   assert.equal(run("requests.length"), 3);
+  assert.equal(document.querySelector(".toast.loading-indicator"), null, "loader retiré quand la requête de l'ancienne page se termine");
+  run(`var rejectPlaylist; App.api.get = () => new Promise((resolve,reject) => { rejectPlaylist = reject; });
+    var pendingPlaylist = Views.playlist.render(document.querySelector("main"), {id:"pl1"});`);
+  assert.equal(document.querySelector("main .loading-indicator")?.textContent, "playlist.loading_tracks");
+  run('rejectPlaylist(new Error("network"))');
+  await run('pendingPlaylist');
+  assert.equal(document.querySelector("main .loading-indicator"), null);
+  assert.ok(document.querySelector(".page-error"));
   console.log("OK mix à quatre niveaux : enregistrement, liste actualisée, ouverture et navigation concurrente");
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(() => dom.window.close());

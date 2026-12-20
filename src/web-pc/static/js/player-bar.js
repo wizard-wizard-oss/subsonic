@@ -9,7 +9,14 @@ class PlayerBar {
     this.cover = App.cover("", 48);
     this.title = el("a.player-title", {href: "#/"});
     this.artist = el("div.player-artist");
+    this.acousticMix = el("button.link-button.player-acoustic-mix", {type:"button", hidden:true,
+      text:App.t("acoustic.same_mood"), title:App.t("acoustic.mix_from_song"),
+      onclick:()=>AcousticMix.quick(player.current,this.acousticMix)});
+    this.mixOptions = el("button.link-button.player-mix-options",{type:"button",hidden:true,
+      title:App.t("acoustic.preset_title"),"aria-label":App.t("acoustic.preset_title"),
+      onclick:()=>AcousticMix.choose(player.current,this.mixOptions)},App.icon("more",14));
     this.playButton = el("button.round.play", {onclick: () => player.toggle(), title: App.t("player.play")}, App.icon("play", 20));
+    this.loadingStatus = el("span.player-loading-status", {role:"status"});
     this.position = el("span.time", {}, "0:00");
     this.length = el("span.time", {}, "0:00");
     this.bar = el("div.progress-fill");
@@ -25,7 +32,8 @@ class PlayerBar {
     this.details = el("div.player-details");          // album, année, genre, format : visibles au survol
     this.hoverTimer = null;
     App.append(root, [
-      el("div.player-now", {}, this.cover, el("div.player-text", {}, this.title, this.artist), this.heartSlot),
+      el("div.player-now", {}, this.cover, el("div.player-text", {}, this.title, this.artist,
+        el("div.player-mix-actions",{},this.acousticMix,this.mixOptions)), this.heartSlot),
       el("div.player-controls", {},
         el("div.player-buttons", {},
           el("button.round.player-shuffle", {type: "button", onclick: () => player.shuffleUpcoming(),
@@ -34,7 +42,7 @@ class PlayerBar {
           this.playButton,
           el("button.round", {onclick: () => player.next(), title: App.t("player.next")}, App.icon("next", 18)),
           this.repeatButton),
-        el("div.player-progress", {}, this.position, this.progress, this.length)),
+        el("div.player-progress", {}, this.position, this.progress, this.length, this.loadingStatus)),
       el("div.player-extra", {},
         el("button.icon-button.lyrics-toggle", {onclick: () => App.lyrics.toggle(), title: App.t("player.lyrics")}, App.icon("mic", 20)),
         el("button.icon-button.queue-toggle", {onclick: () => App.queuePanel.toggle(), title: App.t("player.queue")},
@@ -109,10 +117,22 @@ class PlayerBar {
     if (song) this.heartSlot.appendChild(SongHeart.button(song, 16)).classList.add("player-favorite");
   }
 
+  refreshLoading() {
+    const status = this.player.loadingStatus || "";
+    if (this.shownLoading === status) return;
+    this.shownLoading = status;
+    this.playButton.setAttribute("aria-busy", String(!!status));
+    this.loadingStatus.textContent = status ? App.t(status) : "";
+    this.playButton.title = status ? App.t(status) + " · " + App.t("player.play") : App.t("player.play");
+  }
+
   refresh() {
     const player = this.player, song = player.current;
+    this.acousticMix.hidden = !song || !!song.ext || !App.can("stream") || typeof AcousticMix === "undefined";
+    this.mixOptions.hidden = this.acousticMix.hidden;
     this.refreshRepeat();
     this.refreshVolume();
+    this.refreshLoading();
     if (this.shownPlaying !== player.playing) {
       this.shownPlaying = player.playing;
       App.setIcon(this.playButton, player.playing ? "pause" : "play", 20);

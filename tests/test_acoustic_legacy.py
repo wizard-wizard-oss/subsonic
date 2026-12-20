@@ -27,7 +27,7 @@ class LegacyProfilesTest(unittest.TestCase):
         mix=service.mix(None,{"song":"old","weights":{"genre":1,"texture":1,"construction":1}})
         self.assertEqual(mix.songs,[{"id":"old"},{"id":"neighbor"}])
         self.assertTrue(mix.partial)
-        self.assertFalse(service.mix(None,{"song":"old"}).partial)
+        self.assertTrue(service.mix(None,{"song":"old"}).partial)
         with self.assertRaises(MixError):
             service.mix(None,{"song":"old","weights":{"genre":0,"texture":0,"construction":5}})
 
@@ -52,7 +52,7 @@ class LegacyProfilesTest(unittest.TestCase):
         progress = service.progress()
         self.assertEqual((progress.analysed, progress.usable, progress.remaining), (3, 3, 3))
 
-    def test_new_titles_are_processed_before_legacy_enrichment(self):
+    def test_popular_titles_are_processed_first_even_with_legacy_signatures(self):
         db = Database(":memory:", MIGRATIONS[35:])
         self.addCleanup(db.close)
         repo = AcousticRepository(db)
@@ -60,8 +60,8 @@ class LegacyProfilesTest(unittest.TestCase):
                           ("new", 0, 900, "", "")], finished=True)
         for key in ("short", "long"):
             db.execute("INSERT INTO acoustic_legacy VALUES (?, ?, NULL, 1, 1)", (key, b"old"))
-        self.assertEqual([row.song for row in repo.upcoming(0, 5)], ["new", "short", "long"])
-        self.assertEqual([repo.claim(1).song for _ in range(3)], ["new", "short", "long"])
+        self.assertEqual([row.song for row in repo.upcoming(0, 5)], ["long", "short", "new"])
+        self.assertEqual([repo.claim(1).song for _ in range(3)], ["long", "short", "new"])
 
     def test_mix_continues_after_inaccessible_candidates(self):
         db = Database(":memory:", MIGRATIONS[35:])
@@ -82,7 +82,7 @@ class LegacyProfilesTest(unittest.TestCase):
             return {"id": key}
         library.song.side_effect = song
         service = AcousticAnalysis(repo, library, Mock())
-        self.assertEqual(service.mix(None, {"song": "seed"}).songs, [{"id": "seed"}, {"id": "public"}])
+        self.assertEqual(service.mix(None, {"song": "seed", "weights": {"genre": 4, "texture": 5, "construction": 0}}).songs, [{"id": "seed"}, {"id": "public"}])
 
     def test_rescan_excludes_missing_titles_without_removing_profiles(self):
         db = Database(":memory:", MIGRATIONS[35:])
@@ -123,3 +123,35 @@ class LegacyProfilesTest(unittest.TestCase):
         for left, right in (("deephouse", "house"), ("drumandbass", "techno"), ("rhythmandblues", "soul")):
             with self.subTest(left=left):
                 self.assertEqual(genre_score(left, right), .5)
+
+    def test_quick_mix_favors_same_movement_and_excludes_reference_artist(self):
+        db = Database(":memory:", MIGRATIONS[35:])
+        self.addCleanup(db.close)
+        repo = AcousticRepository(db)
+        repo.discover(0, [("seed",10,10,"artist a","soul"), ("same-artist",9,10,"artist a","soul"),
+                          ("soul-neighbor",8,10,"artist b","soul"), ("distant",7,10,"artist c","metal")], finished=True)
+        for key, vector in (("seed",b'\xff\x00'),("same-artist",b'\xff\x00'),
+                            ("soul-neighbor",b'\xfa\x10'),("distant",b'\x00\xff')):
+            db.execute("INSERT INTO acoustic_legacy VALUES (?, ?, NULL, 1, 1)",(key,vector))
+        library = Mock()
+        library.song.side_effect=lambda user,key: {"id":key}
+        service = AcousticAnalysis(repo,library,Mock())
+        self.assertEqual(service.mix(None,{"song":"seed"}).songs,
+                         [{"id":"soul-neighbor"}])
+        weighted = service.mix(None,{"song":"seed","weights":{"genre":4,"texture":5,"construction":0}})
+        self.assertEqual(weighted.songs[0],{"id":"seed"})
+        self.assertIn({"id":"same-artist"},weighted.songs)
+
+    def test_quick_mix_prioritizes_signature_over_id3_and_missing_construction(self):
+        db=Database(':memory:',MIGRATIONS[35:])
+        self.addCleanup(db.close)
+        repo=AcousticRepository(db)
+        repo.discover(0,[(key,0,10,key,genre) for key,genre in
+                         [('seed','techno'),('same','techno'),('untagged',''),('rock','rock')]],finished=True)
+        for key,vector in [('seed',[255,0]),('same',[240,120]),('untagged',[255,0]),('rock',[250,10])]:
+            db.execute('UPDATE acoustic_tracks SET vector=?,complete=1 WHERE song=?',(bytes(vector),key))
+        db.execute("UPDATE acoustic_tracks SET construction='[1,0,0,0,1,0,0,0]' WHERE song IN ('seed','same')")
+        library=Mock()
+        library.song.side_effect=lambda user,key:{'id':key}
+        result=AcousticAnalysis(repo,library,Mock()).mix(None,{'song':'seed'})
+        self.assertEqual(result.songs[:2],[{'id':'untagged'},{'id':'rock'}])
