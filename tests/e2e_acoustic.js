@@ -14,7 +14,9 @@ Object.assign(w.App.texts, {
   "acoustic.analysed": "{analysed} titres analysés",
   "acoustic.work": "{remaining} titres à traiter",
   "acoustic.inventory": "{known} titres repérés",
-  "acoustic.storage": "{free} Gio libres sur {total} Gio"
+  "acoustic.storage": "{free} Gio libres sur {total} Gio",
+  "acoustic.server_contributor": "Serveur Subsonic",
+  "acoustic.contributor_rate": "{label} · {tracksRate} titres/min · {passagesRate} passages/min"
 });
 const offsets = [];
 let assigned = false, saved = false;
@@ -27,7 +29,7 @@ w.AcousticAudio = class {
 };
 w.App.api.get = async (path, params) => {
   if (path.endsWith("pairs")) return {pairs:[{similarity:95,differentGenre:true,songs:[{id:"a",title:"A",artist:"Can",genre:"Rock"},{id:"b",title:"B",artist:"Fela",genre:"Afrobeat"}]}]};
-  if (path.endsWith("contributors")) return {count:2,tracksRate:7,passagesRate:70,devices:[{id:"a".repeat(32),tracksRate:4,passagesRate:40},{id:"b".repeat(32),tracksRate:3,passagesRate:30}],unidentified:0};
+  if (path.endsWith("contributors")) return {count:2,tracksRate:7,passagesRate:70,devices:[{id:"a".repeat(32),tracksRate:4,passagesRate:40},{id:"b".repeat(32),tracksRate:3,passagesRate:30,server:true}],unidentified:0};
   if (path.endsWith("progress")) return {done:4,detailed:saved ? 3 : 2,total:7,known:6,failed:1,analysed:5,usable:4,remaining:saved ? 2 : 3,scanning:true,storage:{freeBytes:14*1024**3,totalBytes:36*1024**3,databaseBytes:1024**3,minimumFreeBytes:4*1024**3,paused:false}};
   const id = params?.song ? "neighbor" : "seed";
   return {songs:[{id, title:id, artist:"Artiste"}]};
@@ -50,6 +52,7 @@ async function exercise() {
   assert.match(w.document.querySelector("main").textContent, /6 titres repérés/);
   assert.match(w.document.querySelector(".acoustic-storage").textContent, /14 Gio libres sur 36 Gio/);
   assert.equal(w.document.querySelectorAll(".acoustic-contributors li").length, 2);
+  assert.match(w.document.querySelector(".acoustic-contributors").textContent,/Serveur Subsonic · 3 titres\/min · 30 passages\/min/);
   assert.equal(w.document.querySelectorAll(".acoustic-examples audio").length, 2);
   const batch = w.document.querySelector("input[type=number]");
   assert.equal(batch.value, "30");

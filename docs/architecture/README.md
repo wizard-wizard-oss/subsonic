@@ -185,3 +185,11 @@ Elle utilise `PublicMetadata`, le transport commun et un cache d'une semaine pou
 injecte son dépôt de cache existant et partage cette instance avec les imports. Le Pi garde le constructeur
 compatible avec un cache mémoire par défaut. La sélection et les replis vivent dans `webapp/album_votes/playback.py`.
 Aucun déplacement entre éditions ni migration ; seul le site web est livré pour cette fonctionnalité.
+
+### Contribution acoustique serveur (1.67)
+
+Le service facultatif `acoustic-contributor` appartient à l'édition web. Il embarque uniquement
+le worker acoustique et ses poids existants ainsi qu'un adaptateur Node (`web-pc/acoustic-contributor/`).
+Il utilise les trois routes de contribution V4 de PiMedia avec une clé de service limitée à ces routes,
+associée à un compte existant, et la source PCM réservée ; le site conserve l'inventaire,
+les règles de prélèvement, la validation et la persistance. Aucun accès à la base Subsonic.

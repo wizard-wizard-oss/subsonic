@@ -122,7 +122,8 @@ function acousticContributors(t) {
     unknown.textContent=data.unidentified ? t("contributors_unknown",{count:data.unidentified}) : "";
     App.clear(list);
     for (const device of data.devices) {
-      const label=device.id===acousticDeviceId() ? t("this_browser") : t("browser_id",{id:device.id.slice(0,8)});
+      const label=device.server ? t("server_contributor") :
+        device.id===acousticDeviceId() ? t("this_browser") : t("browser_id",{id:device.id.slice(0,8)});
       list.append(App.el("li",{text:t("contributor_rate",{...device,label})}));
     }
     prev.disabled=page===0; next.disabled=!data.more;

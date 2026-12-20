@@ -292,6 +292,7 @@ class Contributor:
     id: str
     tracksRate: int
     passagesRate: int
+    server: bool = False
 
 
 @dataclass

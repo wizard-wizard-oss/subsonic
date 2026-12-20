@@ -32,6 +32,7 @@ from .controllers.chat import ChatController
 from .controllers.covers import CoverController
 from .controllers.tags import TagController
 from .acoustic.service import AcousticAnalysis
+from .acoustic.worker_access import AcousticWorkerAccess
 from .acoustic.source import AcousticSource
 from .acoustic.cues import CueAnalyzer
 from .acoustic.capacity import StorageMonitor
@@ -167,6 +168,7 @@ class WebApplication:
         self.hub = EventHub()
         self.notifications = Notifications(NotificationRepository(self.db), self.users, self.hub)
         self.accounts = Accounts(self.subsonic, self.users, self.sessions)
+        self.acoustic_worker = AcousticWorkerAccess(self.users, self.config.acoustic_user, self.config.acoustic_key)
         self.preferences = Preferences(PreferenceRepository(self.db))
         self.ratings = Ratings(self.subsonic)
         self.artist_indexes = ArtistIndexes(self.subsonic, ArtistIndexRepository(self.db), self.users, self.hub,
@@ -253,7 +255,7 @@ class WebApplication:
             cache.clear()
 
     def _routes(self):
-        router, guard = Router(), Guard(self.accounts, self.users)
+        router, guard = Router(), Guard(self.accounts, self.users, self.acoustic_worker)
         router.add("GET", "/", self._page)
         router.add("GET", "/health", lambda r: Reply.json({"ok": True}))
         router.add_prefix("GET", "/static/", self._static)
@@ -296,7 +298,7 @@ class WebApplication:
         acoustic_source = AcousticSource(acoustic_repo, self.library, self.subsonic, self.config.music_dir)
         acoustic = AcousticAnalysis(acoustic_repo, self.library, self.library_statistics, self.users,
                                     StorageMonitor(os.path.join(self.data_dir, "webapp.db")),
-                                    CueAnalyzer(acoustic_repo,acoustic_source))
+                                    CueAnalyzer(acoustic_repo,acoustic_source), server_device=self.acoustic_worker.device_id)
         return (AcousticController(acoustic, acoustic_source), PersonalHomeController(self.personal_home, self.listening_history, self.home_album_mix),
                 PlaylistGalleryController(self.playlist_gallery),
                 auth, library, chat, mixes, playlists, listening, listen_later, profile, lyrics, facts, exploration,

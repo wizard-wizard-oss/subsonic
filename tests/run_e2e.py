@@ -50,7 +50,7 @@ def main():
     for script in ("e2e_mobile.js", "e2e_weekly_releases.js", "e2e_weekly_radar.js", "e2e_weekly_filters.js", "e2e_personal_home.js",
                    "e2e_news_cards.js", "e2e_playlist_focus.js", "e2e_mix_playlist.js", "e2e_desktop_home.js", "e2e_desktop_navigation.js", "e2e_desktop_breakpoint.js",
                    "e2e_library_shortcuts.js", "e2e_song_actions.js", "e2e_artist_images.js", "e2e_artist_similarities.js", "e2e_favorites.js", "e2e_playlist_gallery.js",
-                   "e2e_acoustic.js", "e2e_acoustic_mix.js", "e2e_acoustic_auto.js", "e2e_acoustic_worker.js", "e2e_player_controls.js", "e2e_lyrics.js", "e2e_votes_playback.js", "e2e_vote_album_selection.js", "e2e_votes_top.js", "e2e_votes_results.js", "e2e_home_sections.js", "e2e_home_album_source.js"):
+                   "e2e_acoustic.js", "e2e_acoustic_mix.js", "e2e_acoustic_auto.js", "e2e_acoustic_worker.js", "e2e_acoustic_contributor.js", "e2e_player_controls.js", "e2e_lyrics.js", "e2e_votes_playback.js", "e2e_vote_album_selection.js", "e2e_votes_top.js", "e2e_votes_results.js", "e2e_home_sections.js", "e2e_home_album_source.js"):
         result = subprocess.run(["node", os.path.join("tests", script), jsdom], cwd=ROOT, timeout=TIMEOUT)
         if result.returncode:
             failed.append(script)

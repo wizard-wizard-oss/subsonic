@@ -26,6 +26,8 @@ services:
         max-size: "10m"
         max-file: "3"
     environment:
+      PI_MEDIA_WEB_ACOUSTIC_USER: ${ACOUSTIC_USER:-}
+      PI_MEDIA_WEB_ACOUSTIC_KEY: ${ACOUSTIC_KEY:-}
       PI_MEDIA_WEB_SUBSONIC_URL: ${SUBSONIC_URL:-}
       PI_MEDIA_WEB_SUBSONIC_PUBLIC_URL: ${SUBSONIC_PUBLIC_URL:-}   # liens vers Subsonic (Last.fm) ; vide : SUBSONIC_URL
       PI_MEDIA_WEB_SECURE_COOKIE: ${WEB_SECURE_COOKIE:-true}
@@ -46,6 +48,25 @@ services:
     volumes:
       - web-data:/data
       - ${MUSIC_DIR:-./datas/Music}:/music           # musique de Subsonic (chemin du .env) ; en local : datas/Music
+
+  acoustic-contributor:
+    build: {context: ., dockerfile: docker/acoustic-contributor/Dockerfile}
+    image: pimedia-acoustic-contributor
+    profiles: [acoustic]
+    restart: unless-stopped
+    init: true
+    cpus: ${ACOUSTIC_CPU_LIMIT:-0.50}
+    cpu_shares: 128
+    mem_limit: ${ACOUSTIC_MEM_LIMIT:-512m}
+    stop_grace_period: 2m
+    environment:
+      ACOUSTIC_URL: ${ACOUSTIC_URL:-http://web:8200}
+      ACOUSTIC_KEY: ${ACOUSTIC_KEY:-}
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   tests:
     build: {context: ., dockerfile: docker/tests/Dockerfile}

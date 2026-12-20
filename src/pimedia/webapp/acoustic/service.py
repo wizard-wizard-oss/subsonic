@@ -9,7 +9,7 @@ from ...shared.limits import is_request_id
 from ..library.identifiers import item_id
 from ..library.cache import TtlCache
 from ..subsonic import SubsonicError
-from .entities import (Assignment, Contributors, Coverage, CuePreparation, CueRefinement, Job, Matches,
+from .entities import (Assignment, Contributor, Contributors, Coverage, CuePreparation, CueRefinement, Job, Matches,
                        MixConfiguration, Progress, QueueEntry, QueuePage)
 from .pairs import SAMPLE_SIZE, acoustic_pairs
 from .sampling import ACTIVE_SECONDS, RATE_SECONDS, DIMENSIONS, SECONDS, aggregate, interval_for
@@ -28,13 +28,14 @@ logger = logging.getLogger(__name__)
 
 
 class AcousticAnalysis:
-    def __init__(self, repository, library, statistics, users=None, storage=None, cues=None):
+    def __init__(self, repository, library, statistics, users=None, storage=None, cues=None, server_device=""):
         self.repo = repository
         self.library = library
         self.statistics = statistics
         self.users = users
         self.storage = storage
         self.cues = cues
+        self.server_device = server_device
         self.inventory_lock = threading.Lock()
         self.labels = TtlCache(600)
         self.coverage_cache = TtlCache(15)
@@ -170,7 +171,9 @@ class AcousticAnalysis:
             raise ValueError("page")
         totals, rows = self.repo.contributors(
             int(time.time()),RATE_SECONDS,ACTIVE_SECONDS,CONTRIBUTOR_PAGE+1,page*CONTRIBUTOR_PAGE)
-        return Contributors(totals.count, totals.tracks, totals.passages, rows[:CONTRIBUTOR_PAGE],
+        devices = [Contributor(row.id, row.tracksRate, row.passagesRate, row.id == self.server_device)
+                   for row in rows[:CONTRIBUTOR_PAGE]]
+        return Contributors(totals.count, totals.tracks, totals.passages, devices,
                             len(rows)>CONTRIBUTOR_PAGE, totals.unidentified, RATE_SECONDS, ACTIVE_SECONDS)
 
     def mix_configuration(self):

@@ -925,3 +925,31 @@ docker compose build tests && docker compose run --rm tests
 ## Ce qui n'a pas été vérifié sur le vrai matériel
 Voir `docs/ETAT.md` (section « Non vérifié ») : le site contre le vrai Subsonic, `install.sh` sur un Pi neuf, le bouton
 Éteindre, AirPlay, mpv sur le Pi.
+
+### Contribution acoustique permanente sur le serveur Subsonic
+
+Le service facultatif `acoustic-contributor` peut tourner à côté de Subsonic et de PiMedia.
+Dans le `.env` de cette machine, configurer `ACOUSTIC_USER` avec un compte PiMedia déjà connecté
+ayant le droit de lecture de toute la collection, puis `ACOUSTIC_KEY` avec une clé aléatoire
+(`openssl rand -hex 32`). Cette clé n'autorise que les trois opérations de contribution acoustique.
+`ACOUSTIC_URL` désigne
+PiMedia (`http://web:8200` sur le réseau Docker commun, URL HTTPS si PiMedia est distant).
+PiMedia doit avoir accès à la musique locale (`MUSIC_DIR`) pour produire les extraits PCM.
+
+```sh
+docker compose --profile acoustic up -d --build web acoustic-contributor
+docker compose logs --tail 50 acoustic-contributor
+```
+
+Le processus traite un titre à la fois et le conteneur est limité à `ACOUSTIC_CPU_LIMIT=0.50`
+(un demi-cœur logique) et `ACOUSTIC_MEM_LIMIT=512m` par défaut. La priorité CPU relative est
+également réduite. Le décodage court des extraits est réalisé par PiMedia ; le modèle et les
+mesures acoustiques tournent dans le contributeur. Modifier les limites dans `.env`, puis
+relancer la commande `up` pour les appliquer. Le service reste actif après redémarrage de Docker.
+Pour le mettre à jour, reconstruire le conteneur avec cette même commande. Pour le suspendre :
+
+```sh
+docker compose --profile acoustic stop acoustic-contributor
+```
+
+Surveiller la progression et le débit dans **Mon compte → Analyse acoustique**. Les titres sont attribués au compte configuré et la ligne « Serveur Subsonic » affiche son débit propre. Les navigateurs continuent de participer à la même file.

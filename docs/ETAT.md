@@ -1715,3 +1715,12 @@ Version 1.59.2 : l'encart d'accueil garde un en-tête visible, même replié. Le
 sont reprises comme état replié, avec possibilité de déplier sans recharger la page.
 Version 1.59.3 : le message est déplié par défaut à chaque arrivée sur l’accueil ; le repli est local à la visite.
 Version 1.59.4 : présentation aérée du message de contribution en paragraphes distincts.
+
+### 1.67 — Contribution acoustique serveur
+
+Un conteneur facultatif `acoustic-contributor` exécute le même calcul MusiCNN V4 que les
+navigateurs, un titre à la fois, via la file et les réservations existantes. CPU Docker limité
+à 0,50 par défaut, configurable ; extraction PCM locale au site. Une clé de service limitée
+aux trois routes de contribution associe le travail au compte existant ; débit « Serveur Subsonic »
+affiché séparément. Activation documentée dans
+`docs/DEPLOIEMENT.md`. Aucun changement de schéma ni de format de signature.
