@@ -129,6 +129,6 @@ Le classement les regroupe dans une ligne indépendante des libellés, à côté
 sous le libellé sur les petits écrans. Les mêmes outils restent utilisés dans le top personnel. Tests ciblés :
 `e2e_votes_results.js` (style, lecture, file et détails indépendants) et `e2e_votes_top.js`.
 
-La migration 35 complète les colonnes de recherche et de pochette lorsqu’elles manquent dans le schéma 34.
+Le correctif 1.56.1 ajoute la migration 35 dans le dépôt. Elle complète les colonnes de recherche et de pochette lorsqu’elles manquent dans le schéma 34.
 Elle accepte également le schéma 34 présent dans le dépôt. Le test de migration vérifie les votes, les pistes
 de recherche, les références de pochette et les clés étrangères dans les deux cas.
