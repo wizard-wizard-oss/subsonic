@@ -1568,3 +1568,6 @@ La page expose la place disponible sur le volume SQLite et suspend les contribut
 
 Correctifs de revue 1.56.2 : route v4 commune, réconciliation des titres à la fin de chaque inventaire
 (schéma 41, profils conservés) et mix complété après refus Subsonic.
+
+Correctifs de revue 1.56.3 : projections du dépôt typées, classement paginé à mémoire bornée,
+familles de genres normalisés et paires résilientes à la disparition de titres.

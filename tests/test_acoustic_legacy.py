@@ -6,7 +6,7 @@ from pimedia.webapp.storage.acoustic import AcousticRepository
 from pimedia.webapp.acoustic.service import AcousticAnalysis
 from pimedia.webapp.mixes import MixError
 from pimedia.webapp.subsonic import SubsonicError
-from pimedia.webapp.acoustic.mixer import MIX_SIZE
+from pimedia.webapp.acoustic.mixer import CANDIDATE_PAGE, genre_score
 from pimedia.webapp.entities import LibraryStatistics
 
 
@@ -60,21 +60,21 @@ class LegacyProfilesTest(unittest.TestCase):
                           ("new", 0, 900, "", "")], finished=True)
         for key in ("short", "long"):
             db.execute("INSERT INTO acoustic_legacy VALUES (?, ?, NULL, 1, 1)", (key, b"old"))
-        self.assertEqual([row["song"] for row in repo.upcoming(0, 5)], ["new", "short", "long"])
+        self.assertEqual([row.song for row in repo.upcoming(0, 5)], ["new", "short", "long"])
         self.assertEqual([repo.claim(1).song for _ in range(3)], ["new", "short", "long"])
 
     def test_mix_continues_after_inaccessible_candidates(self):
         db = Database(":memory:", MIGRATIONS[35:])
         self.addCleanup(db.close)
         repo = AcousticRepository(db)
-        private = [f"private-{i}" for i in range(MIX_SIZE - 1)]
+        private = [f"private-{i}" for i in range(CANDIDATE_PAGE + 3)]
         keys = ["seed", *private, "public"]
         repo.discover(0, [(key, 1, 10, key, "rock") for key in keys], finished=True)
         for key in keys:
             vector = b"\xff\x00" if key != "public" else b"\x00\xff"
             db.execute("INSERT INTO acoustic_legacy VALUES (?, ?, NULL, 1, 1)", (key, vector))
         self.assertEqual(repo.mix_seed("seed").song, "seed")
-        self.assertEqual({profile.song for profile in repo.mix_candidates("seed")}, {*private, "public"})
+        self.assertEqual({profile.song for profile in repo.mix_candidates("seed", "", 10)}, set(sorted([*private, "public"])[:10]))
         library = Mock()
         def song(user, key):
             if key in private:
@@ -118,3 +118,8 @@ class LegacyProfilesTest(unittest.TestCase):
             self.assertEqual(db.one("SELECT vector FROM acoustic_legacy WHERE song='old'")[0], b"\xaa")
             self.assertEqual(db.one("SELECT envelope FROM acoustic_passages WHERE song='old'")[0], b"\x07")
             self.assertEqual(db.query("PRAGMA foreign_key_check"), [])
+
+    def test_compact_genres_retain_their_family(self):
+        for left, right in (("deephouse", "house"), ("drumandbass", "techno"), ("rhythmandblues", "soul")):
+            with self.subTest(left=left):
+                self.assertEqual(genre_score(left, right), .5)

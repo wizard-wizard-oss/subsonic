@@ -4,6 +4,7 @@ import math
 from itertools import combinations
 
 from .entities import Pair, Pairs
+from ..subsonic import SubsonicError
 
 SAMPLE_SIZE = 100
 PAIR_COUNT = 5
@@ -19,7 +20,11 @@ def acoustic_pairs(rows, song):
     for different, score, first, second in ranked:
         if first in used or second in used:
             continue
-        pairs.append(Pair([song(first), song(second)], round(min(1,score)*100,1), different))
+        try:
+            resolved = [song(first), song(second)]
+        except SubsonicError:
+            continue
+        pairs.append(Pair(resolved, round(min(1,score)*100,1), different))
         used.update((first,second))
         if len(pairs) == PAIR_COUNT:
             break

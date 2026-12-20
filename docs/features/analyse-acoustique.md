@@ -115,3 +115,7 @@ conserve le catalogue actif pendant le parcours, puis retire les titres absents 
 à la fin du scan (migration 41). Les profils et passages restent archivés, y compris si un titre
 revient plus tard. Le classement du mix continue jusqu’à la taille maximale parmi les titres accessibles.
 Les tests de régression sont dans `test_acoustic_legacy.py`, `e2e_acoustic.js` et `e2e_acoustic_auto.js`.
+
+En 1.56.3, le classement lit les profils par pages de taille bornée et complète le mix après les refus.
+Les familles communes reconnaissent aussi les clés de genre déjà normalisées, et une paire dont un
+titre a disparu est ignorée. Les projections du dépôt sont typées avant le service.

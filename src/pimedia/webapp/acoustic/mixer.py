@@ -1,4 +1,5 @@
 """Classement pondéré des titres analysés, avec trois axes indépendants."""
+import heapq
 import json
 import math
 from ..personal_home.families import family_of
@@ -9,6 +10,7 @@ DEFAULT_WEIGHTS = dict.fromkeys(AXES, 1)
 QUICK_WEIGHTS = dict(zip(AXES, (4, 5, 0)))
 MAX_WEIGHT = 5
 MIX_SIZE = 30
+CANDIDATE_PAGE = 256
 
 
 def weights_from(body):
@@ -45,20 +47,27 @@ def construction_score(a,b):
     return 1-sum(differences)/len(differences)
 
 
-def rank(seed, rows, weights):
-    """Classe tous les candidats, pour que le service puisse ignorer les titres inaccessibles."""
+def scored_titles(seed, rows, weights):
     construction = json.loads(seed.construction) if seed.construction else None
-    complete, fallback = [], []
     for candidate in rows:
         use_construction = bool(construction and candidate.construction)
         partial = bool(weights[2] and not use_construction)
-        active = weights if not partial else (*weights[:2],0)
+        active = weights if not partial else (*weights[:2], 0)
         if not any(active):
             continue
         scores = (genre_score(seed.genre, candidate.genre), texture_score(seed.vector, candidate.vector),
                   construction_score(construction, json.loads(candidate.construction)) if use_construction and active[2] else 0)
-        group = fallback if partial else complete
-        group.append((weighted_score(scores, active), candidate.song))
-    for group, partial in ((complete, False), (fallback, True)):
-        for _, key in sorted(group, reverse=True):
-            yield key, partial
+        yield (not partial, weighted_score(scores, active), candidate.song)
+
+
+def rank(seed, rows, weights):
+    """Parcours en lots classés de taille bornée, poursuivi seulement si le mix en a besoin."""
+    before = None
+    while True:
+        scores = (score for score in scored_titles(seed, rows(), weights) if before is None or score < before)
+        batch = heapq.nlargest(MIX_SIZE, scores)
+        for complete, _, song in batch:
+            yield song, not complete
+        if len(batch) < MIX_SIZE:
+            return
+        before = batch[-1]

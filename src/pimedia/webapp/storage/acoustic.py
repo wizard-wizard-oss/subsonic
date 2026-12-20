@@ -1,5 +1,6 @@
 import secrets
-from ..acoustic.entities import AcousticProfile, HistoricalPassages, InventoryCounts, Job
+from ..acoustic.entities import (AcousticProfile, Checkpoint, Contributor, ContributionTotals,
+                                 HistoricalPassages, InventoryCounts, Job, PendingTrack)
 from ..acoustic.sampling import ACTIVE_SECONDS, interval_for
 
 LEASE_SECONDS = 300
@@ -56,8 +57,9 @@ class AcousticRepository:
                            (song,token,owner,now)) is not None
 
     def checkpoint(self, song, token, index, owner=None):
-        return self.db.one("SELECT duration,detail_accumulated AS accumulated,detail_structure_state AS structure_state FROM acoustic_tracks WHERE song=? AND token=? AND detail_passage=? AND owner_id IS ?",
-                           (song,token,index,owner))
+        row = self.db.one("SELECT duration,detail_accumulated,detail_structure_state FROM acoustic_tracks "
+                          "WHERE song=? AND token=? AND detail_passage=? AND owner_id IS ?", (song,token,index,owner))
+        return Checkpoint(*row) if row else None
 
     def save(self, song, token, index, duration, data, final, now, owner=None, state=None, construction=None, device="", retention=ACTIVE_SECONDS, *, details):
         with self.db.transaction() as conn:
@@ -137,8 +139,9 @@ class AcousticRepository:
                                             PROFILE_ORDER+" LIMIT 10")]
 
     def upcoming(self, offset, limit):
-        return self.db.query("SELECT t.song,t.plays,t.detail_passage AS passage,t.duration,t.token"+PROFILE_JOIN+
+        rows = self.db.query("SELECT t.song,t.plays,t.detail_passage,t.duration,t.token"+PROFILE_JOIN+
                              " WHERE "+QUEUE_PENDING+QUEUE_ORDER+" LIMIT ? OFFSET ?",(limit,offset))
+        return [PendingTrack(*row) for row in rows]
 
     def sample_vectors(self, limit):
         return self.db.query("SELECT t.song,"+PROFILE_VECTOR+",t.artist_key,t.genre_key"+PROFILE_JOIN+
@@ -155,11 +158,11 @@ class AcousticRepository:
                           " WHERE "+PROFILE_AVAILABLE+" AND t.song=?", (song,))
         return AcousticProfile(*row) if row else None
 
-    def mix_candidates(self, song):
-        rows = self.db.connection().execute("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+
-                                            PROFILE_JOIN+" WHERE "+PROFILE_AVAILABLE+" AND t.song<>?",(song,))
-        for row in rows:
-            yield AcousticProfile(*row)
+    def mix_candidates(self, song, after, limit):
+        rows = self.db.query("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+PROFILE_JOIN+
+                             " WHERE "+PROFILE_AVAILABLE+" AND t.song<>? AND t.song>? ORDER BY t.song LIMIT ?",
+                             (song, after, limit))
+        return [AcousticProfile(*row) for row in rows]
 
     def contributors(self, now, rate_seconds, active_seconds, limit, offset):
         grouping = ("WITH active AS (SELECT device, sum(CASE WHEN second>? THEN tracks ELSE 0 END) AS tracks, "
@@ -171,4 +174,4 @@ class AcousticRepository:
                              "coalesce(sum(CASE WHEN device='' THEN passages ELSE 0 END),0) FROM active",params)
         rows = self.db.query(grouping+"SELECT device,tracks,passages FROM active WHERE device<>'' "
                              "ORDER BY passages DESC,device LIMIT ? OFFSET ?",params+(limit,offset))
-        return totals, rows
+        return ContributionTotals(*totals), [Contributor(*row) for row in rows]

@@ -9,12 +9,12 @@ from ...shared.limits import is_request_id
 from ..library.identifiers import item_id
 from ..library.cache import TtlCache
 from ..subsonic import SubsonicError
-from .entities import Assignment, Matches, Progress, QueuePage, MixConfiguration, Job, Contributor, Contributors
+from .entities import Assignment, Matches, Progress, QueuePage, MixConfiguration, Job, Contributors, QueueEntry
 from .pairs import SAMPLE_SIZE, acoustic_pairs
 from .sampling import ACTIVE_SECONDS, RATE_SECONDS, DIMENSIONS, SECONDS, aggregate, interval_for
 from .structure import construct
 from .details import PassageDetails
-from .mixer import DEFAULT_WEIGHTS, MAX_WEIGHT, MIX_SIZE, rank, weights_from
+from .mixer import CANDIDATE_PAGE, DEFAULT_WEIGHTS, MAX_WEIGHT, MIX_SIZE, rank, weights_from
 from ..mixes import MixError
 
 QUEUE_PAGE = 8
@@ -109,7 +109,7 @@ class AcousticAnalysis:
         if vector is None:
             self.repo.fail(song,token,index,owner,int(time.time())+300 if fields.get("retry") or (user and not user.is_admin) else -1)
             return Assignment("failed")
-        duration = row["duration"] or fields.get("duration")
+        duration = row.duration or fields.get("duration")
         if type(duration) is not int or not 0 < duration < 2**31:
             raise ValueError("duration")
         interval = interval_for(duration)
@@ -119,8 +119,8 @@ class AcousticAnalysis:
         final = remaining <= interval
         seconds = min(SECONDS,remaining)
         details = PassageDetails.from_fields(fields,index*interval,seconds)
-        data = aggregate(row["accumulated"],vector,seconds,final)
-        state, construction = construct(row["structure_state"],vector,fields.get("features"),index,final)
+        data = aggregate(row.accumulated,vector,seconds,final)
+        state, construction = construct(row.structure_state,vector,fields.get("features"),index,final)
         if not self.repo.save(song,token,index,duration,data,final,int(time.time()),owner,state,
                               json.dumps(construction) if final else None,device or "",ACTIVE_SECONDS,details=details):
             return Assignment("expired")
@@ -129,13 +129,19 @@ class AcousticAnalysis:
     def contributors(self, page):
         if not 0 <= page < 2**31:
             raise ValueError("page")
-        (count,tracks,passages,unidentified),rows = self.repo.contributors(
+        totals, rows = self.repo.contributors(
             int(time.time()),RATE_SECONDS,ACTIVE_SECONDS,CONTRIBUTOR_PAGE+1,page*CONTRIBUTOR_PAGE)
-        return Contributors(count,tracks,passages,[Contributor(*row) for row in rows[:CONTRIBUTOR_PAGE]],
-                            len(rows)>CONTRIBUTOR_PAGE,unidentified,RATE_SECONDS,ACTIVE_SECONDS)
+        return Contributors(totals.count, totals.tracks, totals.passages, rows[:CONTRIBUTOR_PAGE],
+                            len(rows)>CONTRIBUTOR_PAGE, totals.unidentified, RATE_SECONDS, ACTIVE_SECONDS)
 
     def mix_configuration(self):
         return MixConfiguration(DEFAULT_WEIGHTS, MAX_WEIGHT)
+
+    def mix_candidates(self, song):
+        after = ""
+        while page := self.repo.mix_candidates(song, after, CANDIDATE_PAGE):
+            yield from page
+            after = page[-1].song
 
     def mix(self, user, fields):
         song = item_id(fields.get("song"))
@@ -147,7 +153,7 @@ class AcousticAnalysis:
         if not seed.construction and weights[2] and not any(weights[:2]):
             raise MixError("acoustic.construction_pending")
         songs, partial = [reference], False
-        for key, fallback in rank(seed,self.repo.mix_candidates(song),weights):
+        for key, fallback in rank(seed, lambda: self.mix_candidates(song), weights):
             try:
                 songs.append(self.library.song(user,key))
                 partial = partial or fallback
@@ -185,13 +191,13 @@ class AcousticAnalysis:
         rows = self.repo.upcoming(page*QUEUE_PAGE,QUEUE_PAGE+1)
         songs = []
         for row in rows[:QUEUE_PAGE]:
-            key = row["song"]
+            key = row.song
             try:
                 info = self.labels.get((user.id,key),lambda: self.library.song(user,key))
             except SubsonicError:
                 info = {"title":key,"artist":""}
-            songs.append(dict(title=info["title"],artist=info["artist"],plays=row["plays"],
-                              passage=row["passage"],total=math.ceil(row["duration"]/interval_for(row["duration"]))))
+            songs.append(QueueEntry(info["title"], info["artist"], row.plays, row.passage,
+                                    math.ceil(row.duration/interval_for(row.duration))))
         return QueuePage(songs,len(rows)>QUEUE_PAGE)
 
     def restart(self):

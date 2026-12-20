@@ -33,6 +33,30 @@ class AcousticProfile:
 
 
 @dataclass(frozen=True)
+class Checkpoint:
+    duration: int
+    accumulated: bytes | None
+    structure_state: str | None
+
+
+@dataclass(frozen=True)
+class PendingTrack:
+    song: str
+    plays: int
+    passage: int
+    duration: int
+    token: str | None
+
+
+@dataclass(frozen=True)
+class ContributionTotals:
+    count: int
+    tracks: int
+    passages: int
+    unidentified: int
+
+
+@dataclass(frozen=True)
 class HistoricalPassages:
     song: str
     inventory_plays: int
@@ -91,9 +115,18 @@ class Matches:
         return {"songs": self.songs, "partial": self.partial}
 
 
+@dataclass(frozen=True)
+class QueueEntry:
+    title: str
+    artist: str
+    plays: int
+    passage: int
+    total: int
+
+
 @dataclass
 class QueuePage:
-    songs: list
+    songs: list[QueueEntry]
     more: bool
 
     def to_api(self):
