@@ -74,6 +74,33 @@ class AlbumVotesMigrationTest(unittest.TestCase):
             for table in ("vote_campaign_albums", "vote_ballots", "vote_ballot_picks"):
                 self.assertEqual(migrated.query("SELECT COUNT(*) FROM " + table)[0][0], 0, table)
 
+    def test_migration_35_preserves_votes_from_both_versions_of_schema_34(self):
+        for already_has_columns in (False, True):
+            with self.subTest(already_has_columns=already_has_columns), tempfile.TemporaryDirectory() as directory:
+                path = os.path.join(directory, "old.db")
+                old = Database(path, MIGRATIONS[:34])
+                columns = {row[1] for row in old.query("PRAGMA table_info(vote_campaign_albums)")}
+                if already_has_columns and "cover_ref" not in columns:
+                    for column in ("cover_ref", "sort_key", "search_key"):
+                        old.execute("ALTER TABLE vote_campaign_albums ADD COLUMN " + column + " TEXT NOT NULL DEFAULT ''")
+                elif not already_has_columns and "cover_ref" in columns:
+                    old.execute("DROP INDEX vote_campaign_albums_campaign")
+                    for column in ("cover_ref", "sort_key", "search_key"):
+                        old.execute("ALTER TABLE vote_campaign_albums DROP COLUMN " + column)
+                    old.execute("CREATE INDEX vote_campaign_albums_campaign ON vote_campaign_albums (campaign_id)")
+                seed_vote(old)
+                if already_has_columns:
+                    old.execute("UPDATE vote_campaign_albums SET cover_ref='cover' WHERE id=1")
+                old.close()
+                migrated = Database(path, MIGRATIONS[:35])
+                self.assertEqual(tuple(migrated.one("SELECT title, artist, sort_key, search_key, cover_ref "
+                                                   "FROM vote_campaign_albums WHERE id=1")),
+                                 ("Un", "Artiste", "artiste un", "un artiste", "cover" if already_has_columns else ""))
+                self.assertEqual(migrated.one("SELECT COUNT(*) FROM vote_campaign_albums")[0], 2)
+                self.assertEqual(tuple(migrated.one("SELECT ballot_id, rank, album_id FROM vote_ballot_picks")), (1, 1, 1))
+                self.assertEqual(migrated.query("PRAGMA foreign_key_check"), [])
+                migrated.close()
+
     def test_one_ballot_per_user_per_campaign(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute("INSERT INTO vote_ballots (campaign_id, user_id, updated_at) VALUES (2, 1, 1)")
