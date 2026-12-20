@@ -133,6 +133,9 @@ const Views = (() => {
       App.can("stream") && !song.ext ? el("button.link-button.song-radio", {
         type: "button", title: App.t("album.song_radio"), "aria-label": App.t("album.song_radio"),
         onclick: e => { stop(e); playSongRadio(song, e.currentTarget); }, ondblclick: stop}, App.icon("radio", 16)) : null,
+      App.can("stream") && !song.ext && typeof AcousticMix !== "undefined" ? el("button.link-button.song-acoustic-mix", {
+        type:"button", title:App.t("acoustic.mix_from_song"), "aria-label":App.t("acoustic.mix_from_song"),
+        onclick:e=>{stop(e); AcousticMix.quick(song,e.currentTarget);}, ondblclick:stop}, App.icon("shuffle",16)) : null,
       !song.ext ? ListenLaterUI.recommendButton({kind: "song", source: "subsonic", sourceId: song.id}, true) : null,
       el("button.link-button.song-play-next", {type: "button", title: App.t("album.play_next"),
         onclick: e => { stop(e); App.player.playNext([song]); App.toast("→ " + song.title); }}, App.icon("next", 16)),

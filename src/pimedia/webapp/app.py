@@ -31,6 +31,11 @@ from .controllers.replies import error_reply
 from .controllers.chat import ChatController
 from .controllers.covers import CoverController
 from .controllers.tags import TagController
+from .acoustic.service import AcousticAnalysis
+from .acoustic.source import AcousticSource
+from .acoustic.capacity import StorageMonitor
+from .controllers.acoustic import AcousticController
+from .storage.acoustic import AcousticRepository
 from .controllers.library import LibraryController
 from .controllers.extmusic import ExtMusicController
 from .controllers.imports import ImportController
@@ -286,7 +291,11 @@ class WebApplication:
         notifications = NotificationController(self.notifications)
         imports = ImportController(self.imports)
         album_votes = AlbumVotesController(self.album_votes)
-        return (PersonalHomeController(self.personal_home, self.listening_history, self.home_album_mix),
+        acoustic_repo = AcousticRepository(self.db)
+        acoustic = AcousticAnalysis(acoustic_repo, self.library, self.library_statistics, self.users,
+                                    StorageMonitor(os.path.join(self.data_dir, "webapp.db")))
+        acoustic_source = AcousticSource(acoustic_repo, self.library, self.subsonic, self.config.music_dir)
+        return (AcousticController(acoustic, acoustic_source), PersonalHomeController(self.personal_home, self.listening_history, self.home_album_mix),
                 PlaylistGalleryController(self.playlist_gallery),
                 auth, library, chat, mixes, playlists, listening, listen_later, profile, lyrics, facts, exploration,
                 discogs, extmusic, uploads, news, releases, covers, tags, notifications, imports, album_votes)

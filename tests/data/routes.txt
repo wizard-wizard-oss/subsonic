@@ -1,5 +1,12 @@
 GET / open WebApplication._page
 GET /api/account read right=None limit=None ProfileController.account
+GET /api/acoustic/audio read right=stream limit=None AcousticController.audio
+GET /api/acoustic/contributors read right=admin limit=None AcousticController.contributors
+GET /api/acoustic/matches read right=admin limit=None AcousticController.matches
+GET /api/acoustic/mix/options read right=stream limit=None AcousticController.mix_configuration
+GET /api/acoustic/pairs read right=admin limit=None AcousticController.pairs
+GET /api/acoustic/progress read right=admin limit=None AcousticController.progress
+GET /api/acoustic/queue read right=admin limit=None AcousticController.queue
 GET /api/album read right=None limit=None LibraryController.album
 GET /api/albums read right=None limit=None LibraryController.albums
 GET /api/artist read right=None limit=None LibraryController.artist
@@ -100,6 +107,10 @@ GET /api/votes/editions read right=None limit=None AlbumVotesController.editions
 GET /api/votes/results read right=None limit=None AlbumVotesController.results
 GET /health open WebApplication._routes.<locals>.<lambda>
 GET /static/* open WebApplication._static
+POST /api/acoustic/mix write right=stream limit=16384 AcousticController.mix
+POST /api/acoustic/restart write right=admin limit=16384 AcousticController.restart
+POST /api/acoustic/v4/next write right=stream limit=16384 AcousticController.next
+POST /api/acoustic/v4/passage write right=stream limit=32768 AcousticController.passage
 POST /api/avatar/delete write right=None limit=16384 ProfileController.remove_avatar
 POST /api/avatar/gravatar write right=None limit=16384 ProfileController.gravatar
 POST /api/avatar/upload write right=None limit=524288 ProfileController.upload_avatar

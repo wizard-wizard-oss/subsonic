@@ -120,6 +120,7 @@ Views.account = (() => {
         el("h1", {text: t("account.title")}),
         el("p.muted.account-intro", {text: t("account.intro") + " (" + App.user.username + ")"}),
         el("div.account-grid", {},
+          App.user.isAdmin ? el("a.button", {href:"#/acoustic", text:t("acoustic.title")}) : null,
           part(t("account.photo"), t("account.photo_help"), photoBox),
           part(t("account.display"), t("account.display_help"), el("div.settings", {}, Dialogs.display())),
           el("section.account-part", {}, Dialogs.rights()),

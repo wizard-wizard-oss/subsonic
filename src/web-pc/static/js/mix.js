@@ -71,7 +71,8 @@ Views.mix = (() => {
             onclick: () => this.build(false)}), "play", 16, false, t("mix.play")),
           App.can("playlist") ? App.setIcon(el("button.mix-save", {type: "button", disabled: this.seedPending,
             onclick: () => this.build(true)}),
-                                            "plus", 16, false, t("mix.save")) : null)]);
+                                            "plus", 16, false, t("mix.save")) : null),
+        App.can("stream") && typeof AcousticMix !== "undefined" ? AcousticMix.panel(route) : null]);
       this.showSeed();
       if (route.id) this.loadSeed(route);
       this.showGenres(settings.genres);

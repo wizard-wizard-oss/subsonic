@@ -25,6 +25,7 @@ class MusicApp {
   }
 
   showLogin(message) {
+    if (typeof AcousticAuto !== "undefined") AcousticAuto.stop();
     AlbumTagsEditor.destroy();
     if (this.queueMemory) this.queueMemory.suspend();
     if (App.queuePanel) App.queuePanel.close();
@@ -64,6 +65,7 @@ class MusicApp {
     }
     AccountMenu.close();
     App.user = me.user;
+    if (typeof AcousticAuto !== "undefined") AcousticAuto.start();
     NotificationsUI.start();
     ListenLaterUI.reset();
     ListenLaterUI.start();
@@ -147,6 +149,7 @@ class MusicApp {
     document.getElementById("open-settings").addEventListener("click", () => Dialogs.settings());
     document.getElementById("open-shortcuts").addEventListener("click", () => Dialogs.shortcuts());
     document.getElementById("logout").addEventListener("click", async () => {
+      if (typeof AcousticAuto !== "undefined") AcousticAuto.stop();
       this.queueMemory.record();
       await this.queueMemory.flush();
       this.queueMemory.suspend();
@@ -203,7 +206,7 @@ class MusicApp {
                                                      : {view, id: rest[0] || "", admin: false};
     if (view === "whatsnew" && id) return {view, id};
     if (view === "playlists" || view === "favorites" || view === "upload" || view === "whatsnew" || view === "versions" ||
-        view === "account" || view === "notifications") return {view};
+        view === "acoustic" || view === "account" || view === "notifications") return {view};
     if (view === "import") return {view, id};                     // id : « guide » (facultatif)
     if (view === "mix") return {view, id};                        // id : artiste de départ (facultatif)
     if (view === "news") return {view, id};                       // id : un seul flux (facultatif)

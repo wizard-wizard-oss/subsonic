@@ -6,11 +6,95 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.56.3"
+  date: 2026-12-20
+  title: "Recherches acoustiques plus fiables"
+  changes:
+    - "Les mix reconnaissent mieux les familles de genres et parcourent les candidats progressivement."
+    - "Les exemples de sonorités proches restent accessibles lorsqu’un morceau a disparu."
+
+- version: "1.56.2"
+  date: 2026-12-20
+  title: "Analyse et mix acoustiques fiabilisés"
+  changes:
+    - "Le lancement manuel de l’analyse fonctionne avec les nouvelles données détaillées."
+    - "Les titres retirés de la bibliothèque sont exclus des recherches et mix après l’inventaire, leurs analyses restent conservées."
+    - "Les mix cherchent des morceaux supplémentaires lorsque certains titres ne sont pas accessibles au compte."
+
 - version: "1.56.1"
   date: 2026-12-20
   title: "Compatibilité des votes"
   changes:
     - "La mise à jour conserve les votes et rétablit la recherche des albums sur les anciennes bases."
+
+- version: "1.56"
+  date: 2026-12-19
+  title: "Analyse musicale détaillée"
+  changes:
+    - "Le cumul des titres analysés distingue les signatures existantes, les profils enrichis et le travail restant."
+    - "La file traite en priorité les titres jamais analysés, puis enrichit les anciennes signatures en commençant par les morceaux courts."
+    - "Chaque passage conserve ses sonorités, ses scores d’ambiance et de style, ses caractéristiques spectrales, harmoniques et rythmiques pour de futures recherches."
+    - "La contribution récupère l’audio séparément de la lecture musicale, afin de préserver les compteurs d’écoute."
+    - "La page Analyse surveille l’espace disque et suspend les analyses lorsqu’il devient insuffisant."
+
+- version: "1.55"
+  date: 2026-12-19
+  title: "Contribution acoustique en direct"
+  changes:
+    - "La page Analyse affiche les navigateurs réellement actifs, leurs titres et passages par minute et le débit global."
+    - "Le total utilisable reste distinct du nombre de profils enrichis en construction."
+
+- version: "1.54"
+  date: 2026-12-19
+  title: "Mix et signatures existantes"
+  changes:
+    - "Les signatures déjà calculées restent utilisables pendant l’enrichissement des profils."
+    - "Le mix automatique depuis un morceau privilégie le genre et l’esthétique sonore."
+
+- version: "1.53.1"
+  date: 2026-12-19
+  title: "Contribution depuis la page Analyse"
+  changes:
+    - "La contribution automatique fonctionne également sur la page Analyse ; un lot manuel prend le relais quand il est lancé."
+
+- version: "1.53"
+  date: 2026-12-19
+  title: "Mix acoustiques expérimentaux"
+  changes:
+    - "Les analyses suivent la répétitivité, les montées, le rythme et l’évolution des textures. Les morceaux longs sont échantillonnés plus souvent."
+    - "Les navigateurs connectés contribuent automatiquement en mode rapide et peuvent suspendre leur contribution dans le menu du compte."
+    - "Dans Mix ou à partir d’un morceau, découvrez des titres proches selon le genre, l’esthétique sonore et la construction."
+
+- version: "1.52"
+  date: 2026-12-17
+  title: "Similarités à écouter"
+  changes:
+    - "Des exemples de titres aux sonorités proches sont proposés automatiquement, avec des artistes différents et une priorité aux genres différents."
+
+- version: "1.51"
+  date: 2026-12-17
+  title: "Débit de chaque ordinateur"
+  changes:
+    - "La page Analyse affiche les titres et passages par minute, ainsi que la progression locale du lot."
+
+- version: "1.50.1"
+  date: 2026-12-17
+  title: "Analyse pendant l’inventaire"
+  changes:
+    - "Les lots commencent dès que des titres sont disponibles, pendant que l’inventaire continue."
+
+- version: "1.50"
+  date: 2026-12-17
+  title: "Analyse par lots"
+  changes:
+    - "Chaque ordinateur traite un lot de 30 titres par défaut. La taille est configurable et le traitement s’arrête en fin de lot."
+
+- version: "1.49"
+  date: 2026-12-17
+  title: "Analyse acoustique"
+  changes:
+    - "La file commence par les titres les plus écoutés. Les navigateurs enregistrent chaque passage et partagent une estimation du temps restant."
+    - "Depuis Mon compte, les administrateurs peuvent partager l’analyse entre leurs navigateurs et écouter les titres aux sonorités proches."
 
 - version: "1.48.1"
   date: 2026-12-15
