@@ -2,6 +2,9 @@
 /* Lecteur : file d'attente + moteur de lecture (engine.js : flux Subsonic relayé par le site, son Jamendo,
    lecteurs officiels YouTube et SoundCloud). Sa barre en bas de page est dans player-bar.js. */
 
+const PLAYER_TRANSITION_POLICY={preloadSeconds:24,softSeconds:2.5,manualSeconds:2.5,manualWaitMs:1500,
+  analysisLeadSeconds:32,minimumBufferSeconds:8,analysisStartSeconds:3};
+
 class Player {
   constructor(engine) {
     this.audio = engine;
@@ -9,6 +12,13 @@ class Player {
     this.playbackRevision = 0;
     this.index = -1;
     this.resumePosition = null;
+    this.mixFade = null;
+    this.audioWaiting = false;
+    this.loading = false;
+    this.mixTransitions = [];
+    this.failedMixFades = new Set();
+    this.mixPreparation = typeof PlayerMixPreparation === "undefined" ? null : new PlayerMixPreparation(this);
+    this.mixGrowth = typeof PlayerMixGrowth === "undefined" ? null : new PlayerMixGrowth(this);
     this.videoErrors = new Set();
     this.audio.volume = App.local.get("volume", 0.8);
     this.repeat = Player.REPEAT_MODES.includes(App.local.get("repeat")) ? App.local.get("repeat") : "off";
@@ -20,11 +30,17 @@ class Player {
         this.videoRefused(this.current);
       }
       else if (this.audio.isSoundCloud) this.soundRefused(this.current);
-      else App.toast(App.t("player.error") + " : " + this.current.title, "error");
+      else {this.loading=false;this.audioWaiting=false;App.bus.emit("player",this);App.toast(App.t("player.error") + " : " + this.current.title, "error");}
     });
     this.audio.addEventListener("autoplayblocked", () => this.reportVideoError("autoplay-blocked"));
-    this.audio.addEventListener("play", () => this.reportVideoPlayed());
-    this.audio.addEventListener("timeupdate", () => this.countListen());
+    this.audio.addEventListener("play", () => {this.reportVideoPlayed();this.audioReady();});
+    this.audio.addEventListener("timeupdate", () => {this.countListen();this.updateMixFade();});
+    this.audio.addEventListener("pause", () => {if (!this.loading) this.audioWaiting=false;this.cancelMixFade();this.suspendAnalysis();});
+    for (const kind of ["waiting","stalled","seeking"]) this.audio.addEventListener(kind,()=>{
+      this.audioWaiting=true;this.suspendAnalysis();App.bus.emit("player",this);
+    });
+    for (const kind of ["playing","canplay","seeked"]) this.audio.addEventListener(kind,()=>this.audioReady());
+    App.bus.on("queue", () => {if (this.mixFade && !this.mixFade.valid()) this.cancelMixFade();this.mixPreparation?.cancelIfObsolete();});
     for (const kind of ["play", "pause", "timeupdate", "durationchange", "volumechange"]) {
       this.audio.addEventListener(kind, () => App.bus.emit("player", this));
     }
@@ -33,15 +49,46 @@ class Player {
   get current() { return this.queue[this.index] || null; }
   get playing() { return !this.audio.paused && !!this.audio.src; }
   get position() { return this.resumePosition === null ? this.audio.currentTime : this.resumePosition; }
+  get loadingStatus() {
+    if (this.mixFade?.waiting) return "player.loading_next";
+    if (this.current && !this.current.ext && (this.loading || (this.playing && this.audioWaiting))) return "player.loading_track";
+    return "";
+  }
+
+  audioReady() {
+    const audio=this.audio.audio;
+    if (audio?.readyState>=3 && !audio.seeking) {this.audioWaiting=false;this.loading=false;}
+    App.bus.emit("player",this);
+  }
+
+  analysisReady() {
+    const audio=this.audio.audio,position=this.position,remaining=this.duration-position,policy=PLAYER_TRANSITION_POLICY;
+    if (!audio || !this.playing || this.audioWaiting || this.mixFade || this.current?.ext || audio.seeking || audio.readyState<3 ||
+        position<policy.analysisStartSeconds || remaining<policy.analysisLeadSeconds) return false;
+    for (let i=0;i<audio.buffered.length;i++) {
+      if (audio.buffered.start(i)<=position && audio.buffered.end(i)-position>=policy.minimumBufferSeconds) return true;
+    }
+    return false;
+  }
+
+  suspendAnalysis() {this.mixPreparation?.cancel();this.mixGrowth?.cancel();}
 
   /** Une préparation asynchrone ne peut démarrer qu'avant la prochaine demande de lecture. */
   requestPlayback() {
     const revision = ++this.playbackRevision;
+    App.bus.emit("playback-request",this);
     return () => revision === this.playbackRevision;
   }
 
   /** Retrouver la liste sans charger de flux, lancer de lecture ou compter une écoute. */
-  restoreQueue(songs, index, position) {
+  restoreQueue(songs, index, position, transitions) {
+    this.cancelMixFade();
+    this.mixTransitions = Player.validTransitions(transitions);
+    this.failedMixFades = new Set();
+    this.mixPreparation?.reset();
+    this.mixGrowth?.reset();
+    this.audioWaiting=false;
+    this.loading=false;
     this.audio.stop();
     this.queue = songs.slice();
     this.index = songs.length ? index : -1;
@@ -55,11 +102,16 @@ class Player {
     App.bus.emit("player", this);
   }
 
-  playList(songs, start, shuffle) {
+  playList(songs, start, shuffle, transitions, growth=null) {
     if (!songs.length) return;
+    this.cancelMixFade();
+    this.mixTransitions = shuffle ? [] : Player.validTransitions(transitions);
+    this.failedMixFades = new Set();
+    this.mixPreparation?.reset();
     this.requestPlayback();
     this.history = [];                                       // nouvelle file : rien à annuler
     this.queue = shuffle ? Player.shuffled(songs) : songs.slice();
+    this.mixGrowth?.reset(shuffle ? null : growth);
     this.load(shuffle ? 0 : start || 0);
   }
 
@@ -67,6 +119,17 @@ class Player {
     this.queue.push(...songs);
     if (this.index < 0) this.load(0);
     App.bus.emit("queue", this);
+  }
+
+  insertMixSongs(index,songs,transitions) {
+    if (index<=this.index || index>this.queue.length || !songs.length) return;
+    this.remember();
+    this.queue.splice(index,0,...songs);
+    for (const plan of Player.validTransitions(transitions)) {
+      this.mixTransitions=this.mixTransitions.filter(item=>item.source!==plan.source || item.target!==plan.target);
+      this.mixTransitions.push(plan);
+    }
+    App.bus.emit("queue",this);
   }
 
   playNext(songs) {
@@ -88,19 +151,83 @@ class Player {
       App.toast(App.t("auth.missing_right"), "error");
       return;
     }
+    this.cancelMixFade();
+    this.suspendAnalysis();
     this.index = index;
     this.resumePosition = null;
     this.reported = null;
     this.videoErrors.clear();
     const song = this.current;
+    this.audioWaiting=!song.ext;
+    this.loading=!song.ext;
     this.startListen(song);
     const started = song.ext === "youtube" ? this.audio.playYouTube(song.youtubeId, position)
       : song.ext === "soundcloud" ? this.audio.playSoundCloud(song.soundcloudUrl, position)
-      : this.audio.playUrl(song.ext === "jamendo" ? song.streamUrl : "/api/stream?" + new URLSearchParams({id: song.id}), position);
-    if (started && started.catch) started.catch(() => { /* lecture refusée par le navigateur : bouton lecture */ });
+      : this.audio.playUrl(song.ext === "jamendo" ? song.streamUrl : this.streamUrl(song), position);
+    if (started && started.catch) started.catch(error => {
+      if (this.current!==song || error?.name==="AbortError") return;
+      this.loading=false;this.audioWaiting=false;App.bus.emit("player",this);
+      if (error?.name==="NotAllowedError") App.toast(App.t("player.playback_blocked"),"error");
+    });
     this.updateMediaSession(song);
     App.bus.emit("queue", this);
     App.bus.emit("player", this);
+  }
+
+  streamUrl(song) { return "/api/stream?" + new URLSearchParams({id:song.id}); }
+
+  updateMixFade() {
+    if (this.mixFade) {this.mixFade.tick();return;}
+    if (this.prepareMixFade()) return;
+    if (!this.analysisReady()) {this.suspendAnalysis();return;}
+    this.mixPreparation?.update();
+    this.mixGrowth?.update();
+  }
+
+  softMixPlan(plan) {
+    const duration=plan.sourceDuration || plan.start+plan.seconds || this.duration;
+    const seconds=Math.min(PLAYER_TRANSITION_POLICY.softSeconds,duration/3);
+    return {...plan,start:duration-seconds,seconds,rate:1,aligned:false,rateRampSeconds:0,style:"soft",sourceDuration:duration};
+  }
+
+  prepareMixFade(manual=false) {
+    const source = this.current, target = this.queue[this.index+1];
+    if (!this.mixTransitions.length || !source || !target || source.ext || target.ext ||
+        (!manual && this.repeat === "one") || this.audio.paused || (manual && this.audioWaiting) || !App.can("stream")) return false;
+    const original = this.mixTransitions.find(item => item.source === String(source.id) && item.target === String(target.id));
+    if (!original || this.failedMixFades.has(original)) return false;
+    let plan=original.seconds>0 ? original : this.softMixPlan(original);
+    const duration=this.audio.duration, expected=plan.sourceDuration || plan.start+plan.seconds;
+    const known=Number.isFinite(duration) && duration>0;
+    if (manual) plan={...plan,seconds:Math.min(PLAYER_TRANSITION_POLICY.manualSeconds,plan.seconds),aligned:false,rate:1,rateRampSeconds:0,style:"soft"};
+    if (!(plan.seconds>0)) return false;
+    const aligned=!manual && plan.aligned && (!known || Math.abs(duration-expected)<1);
+    const start=manual ? this.position : aligned || !known ? plan.start : Math.max(0,duration-plan.seconds);
+    if (!manual && (this.position<start-PLAYER_TRANSITION_POLICY.preloadSeconds || this.position>=start+plan.seconds)) return false;
+    this.suspendAnalysis();
+    this.mixFade = new PlayerCrossfade(this,source,target,plan,start,aligned,original,manual);
+    this.mixFade.tick();
+    return true;
+  }
+
+  cancelMixFade() {
+    if (this.mixFade) this.mixFade.cancel();
+  }
+
+  completeMixFade(fade) {
+    this.mixFade = null;
+    this.index++;
+    this.resumePosition = null;
+    this.reported = null;
+    this.videoErrors.clear();
+    this.audio.adoptAudio(fade.incoming,fade.plan.rateRampSeconds || 0);
+    this.audioWaiting=false;
+    this.loading=false;
+    this.startListen(this.current);
+    if (this.listen) this.listen.last = this.audio.currentTime;
+    this.updateMediaSession(this.current);
+    App.bus.emit("queue",this);
+    App.bus.emit("player",this);
   }
 
   /** Une seule remontée par code et tentative ; le diagnostic ne bloque jamais la lecture. */
@@ -187,18 +314,25 @@ class Player {
     if (!this.current) return;
     this.requestPlayback();
     if (this.resumePosition !== null) this.load(this.index, this.resumePosition);
-    else if (this.audio.paused) this.audio.play(); else this.audio.pause();
+    else if (this.audio.paused) this.audio.play();
+    else {this.loading=false;this.audioWaiting=false;this.audio.pause();}
   }
 
   /** Titre suivant ; avec « répéter la file », le dernier titre est suivi du premier. */
   next(manual = true) {
     if (manual) this.requestPlayback();
+    if (manual) {
+      this.suspendAnalysis();
+      if (this.mixFade && !this.audioWaiting && !this.mixFade.requested) {this.mixFade.advanceManually();return;}
+      if (!this.mixFade && this.prepareMixFade(true)) return;
+    }
     if (this.index + 1 < this.queue.length) this.load(this.index + 1);
     else if (this.repeat === "all" && this.queue.length) this.load(0);
   }
 
   /** Fin d'un titre : il recommence avec « répéter le titre », sinon on passe au suivant. */
   ended() {
+    if (this.mixFade && this.mixFade.finish()) return;
     if (this.repeat === "one" && this.current) this.load(this.index);
     else this.next(false);
   }
@@ -207,6 +341,7 @@ class Player {
   cycleRepeat() {
     const modes = Player.REPEAT_MODES;
     this.repeat = modes[(modes.indexOf(this.repeat) + 1) % modes.length];
+    if (this.repeat === "one") {this.cancelMixFade();this.mixPreparation?.cancel();}
     App.local.set("repeat", this.repeat);
     App.bus.emit("player", this);
   }
@@ -232,6 +367,7 @@ class Player {
 
   seekTo(seconds) {
     if (!this.current || !this.duration) return;
+    this.cancelMixFade();
     const position = Math.max(0, Math.min(this.duration, seconds));
     if (this.resumePosition !== null) this.resumePosition = position;
     else this.audio.currentTime = position;
@@ -245,6 +381,7 @@ class Player {
 
   setVolume(value) {
     this.audio.volume = Math.max(0, Math.min(1, value));
+    if (this.mixFade) this.mixFade.tick();
     App.local.set("volume", this.audio.volume);
   }
 
@@ -324,6 +461,15 @@ class Player {
   }
 
   static get REPEAT_MODES() { return ["off", "all", "one"]; }
+
+  static validTransitions(transitions) {
+    if (!Array.isArray(transitions)) return [];
+    return transitions.filter(plan=>plan && typeof plan.source==="string" && typeof plan.target==="string" &&
+      Number.isFinite(plan.start) && plan.start>=0 && Number.isFinite(plan.seconds) && plan.seconds>=0 &&
+      (plan.offset===undefined || Number.isFinite(plan.offset) && plan.offset>=0) &&
+      (plan.rate===undefined || Number.isFinite(plan.rate) && plan.rate>0) &&
+      (plan.rateRampSeconds===undefined || Number.isFinite(plan.rateRampSeconds) && plan.rateRampSeconds>=0));
+  }
 
   static shuffled(list) {
     const copy = list.slice();

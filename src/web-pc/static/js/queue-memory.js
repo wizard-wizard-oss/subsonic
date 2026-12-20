@@ -14,6 +14,7 @@ class QueueMemory {
     this.timer = null;
     this.saving = null;
     App.bus.on("queue", () => this.record());
+    App.bus.on("mix-plan", () => this.record());
     player.audio.addEventListener("pause", () => { this.record(); this.flush(); });
     this.checkpoint = event => {
       if (!this.enabled) return;
@@ -50,7 +51,7 @@ class QueueMemory {
 
   apply(state) {
     this.restoring = true;
-    try { this.player.restoreQueue(state.songs, state.index, state.position); }
+    try { this.player.restoreQueue(state.songs, state.index, state.position, state.transitions); }
     finally { this.restoring = false; }
   }
 
@@ -107,9 +108,10 @@ class QueueMemory {
 
   record() {
     if (!this.enabled || this.restoring || !this.player.current) return;
-    const next = {songs: this.player.queue.slice(), index: this.player.index, position: this.player.position};
-    if (this.state && JSON.stringify([next.songs, next.index, next.position]) ===
-        JSON.stringify([this.state.songs, this.state.index, this.state.position])) return;
+    const next = {songs:this.player.queue.slice(),index:this.player.index,position:this.player.position,
+                  transitions:this.player.mixTransitions || []};
+    if (this.state && JSON.stringify([next.songs,next.index,next.position,next.transitions]) ===
+        JSON.stringify([this.state.songs,this.state.index,this.state.position,this.state.transitions || []])) return;
     this.revision++;
     this.state = Object.assign(next, {dirty: true, remote: this.state ? this.state.remote : this.remote});
     this.write();                                      // synchrone : un rafraîchissement immédiat conserve l'ajout

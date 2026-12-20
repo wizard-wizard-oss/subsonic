@@ -2,6 +2,21 @@
 .section-head { display: flex; align-items: baseline; justify-content: space-between; margin: 26px 0 12px; }
 section:first-child > .section-head { margin-top: 0; }
 .home-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 28px; }
+.acoustic-invitation { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 14px 16px;
+  border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 10px; background: var(--bg-raised); }
+.acoustic-invitation p { margin: 5px 0 0; color: var(--text-soft); line-height: 1.5; }
+.acoustic-invitation p + p { margin-top: 12px; }
+.acoustic-invitation .acoustic-coverage { margin: 8px 0 14px; color: var(--accent-strong);
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem); font-weight: 600; }
+.acoustic-coverage .link-button { font-size: .85rem; }
+.acoustic-leaders { color: var(--text-soft); font-size: .88rem; margin-bottom: 12px; }
+.acoustic-leaders[hidden] { display: none; }
+.acoustic-leaders ol { display: flex; flex-wrap: wrap; column-gap: 28px; row-gap: 5px; padding-left: 20px; margin: 4px 0; }
+.acoustic-leaders li { color: var(--text); padding-right: 4px; }
+.acoustic-invitation-preview .icon { vertical-align: middle; color: var(--accent-strong); }
+.acoustic-invitation-toggle { flex: none; display: inline-flex; align-items: center; gap: 5px; }
+.acoustic-invitation-content[hidden] { display: none; }
+main > .acoustic-invitation { margin-bottom: 16px; }
 .loading { color: var(--text-dim); font-size: 28px; padding: 40px; text-align: center; }
 .page-error { color: var(--danger); }
 .page-head { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
@@ -222,7 +237,7 @@ td.album a { display: block; overflow: hidden; text-overflow: ellipsis; white-sp
 td.fav, td.more { width: 32px; text-align: center; }
 td.more { width: 92px; white-space: nowrap; }
 td.more .link-button { opacity: 0; font-size: 18px; color: var(--text-soft); }
-tr.song:hover td.more .link-button, td.more .link-button:focus-visible { opacity: 1; }
+tr.song:hover td.more .link-button, td.more .link-button:focus-visible, td.more .song-acoustic-mix { opacity: 1; }
 td.album a { color: var(--text-soft); }
 
 .comments { max-width: 860px; }

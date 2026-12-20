@@ -67,6 +67,11 @@ class AcousticAudio {
   async open(song, task) {
     this.decoded = null;
     const url = "/api/acoustic/audio?" + new URLSearchParams({id:song,token:task.job.token});
+    this.preview=null;
+    if (task.previewPassages && task.previewSampleRate===this.input.rate && task.job.duration>0) {
+      this.preview={url,interval:task.interval};
+      return task.job.duration;
+    }
     if (this.accelerated && task.job.duration > 0 && task.job.duration <= task.fastDuration) {
       try { this.decoded = await this.decode(url, task.fastBytes); }
       catch (error) { if (this.stopped) throw error; }
@@ -90,6 +95,7 @@ class AcousticAudio {
     }
   }
   async capture(start, seconds) {
+    if (this.preview) return this.previewPassage(start,seconds);
     if (this.decoded) return this.decodedPassage(start, seconds);
     const ctx = this.context, media = this.media;
     const needed = Math.ceil(seconds * ctx.sampleRate);
@@ -128,6 +134,16 @@ class AcousticAudio {
     const source = offline.createBufferSource();
     source.buffer = buffer; source.connect(offline.destination); source.start();
     return (await offline.startRendering()).getChannelData(0);
+  }
+  async previewPassage(start,seconds) {
+    const index=Math.round(start/this.preview.interval);
+    const response=await fetch(this.preview.url+"&sample="+index,{signal:this.abort.signal});
+    if (!response.ok) throw new Error("media");
+    const pcm=new DataView(await response.arrayBuffer());
+    if (!pcm.byteLength) throw new Error("empty");
+    const samples=new Float32Array(Math.ceil(seconds*this.input.rate));
+    for (let i=0;i<Math.min(samples.length,Math.floor(pcm.byteLength/2));i++) samples[i]=pcm.getInt16(i*2,true)/32768;
+    return samples;
   }
   close() {
     this.stopped = true; this.abort.abort(); this.decoded = null;

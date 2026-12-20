@@ -1,7 +1,7 @@
 "use strict";
 /* Contribution sur une seule tâche à la fois, visible dans le menu du compte. */
 const AcousticAuto = (() => {
-  let active, generation = 0, timer, enabled, bound = false, running, manual = false;
+  let active, generation = 0, timer, enabled, bound = false, running, manual = false, playbackPriority=false;
   let metrics = {started:0,tracks:0,passages:0};
   const button = () => document.getElementById("acoustic-auto");
   const key = () => "acoustic-auto:" + App.user.id;
@@ -19,7 +19,7 @@ const AcousticAuto = (() => {
   }
   function schedule(delay) {
     clearTimeout(timer);
-    if (enabled && App.user && !manual)
+    if (enabled && App.user && !manual && !playbackPriority)
       timer = setTimeout(run, delay);
   }
   async function contribute(id) {
@@ -48,7 +48,7 @@ const AcousticAuto = (() => {
     }
   }
   async function run() {
-    if (!enabled || manual || !App.can("stream") || running===generation) return;
+    if (!enabled || manual || playbackPriority || !App.can("stream") || running===generation) return;
     const id = generation;
     running=id;
     try {
@@ -72,6 +72,7 @@ const AcousticAuto = (() => {
     let preference;
     try {preference=localStorage.getItem(key());} catch (_) {}
     enabled = preference!=="off";
+    playbackPriority=hasPlayback(App.player);
     if (!bound) {
       bound=true;
       button().addEventListener("click",()=>{
@@ -80,6 +81,12 @@ const AcousticAuto = (() => {
         stop(); paint(); if (enabled) schedule(0);
       });
       window.addEventListener("hashchange",()=>{manual=false; schedule(1000);});
+      App.bus.on("player",player=>{
+        const priority=hasPlayback(player);
+        if (priority===playbackPriority) return;
+        playbackPriority=priority;
+        if (priority) stop(); else schedule(1500);
+      });
     }
     paint();
     if (enabled && preference===null) {
@@ -88,7 +95,8 @@ const AcousticAuto = (() => {
     }
     schedule(1500);
   }
+  function hasPlayback(player) {return !!(player?.playing || player?.audioWaiting && player.current);}
   function beginManual() { manual=true; stop(); }
-  function endManual() { manual=false; }
+  function endManual() { manual=false; schedule(1500); }
   return {start,stop,beginManual,endManual,metrics:()=>metrics};
 })();

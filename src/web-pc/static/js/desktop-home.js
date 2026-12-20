@@ -14,7 +14,7 @@ const DesktopHome = (() => {
       this.resume = new HomeResume(route);
       HomeSections.attach(this.resume.root, "resume", App.t("home.resume"));
       this.invitation = new HomeVotes(this);
-      this.root = App.el("div.desktop-home", {}, this.resume.root);
+      this.root = App.el("div.desktop-home", {}, Views.acousticInvitation(), this.resume.root);
       App.clear(main).append(this.root);
     }
 

@@ -13,33 +13,78 @@ const acousticDeviceId = (() => {
     return id;
   };
 })();
-function nextAcousticTask() {
-  return App.api.post("/api/acoustic/v4/next", {});
+function nextAcousticTask(song) {
+  return App.api.post("/api/acoustic/v4/next", song ? {song} : {});
 }
 
 // Une seule transmission validée par passage. Le jeton et l’index protègent aussi les reprises concurrentes.
-async function analysePassages(audio, task, update, acknowledged) {
+async function analysePassages(audio, task, update, acknowledged, active=()=>true) {
   const job = task.job;
+  const end=job.passage+(task.previewPassages || Infinity);
+  const cancelled=()=>audio.stopped || !active();
+  const release=index=>App.api.post("/api/acoustic/v4/passage",{song:job.song,token:job.token,index,release:true}).catch(()=>{});
   const save = (index, duration, details) => App.api.post("/api/acoustic/v4/passage",
-    {song:job.song, token:job.token, index, duration, ...details, device:acousticDeviceId(), retry:audio.automatic===true});
+    {song:job.song, token:job.token, index, duration, ...details, device:acousticDeviceId(), retry:audio.automatic===true,
+      ...(details.vector && index+1>=end ? {release:true} : {})});
   let duration;
   try { duration = job.duration || 0; const actual = await audio.open(job.song, task); duration ||= Math.ceil(actual); }
-  catch (error) { if (audio.stopped) return; await save(job.passage, 0, {vector:null}); return; }
+  catch (error) { if (cancelled()) {await release(job.passage);return "cancelled";} await save(job.passage, 0, {vector:null}); return "failed"; }
   if (!Number.isFinite(duration) || duration <= 0) { await save(job.passage, 0, {vector:null}); return; }
   let interval = task.interval;
-  for (let index = job.passage; index*interval < duration && !audio.stopped; index++) {
+  for (let index = job.passage; index*interval < duration; index++) {
+    if (cancelled()) {await release(index);return "cancelled";}
     const start = index*interval;
     update(index+1, Math.ceil(duration/interval));
     let samples;
     try { samples = await audio.capture(start, Math.min(task.seconds, duration-start)); }
-    catch (error) { if (audio.stopped) return; await save(index, duration, {vector:null}); return; }
-    if (audio.stopped) return;
-    const details = await audio.request(samples);
-    if (audio.stopped) return;
+    catch (error) { if (cancelled()) {await release(index);return "cancelled";} await save(index, duration, {vector:null}); return "failed"; }
+    if (cancelled()) {await release(index);return "cancelled";}
+    let details;
+    try {details=await audio.request(samples);}
+    catch (error) {await release(index);if (cancelled()) return "cancelled";throw error;}
+    if (cancelled()) {await release(index);return "cancelled";}
     const result = await save(index, duration, details);
-    if (result.status === "more" || result.status === "saved") acknowledged(result.status === "saved");
-    if (result.status !== "more") return;
+    if (["more","saved","paused"].includes(result.status)) acknowledged(result.status === "saved");
+    if (result.status !== "more") return result.status;
     interval = result.interval || interval;
+  }
+}
+
+let mixReferenceRunning=false;
+async function analyseMixReference(song,active=()=>true,signal) {
+  if (mixReferenceRunning || !active()) return false;
+  mixReferenceRunning=true;
+  if (typeof AcousticAuto!=="undefined") AcousticAuto.beginManual();
+  let audio;
+  const stop=()=>audio?.close();
+  signal?.addEventListener("abort",stop,{once:true});
+  const unsubscribe=App.bus.on("playback-request",()=>{if (!active()) stop();});
+  try {
+    let task=await nextAcousticTask(song);
+    for (let attempt=0;task.status==="waiting" && attempt<2 && active();attempt++) {
+      await new Promise(resolve=>setTimeout(resolve,1500));
+      task=await nextAcousticTask(song);
+    }
+    if (task.status==="complete") return true;
+    if (!task.job) return false;
+    if (!active()) {
+      await App.api.post("/api/acoustic/v4/passage",{song,token:task.job.token,index:task.job.passage,release:true});
+      return false;
+    }
+    audio=new AcousticAudio(true,true);
+    try {await audio.initialize();}
+    catch (error) {
+      await App.api.post("/api/acoustic/v4/passage",{song,token:task.job.token,index:task.job.passage,release:true}).catch(()=>{});
+      throw error;
+    }
+    const result=await analysePassages(audio,task,()=>{},()=>{},active);
+    return result==="paused" || result==="saved";
+  } finally {
+    signal?.removeEventListener("abort",stop);
+    unsubscribe();
+    if (audio) audio.close();
+    mixReferenceRunning=false;
+    if (typeof AcousticAuto!=="undefined") AcousticAuto.endManual();
   }
 }
 

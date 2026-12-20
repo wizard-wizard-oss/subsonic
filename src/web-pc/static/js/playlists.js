@@ -198,7 +198,7 @@ Views.playlist = (() => {
   return {
     /** focus : rang de la ligne à reprendre au clavier, après un déplacement (la page est alors relue sans « … »). */
     async render(main, route, focus) {
-      if (focus === undefined) App.clear(main).appendChild(el("div.loading", {text: "…"}));
+      if (focus === undefined) App.clear(main).appendChild(el("div.loading.loading-indicator", {role: "status", text: t("playlist.loading_tracks")}));
       this.stop();
       this.off = App.bus.on("playlist-changed", id => { if (id === route.id && !route.stale) this.render(main, route); });
       let data;

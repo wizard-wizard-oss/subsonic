@@ -119,6 +119,9 @@ class HomeSelectionsTest(unittest.TestCase):
                                 ('Alternative R&B', 'soul'), ('Funk / Soul', 'soul'),
                                 ('Jazz+Funk', 'jazz'), ('Stoner Rock', 'rock'),
                                 ('Trap', 'hiphop'), ('Electronic', 'electronic'),
+                                ('triphop', 'electronic'), ('progressivetechno', 'electronic'),
+                                ('melodichouse', 'electronic'), ('drumandbass', 'electronic'),
+                                ('boombap','hiphop'), ('neosoul','soul'), ('bossanova','world'),
                                 ('Inconnu', ''), ('', '')]:
             with self.subTest(genre=genre):
                 self.assertEqual(family_of(genre), expected)

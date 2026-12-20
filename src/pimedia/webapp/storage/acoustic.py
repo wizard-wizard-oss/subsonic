@@ -1,16 +1,21 @@
 import secrets
-from ..acoustic.entities import (AcousticProfile, Checkpoint, Contributor, ContributionTotals,
-                                 HistoricalPassages, InventoryCounts, Job, PendingTrack)
+from ..acoustic.entities import (AcousticProfile, Checkpoint, Contributor, ContributionLeader, ContributionTotals,
+                                 HistoricalPassages, InventoryCounts, Job, MixTrack, MixPassage, PendingTrack)
+from ..acoustic.details import PassageDetails
 from ..acoustic.sampling import ACTIVE_SECONDS, interval_for
 
 LEASE_SECONDS = 300
-PROFILE_JOIN = " FROM acoustic_tracks t LEFT JOIN acoustic_legacy l ON l.song=t.song AND l.complete=1"
+PROFILE_TABLE = " FROM acoustic_tracks t"
+PROFILE_LEGACY_JOIN = " LEFT JOIN acoustic_legacy l ON l.song=t.song AND l.complete=1"
+PROFILE_JOIN = PROFILE_TABLE+PROFILE_LEGACY_JOIN
 PROFILE_VECTOR = "COALESCE(t.vector,l.vector)"
 PROFILE_AVAILABLE = "t.listed=1 AND "+PROFILE_VECTOR+" IS NOT NULL"
 PROFILE_ORDER = " ORDER BY t.plays DESC,t.song"
-QUEUE_PENDING = "t.listed=1 AND t.detail_complete=0 AND t.available>=0"
-QUEUE_ORDER = (" ORDER BY "+PROFILE_VECTOR+" IS NOT NULL, CASE WHEN "+PROFILE_VECTOR+" IS NOT NULL THEN t.duration END,"
-               " t.plays DESC,t.song")
+DIFFERENT_ARTIST = "(s.artist_key='' OR t.artist_key<>s.artist_key)"
+DETAIL_PENDING = "t.listed=1 AND t.detail_complete=0"
+QUEUE_PENDING = DETAIL_PENDING+" AND t.available>=0"
+QUEUE_ORDER = (" ORDER BY t.plays DESC,"+PROFILE_VECTOR+" IS NOT NULL, CASE WHEN "+PROFILE_VECTOR+
+               " IS NOT NULL THEN t.duration END,t.song")
 
 
 def historical_passages(connection, after, limit):
@@ -41,11 +46,12 @@ class AcousticRepository:
                     conn.execute("UPDATE acoustic_tracks SET listed=0,token=NULL,owner_id=NULL,available=0 "
                                  "WHERE listed=1 AND inventory_seen=0")
 
-    def claim(self, now, owner=None):
+    def claim(self, now, owner=None, song=None):
         with self.db.transaction() as conn:
-            row = conn.execute("SELECT t.song,t.detail_passage,t.duration"+PROFILE_JOIN+" WHERE "+QUEUE_PENDING+
-                               " AND t.available<=?"
-                               + QUEUE_ORDER + " LIMIT 1", (now,)).fetchone()
+            where,params,order=(QUEUE_PENDING+" AND t.available<=?",(now,),QUEUE_ORDER) if song is None else (
+                DETAIL_PENDING+" AND t.available<=? AND t.song=?",(now,song),"")
+            row=conn.execute("SELECT t.song,t.detail_passage,t.duration"+PROFILE_JOIN+
+                             " WHERE "+where+order+" LIMIT 1",params).fetchone()
             if row:
                 job = Job(row[0], secrets.token_hex(16), row[1], row[2])
                 conn.execute("UPDATE acoustic_tracks SET token=?, available=?, owner_id=? WHERE song=?",
@@ -61,7 +67,7 @@ class AcousticRepository:
                           "WHERE song=? AND token=? AND detail_passage=? AND owner_id IS ?", (song,token,index,owner))
         return Checkpoint(*row) if row else None
 
-    def save(self, song, token, index, duration, data, final, now, owner=None, state=None, construction=None, device="", retention=ACTIVE_SECONDS, *, details):
+    def save(self, song, token, index, duration, data, final, now, owner=None, state=None, construction=None, device="", retention=ACTIVE_SECONDS, *, details, release=False):
         with self.db.transaction() as conn:
             changed = conn.execute("UPDATE acoustic_tracks SET duration=?, detail_passage=detail_passage+1,"
                                    "detail_complete=?, detail_accumulated=?, detail_structure_state=?,"
@@ -71,7 +77,7 @@ class AcousticRepository:
                                    "token=CASE WHEN ? THEN NULL ELSE token END, available=? "
                                    "WHERE song=? AND token=? AND detail_passage=? AND owner_id IS ?",
                                    (duration,final,None if final else data,state,final,final,data,
-                                    final,construction,final,0 if final else now+LEASE_SECONDS,
+                                    final,construction,final or release,0 if final or release else now+LEASE_SECONDS,
                                     song,token,index,owner))
             if changed.rowcount:
                 conn.execute("INSERT INTO acoustic_passages VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -121,6 +127,12 @@ class AcousticRepository:
             "count(CASE WHEN "+QUEUE_PENDING+" AND "+PROFILE_VECTOR+" IS NOT NULL THEN 1 END),"
             "count(CASE WHEN t.listed=1 AND t.detail_complete=1 THEN 1 END)"+PROFILE_JOIN))
 
+    def contribution_leaders(self,limit):
+        rows=self.db.query("SELECT u.username,count(*) AS tracks FROM acoustic_tracks t "
+                           "JOIN users u ON u.id=t.owner_id WHERE t.detail_complete=1 "
+                           "GROUP BY u.id ORDER BY tracks DESC,u.username COLLATE NOCASE,u.id LIMIT ?",(limit,))
+        return [ContributionLeader(*row) for row in rows]
+
     def vector(self, song):
         row = self.db.one("SELECT "+PROFILE_VECTOR+PROFILE_JOIN+
                           " WHERE "+PROFILE_AVAILABLE+" AND t.song=?",(song,))
@@ -130,7 +142,7 @@ class AcousticRepository:
         yield from self.db.connection().execute(
             "SELECT t.song,"+PROFILE_VECTOR+PROFILE_JOIN+" JOIN acoustic_tracks s ON s.song=? "
             "WHERE "+PROFILE_AVAILABLE+" AND t.song<>s.song "
-            "AND (? OR s.artist_key='' OR t.artist_key<>s.artist_key) "
+            "AND (? OR "+DIFFERENT_ARTIST+") "
             "AND (NOT ? OR (s.genre_key<>'' AND t.genre_key<>'' AND t.genre_key<>s.genre_key))",
             (song,include_artist,other_genre))
 
@@ -158,11 +170,49 @@ class AcousticRepository:
                           " WHERE "+PROFILE_AVAILABLE+" AND t.song=?", (song,))
         return AcousticProfile(*row) if row else None
 
-    def mix_candidates(self, song, after, limit):
-        rows = self.db.query("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+PROFILE_JOIN+
-                             " WHERE "+PROFILE_AVAILABLE+" AND t.song<>? AND t.song>? ORDER BY t.song LIMIT ?",
-                             (song, after, limit))
+    def mix_candidates(self, song, after, limit, include_artist=True):
+        join = PROFILE_TABLE+" INDEXED BY sqlite_autoindex_acoustic_tracks_1"+PROFILE_LEGACY_JOIN
+        rows = self.db.query("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction,t.artist_key"+
+                             join+" JOIN acoustic_tracks s ON s.song=? WHERE "+PROFILE_AVAILABLE+
+                             " AND t.song<>s.song AND (? OR (t.artist_key<>'' AND "+DIFFERENT_ARTIST+"))"
+                             " AND t.song>? ORDER BY t.song LIMIT ?", (song, include_artist, after, limit))
         return [AcousticProfile(*row) for row in rows]
+
+    def mix_track(self, song):
+        row = self.db.one("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.artist_key,t.duration,t.construction,"
+                          "(t.detail_complete=1 OR t.detail_passage>0),t.detail_complete"+
+                          PROFILE_JOIN+" WHERE "+PROFILE_AVAILABLE+" AND t.song=?", (song,))
+        return MixTrack(*row) if row else None
+
+    def mix_tracks(self, after, limit):
+        # La pagination par identifiant doit parcourir la clé primaire. L'index de priorité
+        # sur listed provoque sinon un tri du catalogue entier à chaque page.
+        join = PROFILE_TABLE+" INDEXED BY sqlite_autoindex_acoustic_tracks_1"+PROFILE_LEGACY_JOIN
+        rows = self.db.query("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.artist_key,t.duration,t.construction,"
+                             "(t.detail_complete=1 OR t.detail_passage>0),t.detail_complete"+
+                             join+" WHERE "+PROFILE_AVAILABLE+" AND t.song>? ORDER BY t.song LIMIT ?",
+                             (after, limit))
+        return [MixTrack(*row) for row in rows]
+
+    def mix_passages(self, songs):
+        if not songs:
+            return []
+        # Début, deuxième passage (entrée possible), milieu et fin, avant de lire les BLOB.
+        placeholders = ",".join("?" for _ in songs)
+        rows = self.db.query(
+            "WITH ranked AS (SELECT song,position,row_number() OVER w AS n,"
+            "count(*) OVER (PARTITION BY song) AS total FROM acoustic_passages WHERE song IN ("+placeholders+
+            ") WINDOW w AS (PARTITION BY song ORDER BY position)) "
+            "SELECT p.* FROM ranked r JOIN acoustic_passages p USING(song,position) "
+            "WHERE r.n IN (1,2,(r.total+1)/2,r.total) ORDER BY p.song,p.position", songs)
+        return [MixPassage(row[0], PassageDetails(*row[1:])) for row in rows]
+
+    def cue_passages(self,song,maximum_position=None):
+        if maximum_position is None:
+            rows=self.db.query("SELECT * FROM acoustic_passages WHERE song=? ORDER BY position DESC LIMIT 1",(song,))
+        else:
+            rows=self.db.query("SELECT * FROM acoustic_passages WHERE song=? AND position<=? ORDER BY position",(song,maximum_position))
+        return [PassageDetails(*row[1:]) for row in rows]
 
     def contributors(self, now, rate_seconds, active_seconds, limit, offset):
         grouping = ("WITH active AS (SELECT device, sum(CASE WHEN second>? THEN tracks ELSE 0 END) AS tracks, "

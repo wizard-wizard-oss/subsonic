@@ -176,6 +176,17 @@ App.toast = function (text, kind, action) {
   setTimeout(() => toast.remove(), shown + 400);
 };
 
+/** Message d'attente conservé jusqu'à la fin de l'opération qui l'a ouvert. */
+App.loadingToast = function (text) {
+  const label = App.el("span", {text});
+  const toast = App.el("div.toast.loading-indicator", {role: "status"}, label);
+  document.getElementById("toasts")?.appendChild(toast);
+  return {
+    update(message) { if (label.textContent !== message) label.textContent = message; },
+    close() { toast.remove(); }
+  };
+};
+
 /* ---------- petit bus d'événements de la page ---------- */
 App.bus = {
   listeners: {},

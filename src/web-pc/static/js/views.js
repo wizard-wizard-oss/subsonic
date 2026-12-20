@@ -134,8 +134,8 @@ const Views = (() => {
         type: "button", title: App.t("album.song_radio"), "aria-label": App.t("album.song_radio"),
         onclick: e => { stop(e); playSongRadio(song, e.currentTarget); }, ondblclick: stop}, App.icon("radio", 16)) : null,
       App.can("stream") && !song.ext && typeof AcousticMix !== "undefined" ? el("button.link-button.song-acoustic-mix", {
-        type:"button", title:App.t("acoustic.mix_from_song"), "aria-label":App.t("acoustic.mix_from_song"),
-        onclick:e=>{stop(e); AcousticMix.quick(song,e.currentTarget);}, ondblclick:stop}, App.icon("shuffle",16)) : null,
+        type:"button", title:App.t("acoustic.preset_title"), "aria-label":App.t("acoustic.preset_title"),
+        onclick:e=>{stop(e); AcousticMix.choose(song,e.currentTarget);}, ondblclick:stop}, App.icon("music",16)) : null,
       !song.ext ? ListenLaterUI.recommendButton({kind: "song", source: "subsonic", sourceId: song.id}, true) : null,
       el("button.link-button.song-play-next", {type: "button", title: App.t("album.play_next"),
         onclick: e => { stop(e); App.player.playNext([song]); App.toast("→ " + song.title); }}, App.icon("next", 16)),
@@ -273,6 +273,68 @@ const Views = (() => {
   }
 
   /* ---------- accueil ---------- */
+  function acousticCoverage() {
+    const text=el("span",{text:App.t("home.acoustic_coverage_loading")});
+    const resume=el("button.link-button",{type:"button",text:App.t("home.acoustic_coverage_resume"),hidden:true});
+    const list=el("ol");
+    const leaders=el("div.acoustic-leaders",{hidden:true},App.t("home.acoustic_leaders"),list);
+    const root=el("div.acoustic-coverage-block",{},el("p.acoustic-coverage",{},text," ",resume),leaders);
+    const owner=App.user.id, number=value=>value.toLocaleString("fr-FR",{maximumFractionDigits:1});
+    let remaining=6, delay=15000;
+    const current=()=>root.isConnected && App.user?.id===owner;
+    async function refresh() {
+      if (!current()) return;
+      try {
+        const {initial,detailed,total,leaders:ranking=[]}=await App.api.get("/api/acoustic/coverage");
+        if (!current()) return;
+        const percent=value=>number(total ? 100*value/total : 0);
+        text.textContent=App.t("home.acoustic_coverage",{initial:number(initial),detailed:number(detailed),
+          total:number(total),percent:percent(initial+detailed),detailedPercent:percent(detailed)});
+        App.clear(list);
+        for (const {name,tracks} of ranking) list.append(el("li",{text:App.t("home.acoustic_leader",{name,tracks:number(tracks)})}));
+        leaders.hidden=!ranking.length;
+        if (--remaining>0) {
+          setTimeout(refresh,delay);
+          delay=Math.min(delay*2,120000);
+          return;
+        }
+      } catch (error) {
+        if (!current()) return;
+        if (text.textContent===App.t("home.acoustic_coverage_loading")) text.textContent=App.errorText(error);
+      }
+      resume.hidden=false;
+    }
+    resume.onclick=()=>{remaining=6;delay=15000;resume.hidden=true;refresh();};
+    queueMicrotask(refresh);
+    return root;
+  }
+
+  function acousticInvitation() {
+    if (!App.user || !App.can("stream")) return null;
+    const content = el("div.acoustic-invitation-content", {id:"acoustic-invitation-content"},
+      el("p", {text:App.t("home.acoustic_invitation_text")}),
+      el("p", {text:App.t("home.acoustic_invitation_discovery")}),
+      el("p.acoustic-invitation-preview", {}, el("strong",{text:App.t("home.acoustic_invitation_preview")}), " ",
+        App.t("home.acoustic_invitation_player"), " ", App.icon("music",16), " ",
+        App.t("home.acoustic_invitation_list")),
+      el("p", {text:App.t("home.acoustic_invitation_profiles")}),
+      el("p", {text:App.t("home.acoustic_invitation_progress")}));
+    const toggle = el("button.link-button.acoustic-invitation-toggle", {type:"button", "aria-controls":content.id});
+    function fold(folded) {
+      content.hidden = folded;
+      toggle.setAttribute("aria-expanded", String(!folded));
+      const label = App.t(folded ? "home.acoustic_invitation_expand" : "home.acoustic_invitation_collapse");
+      App.setIcon(toggle, folded ? "plus" : "minus", 16, false, label);
+    }
+    toggle.addEventListener("click",()=>fold(!content.hidden));
+    fold(false);
+    const lead=el("p.acoustic-invitation-lead",{},App.t("home.acoustic_invitation_help")," ",
+      el("strong",{text:App.t("home.acoustic_invitation_action")})," ",App.t("home.acoustic_invitation_silent"));
+    return el("section.acoustic-invitation", {},
+      el("div.acoustic-invitation-body", {}, el("strong",{text:App.t("home.acoustic_invitation_title")}),lead,
+        acousticCoverage(),content),toggle);
+  }
+
   const home = {
     destroy() { if (typeof DesktopHome !== "undefined") DesktopHome.destroy(); },
     async render(main, route) {
@@ -283,6 +345,7 @@ const Views = (() => {
         if (route.stale) return;           // on a changé de page entre-temps
         App.clear(main);
         App.append(main, [
+          acousticInvitation(),
           LibraryStatistics.render(data.statistics),
           el("section", {}, heading(App.t("home.newest")), albumGrid(data.newest)),
           el("section.most-played", {}, heading(App.t("home.most_played")), albumGrid(data.mostPlayed, {showPlays: true})),
@@ -588,5 +651,5 @@ const Views = (() => {
     destroy() { FavoritesView.destroy(); },
   };
 
-  return {home, artist, album, search, favorites, albums, heading, songTable, albumGrid, albumCard, albumCardActions};
+  return {home, artist, album, search, favorites, albums, heading, songTable, albumGrid, albumCard, albumCardActions, acousticInvitation};
 })();

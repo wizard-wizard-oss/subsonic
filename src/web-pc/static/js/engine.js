@@ -5,7 +5,8 @@
    Aucun contournement : ni bloqueur de publicité, ni téléchargement. */
 
 const YT_STATE = {ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3};
-const AUDIO_EVENTS = ["play", "pause", "timeupdate", "durationchange", "volumechange", "ended", "error"];
+const AUDIO_EVENTS = ["play", "playing", "pause", "waiting", "stalled", "seeking", "seeked", "canplay",
+                      "timeupdate", "durationchange", "volumechange", "ended", "error"];
 
 /** Charge l'API YouTube une seule fois, au premier titre YouTube. */
 class YouTubeLoader {
@@ -60,16 +61,53 @@ class PlaybackEngine extends EventTarget {
     this.youtubeError = null;
     this.level = audio.volume;
     this.audioStart = null;
+    this.bindAudio(audio);
+    setInterval(() => { if (this.videoId && this.state === YT_STATE.PLAYING) this.emit("timeupdate"); }, 500);
+  }
+
+  bindAudio(audio) {
     audio.addEventListener("loadedmetadata", () => {
-      if (this.audioStart === null || this.isYouTube || this.isSoundCloud) return;
+      if (audio !== this.audio || this.audioStart === null || this.isYouTube || this.isSoundCloud) return;
       const position = this.audioStart;
       this.audioStart = null;
       audio.currentTime = position;
     });
     for (const kind of AUDIO_EVENTS) {
-      audio.addEventListener(kind, () => { if (!this.videoId && !this.sound) this.emit(kind); });
+      audio.addEventListener(kind, () => { if (audio === this.audio && !this.videoId && !this.sound) this.emit(kind); });
     }
-    setInterval(() => { if (this.videoId && this.state === YT_STATE.PLAYING) this.emit("timeupdate"); }, 500);
+  }
+
+  adoptAudio(incoming, rampSeconds=0) {
+    this.cancelRateRamp();
+    const outgoing = this.audio;
+    this.audio = incoming;
+    this.audioStart = null;
+    outgoing.pause();
+    outgoing.removeAttribute("src");
+    outgoing.load();
+    incoming.volume = this.level;
+    this.bindAudio(incoming);
+    this.rampRate(incoming,rampSeconds);
+  }
+
+  rampRate(audio,seconds) {
+    const rate=audio.playbackRate,start=audio.currentTime;
+    if (!(seconds>0) || rate===1) {audio.playbackRate=1;return;}
+    const update=()=>{
+      const progress=Math.max(0,Math.min(1,(audio.currentTime-start)/seconds));
+      audio.playbackRate=rate+(1-rate)*progress;
+      if (progress>=1) this.cancelRateRamp();
+    };
+    this.rateRamp=()=>{
+      audio.removeEventListener("timeupdate",update);
+      audio.playbackRate=1;
+    };
+    audio.addEventListener("timeupdate",update);
+  }
+
+  cancelRateRamp() {
+    if (this.rateRamp) this.rateRamp();
+    this.rateRamp=null;
   }
 
   emit(kind) { this.dispatchEvent(new Event(kind)); }
@@ -117,6 +155,7 @@ class PlaybackEngine extends EventTarget {
   }
 
   stop() {
+    this.cancelRateRamp();
     this.leaveYouTube();
     this.leaveSoundCloud();
     this.audio.pause();
@@ -127,6 +166,7 @@ class PlaybackEngine extends EventTarget {
 
   /* --- sources --- */
   playUrl(url, position = 0) {
+    this.cancelRateRamp();
     this.leaveYouTube();
     this.leaveSoundCloud();
     this.audioStart = position;
@@ -135,6 +175,7 @@ class PlaybackEngine extends EventTarget {
   }
 
   playYouTube(videoId, position = 0) {
+    this.cancelRateRamp();
     this.leaveSoundCloud();
     this.audio.pause();
     this.audio.removeAttribute("src");
@@ -195,6 +236,7 @@ class PlaybackEngine extends EventTarget {
   /** Titre SoundCloud (url : « https://api.soundcloud.com/tracks/<n> ») : un nouveau lecteur officiel par titre,
       dans la fenêtre vidéo. Son API répond par événements : position et durée sont gardées au fil de l'eau. */
   playSoundCloud(url, position = 0) {
+    this.cancelRateRamp();
     this.leaveYouTube();
     this.leaveSoundCloud();
     this.audio.pause();

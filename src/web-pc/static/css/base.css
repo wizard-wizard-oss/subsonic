@@ -97,6 +97,13 @@ img.cover.empty { background: linear-gradient(135deg, var(--bg-hover), var(--bg-
 .toast { display: flex; align-items: center; gap: 14px; }
 .toast-action { color: var(--accent); font-weight: 600; white-space: nowrap; }
 .toast.leaving { opacity: 0; }
+.loading-indicator { display: flex; align-items: center; gap: 10px; }
+.loading-indicator::before { content: ""; width: 16px; height: 16px; flex: none; box-sizing: border-box;
+  border: 2px solid var(--line); border-top-color: var(--accent-strong); border-radius: 50%;
+  animation: loading-spin .8s linear infinite; }
+@keyframes loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading-indicator::before { animation: none; } }
+.loading.loading-indicator { justify-content: center; font-size: 15px; }
 
 /* fenêtres */
 .veil { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); display: grid; place-items: center; z-index: 50; padding: 16px; }

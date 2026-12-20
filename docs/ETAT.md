@@ -1,5 +1,124 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Priorité des titres les plus écoutés · 1.66 (publiée le 20/12/2026)
+
+La file des analyses approfondies et son affichage classent désormais les titres d'abord par nombre
+d'écoutes, y compris lorsqu'une ancienne signature est déjà disponible. Les réservations et points
+de reprise sont conservés. Les 60 tests acoustiques et les cinq tests des versions passent.
+Deux fichiers publiés, santé HTTPS et 441 fichiers contrôlés. Sauvegarde ciblée
+`../pimedia-backups/pre-1.66-20261220T173512Z/` et image `pimedia-web:pre-1.66-20261220T173512Z`.
+
+## Attente des réponses API · 1.65.3 (publiée le 20/12/2026)
+
+Le message de création des mix reste visible avec un indicateur animé jusqu'à la réponse de l'API.
+Le chargement des options, les analyses complémentaires et l'ouverture d'une playlist sont aussi signalés.
+Parcours des mix acoustique et classique, de la playlist et du lecteur réussis, cinq tests des versions verts.
+Sept fichiers publiés, santé HTTPS et 441 fichiers contrôlés. Le rendu réel dans Firefox reste à vérifier.
+Sauvegarde ciblée `../pimedia-backups/pre-1.65.3-20261220T102921Z/` et image `pimedia-web:pre-1.65.3-20261220T102921Z`.
+
+## Indication de chargement du lecteur · 1.65.2 (publiée le 20/12/2026)
+
+Le lecteur signale le chargement du titre et l'attente du prochain flux d'un fondu par un cercle animé
+et une indication de statut, retirés lorsque le flux est prêt ou en cas d'erreur. Le parcours du lecteur
+et les cinq tests des versions passent. Six fichiers publiés, santé HTTPS et 441 fichiers contrôlés.
+Le rendu et l'écoute dans Firefox restent à vérifier. Sauvegarde ciblée :
+`../pimedia-backups/pre-1.65.2-20261220T102407Z/` et image `pimedia-web:pre-1.65.2-20261220T102407Z`.
+
+## Priorité à la lecture et aux fondus · 1.65.1 (publiée le 20/12/2026)
+
+Signalement dans Firefox sur un mix progressif : coupures, absence de fondu et passage manuel
+au suivant qui ne démarre pas. La lecture a désormais priorité sur les analyses. Le fondu conserve
+le flux sortant au volume normal jusqu'à ce que le suivant soit prêt. Un fondu court est proposé
+en cas d'incompatibilité rythmique et le passage manuel peut revenir au chargement direct après
+1,5 seconde. Aucune migration. 39 tests Python ciblés et parcours du lecteur, du mix, de l'analyse
+et de l'accueil réussis. Publication de 14 fichiers, 441 fichiers contrôlés dans l'image, santé
+et version HTTPS confirmées. L'écoute effective dans Firefox reste à valider.
+Sauvegarde ciblée : `../pimedia-backups/pre-1.65.1-20261220T100857Z/`
+et image `pimedia-web:pre-1.65.1-20261220T100857Z`.
+
+## Mix évolutifs et analyse prioritaire · 1.65 (publiée le 20/12/2026)
+
+Marsch de Spitzer possède une signature et aucune mesure V4 lors du diagnostic. La demande d'un
+mix progressif déclenche désormais une analyse prioritaire de trois passages si nécessaire, avec
+extraits PCM courts et calcul MusiCNN dans le navigateur. Les profils incomplets sont repris dans
+la file commune sans perdre les passages validés. Au cours d'un mix trop court, les signatures en
+réserve sont enrichies puis insérées à une position compatible avec la progression et les voisins,
+sans déplacer le titre en cours ni le suivant. Aucun changement de schéma.
+58 tests ciblés et les parcours du mix, de l'analyse et du lecteur réussissent. Publication de
+18 fichiers, 441 fichiers de l'image contrôlés, santé et version HTTPS vérifiées. Sur Marsch, les
+trois extraits réels de cinq secondes (0, 15 et 30 secondes) ont été extraits en 2,25 s ; leur calcul
+MusiCNN reste déclenché par le prochain lancement du mix dans le navigateur.
+Sauvegarde ciblée de retour à la 1.64 : `../pimedia-backups/pre-1.65-20261220T092144Z/`
+et image `pimedia-web:pre-1.65-20261220T092144Z`.
+
+## Préparation client des transitions · 1.64 (publiée le 20/12/2026)
+
+Le lecteur prépare deux paires successivement via un worker Web. Le serveur fournit les extraits
+PCM autorisés (12 secondes, puis 30 ou 60 si nécessaire) et les positions de passages déjà analysés.
+Le navigateur estime pulsation, phase, points d'entrée et durée de fondu. Un titre incompatible
+peut être écarté si le suivant fournit une transition mesurée et une signature compatible ; le
+retrait est annulable. Aucun changement de schéma ni recalcul MusiCNN requis.
+Validation ciblée : 44 tests Python et parcours du lecteur, du mix et de l'analyse réussis.
+Publication de 12 fichiers, 440 fichiers de l'image contrôlés, santé HTTPS et worker accessibles.
+Le diagnostic sur deux titres détaillés réels a obtenu deux extraits de 12 secondes et huit repères
+en 1,63 s. La qualité musicale du calage dans le navigateur reste à vérifier par écoute.
+Sauvegarde ciblée de retour à la 1.63 : `../pimedia-backups/pre-1.64-20261220T090026Z/`
+et image `pimedia-web:pre-1.64-20261220T090026Z`.
+
+## Priorité acoustique et contribution · 1.63 (publiée le 20/12/2026)
+
+Les profils progressifs ne filtrent plus par genre ID3 et utilisent les familles estimées par MusiCNN,
+avec des seuils de continuité plus exigeants. Même ambiance utilise les signatures existantes, même
+sans genre. La durée réelle est bornée et un échec de génération reste visible dans la fenêtre de choix.
+L'accueil affiche en tête la consigne de contribution en silence, la couverture et les cinq comptes
+ayant terminé le plus d'analyses approfondies attribuées. Aucun changement de schéma.
+Validation ciblée : 60 tests unitaires et les parcours du mix, du lecteur et de l'accueil réussis.
+Livraison de 13 fichiers, image de 437 fichiers vérifiée, santé et version HTTPS confirmées.
+Sauvegarde ciblée de la version précédente : `../pimedia-backups/pre-1.63-20261220T084033Z/`
+et image `pimedia-web:pre-1.63-20261220T084033Z`.
+
+## Amélioration des mix · 1.62 (publiée le 20/12/2026)
+
+Diversité des artistes, présélection détaillée, recherche de plusieurs chemins et maintien
+de l'ambiance pendant la progression. Indice composite d'intensité et objectif de durée de 75 à
+120 minutes. Fondus dans les trois
+profils, entrée différée possible et affinage rythmique à partir de deux courts extraits locaux.
+Le contrôle de production précédent a montré 23 293 signatures, avec 3 918 profils détaillés ;
+le parcours SQLite optimisé a lu 23 322 profils en 826 ms lors du diagnostic. L'écoute réelle
+reste le critère de calibration des nouveaux coefficients.
+Le paquet destiné au serveur conserve le schéma 40 et les scripts de migration présents en
+production. Les tests cibles des mix et du lecteur réussissent ; les deux écarts constatés lors
+du test unitaire global de ce paquet concernent la compatibilité des deux variantes de l'ancienne
+migration 34 des votes et son empreinte de schéma. Les scripts concernés correspondent aux fichiers
+de la 1.61 déjà en production.
+Le dépôt local passe les 1 446 tests unitaires avec sa migration de compatibilité et le paquet
+de livraison passe tous les parcours navigateur. La 1.62 a été publiée avec 22 fichiers ciblés.
+La version HTTPS, les 436 fichiers de l'image, FFmpeg et la santé du conteneur sont vérifiés.
+Schéma 40 et clés étrangères intègres. Sauvegarde SQLite et image précédente conservées dans
+`../pimedia-backups/pre-1.62-20261220T081725Z/` et `pimedia-web:pre-1.62-20261220T081725Z`.
+Diagnostic en lecture seule après publication : 23 384 signatures utilisables, 4 009 analyses
+détaillées. Depuis un titre détaillé de HVOB, la sélection progressive d'intensité a produit
+106 minutes (22 titres supplémentaires par des artistes distincts, gain d'indice 0,224) et
+celle de tempo 76 minutes. Depuis l'exemple techno, la montée d'intensité atteint 86 minutes.
+L'estimation de pulsation du titre techno de référence est insuffisante pour le mode de tempo.
+Les plans initiaux sur ces exemples proposent surtout des fondus simples ; le calage à partir de
+la lecture reste à éprouver sur les morceaux réels. Le diagnostic mesure le sélecteur acoustique
+avant la résolution des titres auprès de Subsonic et avant la lecture.
+
+## Premiers profils de mix mathématiques · 1.60 (publiée le 20/12/2026)
+
+Découverte transgenre progressive, montée en puissance et tempo/énergie progressifs à partir
+des signatures et passages V4 existants. Fonctions mathématiques et surcharges de paramètres
+par famille côté serveur, accès depuis Mix et depuis la fenêtre ouverte sur un titre. Le lecteur
+prépare un second flux pour les fondus du profil de tempo. Le calage rythmique est une estimation
+locale, avec fondu simple en cas de mesures insuffisantes. Schéma 40 conservé.
+Les coefficients initiaux restent à calibrer par écoute sur la collection réelle.
+L'accueil affiche la couverture réelle, avec 19 375 premières signatures seules et 3 918 analyses
+détaillées au contrôle après publication. Livraison ciblée vérifiée en HTTPS et schéma 40 conservé.
+La 1.61 rétablit l'introduction d'origine du message d'accueil, tout en présentant séparément les profils.
+Version publique et conteneur sain vérifiés.
+Voir [Mix et radios](features/mix-et-radios.md) et [Analyse acoustique](features/analyse-acoustique.md).
+
 ## Compatibilité des votes · schéma 35
 
 La migration 34 du dépôt est conservée. La migration 35 accepte aussi la variante du schéma
@@ -1572,7 +1691,27 @@ Correctifs de revue 1.56.2 : route v4 commune, réconciliation des titres à la 
 Correctifs de revue 1.56.3 : projections du dépôt typées, classement paginé à mémoire bornée,
 familles de genres normalisés et paires résilientes à la disparition de titres.
 
+Version 1.56 publiée le 19/12/2026 : sauvegarde `../pimedia-backups/pre-1.56-20261219T232204Z/`,
+version HTTPS et santé vérifiées, schéma 40, contrôle des clés étrangères vide. 19 335 signatures
+anciennes, 11 376 profils de construction et 19 375 titres analysés au moins une fois au contrôle.
+Volume SQLite : 12,78 Gio libres, réserve de 4 Gio. L'export historique fonctionne en lecture seule.
+Aucun passage détaillé validé au premier contrôle ; une actualisation des navigateurs est nécessaire
+pour utiliser la nouvelle route v4.
+
+Version 1.57 : lien Même ambiance dans le lecteur et icône visible par titre. Mix rapide de sonorités
+et genre proches, sans le titre de départ ni son artiste, minimum cosinus 0,8. Mix pondéré conservé.
+Tests ciblés acoustiques et parcours lecteur/titres verts. Aucun changement de schéma.
+
 Version 1.57.1 : l'onglet Écoutés récemment agrège les écoutes confirmées de tous les comptes PiMedia,
 sans les anciennes lectures techniques de Subsonic. Pagination par curseur et cartes dédupliquées.
 L'accueil personnel reste privé. Aucun changement de schéma ni correction des compteurs Subsonic.
 
+Version 1.58 : message de contribution à l'analyse acoustique sur l'accueil, fermable par compte
+et navigateur. Aucun changement de schéma ni du fonctionnement de la contribution.
+Version 1.59 : texte d'accueil précisant les mix envisagés et l'objectif de couvrir toute la bibliothèque.
+Version 1.59.1 : l’encart d’accueil indique le bouton Même ambiance dans le lecteur et illustre son
+icône dans les listes de titres, avec un aperçu de la couverture de l'analyse au lancement.
+Version 1.59.2 : l'encart d'accueil garde un en-tête visible, même replié. Les anciennes fermetures
+sont reprises comme état replié, avec possibilité de déplier sans recharger la page.
+Version 1.59.3 : le message est déplié par défaut à chaque arrivée sur l’accueil ; le repli est local à la visite.
+Version 1.59.4 : présentation aérée du message de contribution en paragraphes distincts.

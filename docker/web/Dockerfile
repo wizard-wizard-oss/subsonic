@@ -12,6 +12,8 @@ RUN pip install --no-cache-dir -r /tmp/requirements.txt \
     && groupadd --non-unique --gid "$APP_GID" pimedia \
     && useradd --create-home --non-unique --uid "$APP_UID" --gid "$APP_GID" pimedia \
     && mkdir /data && chown pimedia:pimedia /data
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 # Code en lecture seule pour l'utilisateur du site (root reste propriétaire)
 COPY --chmod=u=rwX,go=rX src/pimedia-web.py ./
