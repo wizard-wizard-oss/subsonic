@@ -1571,3 +1571,8 @@ Correctifs de revue 1.56.2 : route v4 commune, réconciliation des titres à la 
 
 Correctifs de revue 1.56.3 : projections du dépôt typées, classement paginé à mémoire bornée,
 familles de genres normalisés et paires résilientes à la disparition de titres.
+
+Version 1.57.1 : l'onglet Écoutés récemment agrège les écoutes confirmées de tous les comptes PiMedia,
+sans les anciennes lectures techniques de Subsonic. Pagination par curseur et cartes dédupliquées.
+L'accueil personnel reste privé. Aucun changement de schéma ni correction des compteurs Subsonic.
+

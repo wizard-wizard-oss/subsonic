@@ -234,7 +234,7 @@ function makeEventSource(jar) {
       url === "/api/albums" ? Object.assign({}, params, {page: 0}) : params);
     return url === "/api/albums" ? Object.assign({}, data, {hasMore: params.page === 0}) : data;
   };
-  for (const kind of ["frequent", "recent"]) {
+  for (const kind of ["frequent"]) {
     w.location.hash = "#/albums/" + kind;
     await until(() => $(".tabs .tab.active").getAttribute("href") === "#/albums/" + kind &&
       $$(".album-card").length === 3 && !$("button.more").hidden);
@@ -244,6 +244,13 @@ function makeEventSource(jar) {
       $$(kind === "frequent" ? ".play-count" : ".album-genre").length === 6 &&
       !$(kind === "frequent" ? ".album-genre" : ".play-count"));
   }
+  app.api.get = beforeAlbumPage;
+  await app.api.post("/api/listening/history",{id:"s1",requestId:"a".repeat(32)});
+  await app.api.post("/api/listening/history",{id:"s4",requestId:"b".repeat(32)});
+  w.location.hash = "#/albums/recent";
+  check("albums : écoutes récentes confirmées, sans les autres albums Subsonic", await until(() =>
+    $(".tabs .tab.active").getAttribute("href") === "#/albums/recent" &&
+    $$(".album-name").map(n => n.textContent).join() === "Post,Arrival") && !$(".play-count"));
   app.api.get = async function(url, params) {
     const data = await beforeAlbumPage.call(this, url, params);
     return url === "/api/albums" ? Object.assign({}, data, {

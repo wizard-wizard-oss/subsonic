@@ -515,7 +515,7 @@ const Views = (() => {
     destroy() { if (this.table && this.table.destroy) this.table.destroy(); this.table = null; },
   };
 
-  /* ---------- albums : toutes les listes de Subsonic, en onglets ---------- */
+  /* ---------- albums : listes de Subsonic et écoutes collectives confirmées, en onglets ---------- */
   const ALBUM_TABS = ["newest", "frequent", "highest", "recent", "random", "starred", "decade", "genre", "alphabetical"];
   const DECADES = [2020, 2010, 2000, 1990, 1980, 1970, 1960, 1950];
 
@@ -535,6 +535,8 @@ const Views = (() => {
       App.append(main, [el("h1", {text: App.t(App.layout === "desktop" ? "nav.library" : "nav.albums")}), tabs]);
       if ((kind === "decade" || kind === "genre") && !route.value) return this.chooser(main, route, kind);
       if (route.value) main.appendChild(heading(kind === "decade" ? App.t("albums.decade", {decade: route.value}) : route.value));
+      this.recentSource = kind === "recent" ? HomeAlbumSource.recent(true) : null;
+      if (this.recentSource) main.appendChild(el("p.muted", {text:App.t("albums.recent_confirmed")}));
       this.grid = albumGrid([]);
       this.more = el("button.more", {type: "button", text: App.t("albums.more"), hidden: true,
                                      onclick: () => this.load(route, kind)});
@@ -544,21 +546,25 @@ const Views = (() => {
     },
     /** Page suivante ajoutée sous les précédentes (« Afficher plus »), sans recharger. */
     async load(route, kind) {
-      this.more.disabled = true;
+      const more = this.more, source = this.recentSource;
+      more.disabled = true;
       try {
-        const data = await App.api.get("/api/albums", {kind, value: route.value || "", page: this.page});
+        const data = source ? await source.read(source.next) : await App.api.get("/api/albums", {kind, value: route.value || "", page: this.page});
         if (route.stale) return;
-        const cards = albumGrid(data.albums, {showPlays: kind === "frequent"});
+        const albums = source ? data.albums.filter(album => !source.ids.has(String(album.id))) : data.albums;
+        if (source) source.append(data);
+        const cards = albumGrid(albums, {showPlays: kind === "frequent"});
         if (this.page === 0) {
           this.grid.replaceWith(cards);
           this.grid = cards;
-        } else {
+        } else if (albums.length) {
+          this.grid.querySelector(":scope > p.muted")?.remove();
           Array.from(cards.querySelectorAll(".album-card")).forEach(card => this.grid.appendChild(card));
         }
         this.page += 1;
-        this.more.hidden = !data.hasMore;
-      } catch (error) { App.toast(App.errorText(error), "error"); }
-      finally { this.more.disabled = false; }
+        more.hidden = source ? source.next === null : !data.hasMore;
+      } catch (error) { if (!route.stale) App.toast(App.errorText(error), "error"); }
+      finally { more.disabled = false; }
     },
     async chooser(main, route, kind) {
       if (kind === "decade") {

@@ -9,6 +9,7 @@ GET /api/acoustic/progress read right=admin limit=None AcousticController.progre
 GET /api/acoustic/queue read right=admin limit=None AcousticController.queue
 GET /api/album read right=None limit=None LibraryController.album
 GET /api/albums read right=None limit=None LibraryController.albums
+GET /api/albums/recent read right=None limit=None PersonalHomeController.recent
 GET /api/artist read right=None limit=None LibraryController.artist
 GET /api/artist/bio read right=None limit=None FactsController.artist_bio
 GET /api/artist/image read right=None limit=None FactsController.artist_image

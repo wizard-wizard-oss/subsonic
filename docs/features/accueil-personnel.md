@@ -308,3 +308,9 @@ Correctif 1.40.1 : le mix réutilise `mixes.spread_artists` pour alterner les ar
 le permet ; le lecteur conserve l’ordre préparé au lieu de le remélanger. Le trait de réduction remplace la croix,
 et la flèche de réaffichage est conservée. Tests ciblés : `test_home_album_mix.py`, `e2e_desktop_home.js`,
 `e2e_home_sections.js`.
+
+Depuis la 1.57.1, l'onglet Albums → Écoutés récemment réutilise le même historique confirmé en agrégeant
+les comptes (`GET /api/albums/recent`), sans exposer leur identité. L'accueil personnel reste isolé par compte.
+L'analyse acoustique n'a jamais enregistré de ligne dans `listening_history`. Les écoutes comptées par les
+applications externes et les écoutes antérieures à l'historique local ne sont pas importées.
+

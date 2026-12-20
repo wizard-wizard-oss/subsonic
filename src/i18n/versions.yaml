@@ -6,6 +6,12 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.57.1"
+  date: 2026-12-20
+  title: "Vraies écoutes récentes"
+  changes:
+    - "L’onglet Écoutés récemment utilise les écoutes collectives confirmées par PiMedia et exclut les anciennes analyses acoustiques du classement."
+
 - version: "1.56.3"
   date: 2026-12-20
   title: "Recherches acoustiques plus fiables"

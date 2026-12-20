@@ -24,10 +24,10 @@ class ListeningHistory:
             listener(user)
         return entry
 
-    def page(self, user, before=None):
+    def page(self, user, before=None, collective=False):
         if before is not None:
             before = entry_id(before)
-        rows = self.repository.recent(user.id, self.targets.library_key, PAGE_SIZE + 1, before)
+        rows = self.repository.recent(None if collective else user.id, self.targets.library_key, PAGE_SIZE + 1, before)
         return HistoryPage(rows[:PAGE_SIZE], rows[PAGE_SIZE - 1].id if len(rows) > PAGE_SIZE else None)
 
     def signals(self, user):
