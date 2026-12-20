@@ -144,7 +144,7 @@ class AcousticAnalysis:
         seed = self.repo.mix_seed(song)
         if seed is None:
             raise MixError("acoustic.seed_unanalysed")
-        if not seed[3] and weights[2] and not any(weights[:2]):
+        if not seed.construction and weights[2] and not any(weights[:2]):
             raise MixError("acoustic.construction_pending")
         songs, partial = [reference], False
         for key, fallback in rank(seed,self.repo.mix_candidates(song),weights):

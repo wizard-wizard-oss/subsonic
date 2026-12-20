@@ -25,6 +25,14 @@ class InventoryCounts:
 
 
 @dataclass(frozen=True)
+class AcousticProfile:
+    song: str
+    vector: bytes
+    genre: str
+    construction: str | None
+
+
+@dataclass(frozen=True)
 class HistoricalPassages:
     song: str
     inventory_plays: int

@@ -73,6 +73,8 @@ class LegacyProfilesTest(unittest.TestCase):
         for key in keys:
             vector = b"\xff\x00" if key != "public" else b"\x00\xff"
             db.execute("INSERT INTO acoustic_legacy VALUES (?, ?, NULL, 1, 1)", (key, vector))
+        self.assertEqual(repo.mix_seed("seed").song, "seed")
+        self.assertEqual({profile.song for profile in repo.mix_candidates("seed")}, {*private, "public"})
         library = Mock()
         def song(user, key):
             if key in private:

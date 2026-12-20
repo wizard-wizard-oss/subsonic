@@ -1,5 +1,5 @@
 import secrets
-from ..acoustic.entities import HistoricalPassages, InventoryCounts, Job
+from ..acoustic.entities import AcousticProfile, HistoricalPassages, InventoryCounts, Job
 from ..acoustic.sampling import ACTIVE_SECONDS, interval_for
 
 LEASE_SECONDS = 300
@@ -151,12 +151,15 @@ class AcousticRepository:
                 conn.execute("UPDATE acoustic_tracks SET inventory_seen=0")
 
     def mix_seed(self, song):
-        return self.db.one("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+PROFILE_JOIN+
-                           " WHERE "+PROFILE_AVAILABLE+" AND t.song=?", (song,))
+        row = self.db.one("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+PROFILE_JOIN+
+                          " WHERE "+PROFILE_AVAILABLE+" AND t.song=?", (song,))
+        return AcousticProfile(*row) if row else None
 
     def mix_candidates(self, song):
-        yield from self.db.connection().execute("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+
-                                                PROFILE_JOIN+" WHERE "+PROFILE_AVAILABLE+" AND t.song<>?",(song,))
+        rows = self.db.connection().execute("SELECT t.song,"+PROFILE_VECTOR+",t.genre_key,t.construction"+
+                                            PROFILE_JOIN+" WHERE "+PROFILE_AVAILABLE+" AND t.song<>?",(song,))
+        for row in rows:
+            yield AcousticProfile(*row)
 
     def contributors(self, now, rate_seconds, active_seconds, limit, offset):
         grouping = ("WITH active AS (SELECT device, sum(CASE WHEN second>? THEN tracks ELSE 0 END) AS tracks, "

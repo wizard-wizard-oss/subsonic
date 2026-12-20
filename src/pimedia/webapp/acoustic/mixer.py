@@ -47,19 +47,18 @@ def construction_score(a,b):
 
 def rank(seed, rows, weights):
     """Classe tous les candidats, pour que le service puisse ignorer les titres inaccessibles."""
-    _, vector, genre, structure = seed
-    construction = json.loads(structure) if structure else None
+    construction = json.loads(seed.construction) if seed.construction else None
     complete, fallback = [], []
-    for key,v,g,s in rows:
-        use_construction = bool(construction and s)
+    for candidate in rows:
+        use_construction = bool(construction and candidate.construction)
         partial = bool(weights[2] and not use_construction)
         active = weights if not partial else (*weights[:2],0)
         if not any(active):
             continue
-        scores = (genre_score(genre,g), texture_score(vector,v),
-                  construction_score(construction,json.loads(s)) if use_construction and active[2] else 0)
+        scores = (genre_score(seed.genre, candidate.genre), texture_score(seed.vector, candidate.vector),
+                  construction_score(construction, json.loads(candidate.construction)) if use_construction and active[2] else 0)
         group = fallback if partial else complete
-        group.append((weighted_score(scores, active), key))
+        group.append((weighted_score(scores, active), candidate.song))
     for group, partial in ((complete, False), (fallback, True)):
         for _, key in sorted(group, reverse=True):
             yield key, partial
