@@ -14,6 +14,12 @@
     - "Les titres retirés de la bibliothèque sont exclus des recherches et mix après l’inventaire, leurs analyses restent conservées."
     - "Les mix cherchent des morceaux supplémentaires lorsque certains titres ne sont pas accessibles au compte."
 
+- version: "1.56.1"
+  date: 2026-12-20
+  title: "Compatibilité des votes"
+  changes:
+    - "La mise à jour conserve les votes et rétablit la recherche des albums sur les anciennes bases."
+
 - version: "1.56"
   date: 2026-12-19
   title: "Analyse musicale détaillée"
