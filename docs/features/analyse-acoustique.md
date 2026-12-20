@@ -198,3 +198,25 @@ Pour une transition dont le calage reste incertain, `acoustic/cues.py` peut déc
 locaux limités à 12 secondes, sans calcul MusiCNN. Il réutilise la résolution de chemin autorisée
 d'`AcousticSource` et les fonctions mathématiques existantes ; FFmpeg est fourni dans l'image Web.
 Les résultats sont temporaires, sans nouvelle migration ni écriture de signatures.
+
+## Contribution permanente du serveur (1.67)
+
+Le service Docker facultatif `acoustic-contributor` traite un seul titre à la fois sur la machine
+Subsonic. Il se connecte à PiMedia avec une clé de service associée à un compte disposant du droit de lecture, réclame les
+réservations V4 existantes, puis utilise les extraits PCM de `/api/acoustic/audio?sample=…`.
+PiMedia lit et décode uniquement le passage réservé à partir du fichier local ; aucun stream
+ni scrobble Subsonic n'est déclenché. Le calcul du modèle est exécuté dans le conteneur Node,
+avec les mêmes poids, `worker.js` et descripteurs que le navigateur. Les passages validés et
+les statistiques de contribution sont enregistrés par le service existant.
+
+La limite Docker par défaut est d'un demi-cœur CPU, configurable via `ACOUSTIC_CPU_LIMIT`.
+L'extraction PCM reste exécutée par le conteneur Web ; cette limite couvre le calcul du contributeur.
+Les résultats sont crédités au compte configuré ; la contribution et son débit apparaissent sur la ligne
+« Serveur Subsonic », avec un identifiant dérivé de la clé de service. La clé autorise uniquement la réservation,
+la lecture audio réservée et la validation V4. En cas d'arrêt, le processus libère le passage courant dès
+que possible ; après une interruption brutale, la réservation expire normalement. Il vérifie
+périodiquement la file et attend si la collection est terminée ou l'espace disque insuffisant.
+
+Code : `src/web-pc/acoustic-contributor/`, `docker/acoustic-contributor/Dockerfile`.
+Tests : `e2e_acoustic_contributor.js` (réservation, reprise, enregistrement et authentification),
+`e2e_acoustic_worker.js` (modèle réel). Voir le déploiement pour l'activation.

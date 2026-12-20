@@ -57,15 +57,15 @@ class AcousticController:
         return ok(self.service.restart().to_api())
 
     def routes(self):
-        return [get("/api/acoustic/audio", self.audio, right="stream"),
+        return [get("/api/acoustic/audio", self.audio, right="stream", worker=True),
                 get("/api/acoustic/progress", self.progress, right="admin"),
                 get("/api/acoustic/coverage", self.coverage, right="stream"),
                 get("/api/acoustic/contributors", self.contributors, right="admin"),
                 get("/api/acoustic/matches", self.matches, right="admin"),
                 get("/api/acoustic/pairs", self.pairs, right="admin"),
                 get("/api/acoustic/queue", self.queue, right="admin"),
-                post("/api/acoustic/v4/next", self.next, right="stream"),
-                post("/api/acoustic/v4/passage", self.passage, right="stream", body_limit=PASSAGE_BODY_LIMIT),
+                post("/api/acoustic/v4/next", self.next, right="stream", worker=True),
+                post("/api/acoustic/v4/passage", self.passage, right="stream", body_limit=PASSAGE_BODY_LIMIT, worker=True),
                 get("/api/acoustic/mix/options", self.mix_configuration, right="stream"),
                 post("/api/acoustic/mix", self.mix, right="stream"),
                 post("/api/acoustic/transition", self.transition, right="stream"),

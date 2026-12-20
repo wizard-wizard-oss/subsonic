@@ -21,6 +21,8 @@ class WebConfig:
     port: int = 8200
     secure_cookie: bool = False       # true dès que le site est servi en HTTPS
     trust_proxy: bool = False         # true derrière Apache/nginx : adresse de la personne lue dans X-Forwarded-For
+    acoustic_user: str = ""
+    acoustic_key: str = ""
     session_days: int = 30
     language: str = "fr"
     ext_jamendo_id: str = ""          # musique d'ailleurs : une clé par source pour tout le site (EXT_… dans le .env)

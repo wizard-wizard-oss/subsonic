@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.67"
+  date: 2026-12-20
+  title: "Contribution acoustique du serveur"
+  changes:
+    - "Un processus dédié peut compléter les analyses acoustiques en continu, avec une utilisation du processeur limitée pour préserver la lecture musicale."
+    - "La contribution du serveur est créditée au compte configuré et son débit apparaît sur une ligne distincte."
+
 - version: "1.66"
   date: 2026-12-20
   title: "Analyse approfondie des titres les plus écoutés"
