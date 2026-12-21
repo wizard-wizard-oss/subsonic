@@ -115,6 +115,7 @@ POST /api/cover/save write right=upload limit=16384 CoverController.save
 POST /api/discogs/artist-link write right=None limit=16384 DiscogsController.choose_artist
 POST /api/discogs/artist-refresh write right=None limit=16384 DiscogsController.refresh_artist
 POST /api/ext/alternative write right=None limit=16384 ExtMusicController.alternative
+POST /api/ext/error write right=None limit=16384 ExtMusicController.error
 POST /api/ext/favorite write right=None limit=16384 ExtMusicController.favorite
 POST /api/ext/link write right=None limit=16384 ExtMusicController.add_link
 POST /api/ext/played write right=None limit=16384 ExtMusicController.played

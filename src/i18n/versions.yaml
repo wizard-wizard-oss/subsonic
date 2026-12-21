@@ -6,6 +6,31 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.48.1"
+  date: 2026-12-15
+  title: "Espace récupéré pendant la lecture YouTube"
+  changes:
+    - "Quand le salon et les paroles sont fermés, la lecture YouTube ne réserve plus une colonne vide à droite."
+
+- version: "1.48"
+  date: 2026-12-15
+  title: "Plus de place pour les paroles"
+  changes:
+    - "L’image des vidéos YouTube est masquée sur ordinateur et mobile. Le salon et les paroles récupèrent l’espace réservé à la vidéo, y compris en mode agrandi."
+    - "Les erreurs du lecteur YouTube sont signalées au serveur pour faciliter le diagnostic sur téléphone."
+
+- version: "1.47"
+  date: 2026-12-14
+  title: "Karaoké estimé à partir des lignes"
+  changes:
+    - "Avec la synchronisation enrichie, les mots se colorent aussi lorsque seules les lignes sont horodatées. La mention « Synchronisation estimée » signale ce suivi approximatif."
+
+- version: "1.46"
+  date: 2026-12-13
+  title: "Synchronisation enrichie des paroles"
+  changes:
+    - "Dans le panneau des paroles, activez la synchronisation enrichie pour essayer Better Lyrics quand LRCLIB ne fournit pas les temps des mots. Cette option expérimentale est désactivée par défaut et mémorisée dans ce navigateur."
+
 - version: "1.45"
   date: 2026-12-13
   title: "Les paroles s’allument mot par mot"

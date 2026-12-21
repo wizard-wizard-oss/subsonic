@@ -6,6 +6,8 @@ le service du Pi, réutilisé tel quel. La recherche passe par YouTube Music, sa
 recherches gardées en base (YouTube sans limite, relues tous les 30 jours), limite par personne (contre les abus et
 pour que YouTube ne bloque pas le serveur), vidéos refusées gardées (avec le code d'erreur), vidéos réellement lues
 mises en tête des résultats, et vidéos déjà trouvées retrouvées sans quota."""
+import json
+import logging
 import re
 import threading
 import time
@@ -24,6 +26,8 @@ KEPT_SECONDS = 90 * 86400             # recherche Jamendo réutilisée, vidéo r
 RECHECK_SECONDS = 30 * 86400          # vidéo YouTube gardée : relue (ou oubliée) au bout de 30 jours, règle de YouTube
 RECHECK_EVERY = 3600
 VIDEO_ID = re.compile(r"^[\w-]{6,20}$")
+ERROR_CODE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+LOG = logging.getLogger(__name__)
 # Codes du lecteur intégré qui ne disent rien de la vidéo : paramètre invalide (2), lecteur HTML5 (5), lecteur mal
 # réglé chez nous, sans en-tête Referer (153), YouTube injoignable. Les autres (100 : supprimée, 101 / 150 :
 # intégration interdite par son propriétaire) disent que CETTE vidéo ne se lira pas ici.
@@ -221,6 +225,16 @@ class ExternalMusic:
     def mark_played(self, video_id):
         """Vidéo réellement lue sur le site : elle passera en tête des résultats, et n'est plus « refusée »."""
         self.videos.played(self._video(video_id))
+
+    def report_error(self, user, video_id, code, user_agent):
+        """Diagnostic du navigateur, sans modifier les vidéos refusées ni chercher d'autre version."""
+        video_id = self._video(video_id)
+        if not isinstance(code, str) or not ERROR_CODE.fullmatch(code):
+            raise ExtMusicError("request.invalid")
+        LOG.warning("youtube_playback_error %s", json.dumps({
+            "video_id": video_id, "code": code, "user_id": user.id,
+            "user_agent": str(user_agent or "")[:512],
+        }, ensure_ascii=True))
 
     @staticmethod
     def _video(video_id):

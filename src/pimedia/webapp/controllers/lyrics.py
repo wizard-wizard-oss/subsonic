@@ -9,7 +9,8 @@ class LyricsController:
     def find(self, request, user):
         duration = request.param("duration", "0")
         lyrics = self.lyrics.find(request.param("artist"), request.param("title"), request.param("album"),
-                                  float(duration) if duration.replace(".", "", 1).isdigit() else 0)
+                                  float(duration) if duration.replace(".", "", 1).isdigit() else 0,
+                                  enriched=request.param("better") == "1")
         return ok(lyrics.to_api())
 
     def routes(self):

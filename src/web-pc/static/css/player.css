@@ -93,6 +93,7 @@ body[data-queue="open"] .queue-toggle { color: var(--accent); }
 .lyrics-head h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
 .lyrics-actions { display: flex; align-items: center; gap: 4px; }
 .lyrics-expand { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; font-size: 12px; }
+.lyrics-option { padding: 6px 14px; font-size: 13px; color: var(--text-dim); cursor: pointer; }
 .lyrics-song { padding: 0 14px 8px; color: var(--text-dim); font-size: 13px; border-bottom: 1px solid var(--line); }
 .lyrics-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 30vh 18px; scroll-behavior: smooth; overflow-wrap: anywhere; }
 .lyrics-escape { flex: none; padding: 8px 30px 14px; color: var(--text-soft); font-size: 11px; text-align: right; }
@@ -121,6 +122,9 @@ body[data-video="on"] .chat-panel, body[data-video="on"] .lyrics-panel { padding
 /* un seul lecteur officiel visible : celui de YouTube ou celui de SoundCloud */
 body[data-video-source="soundcloud"] #video-frame { display: none; }
 body[data-video-source="youtube"] .video-window .soundcloud-frame { display: none; }
+/* YouTube : masquer l’image et rendre sa place aux paroles et au salon, même si le lecteur est créé plus tard. */
+body[data-video-source="youtube"] { --video-height: 0px; }
+body[data-video-source="youtube"] .video-window { display: none !important; }
 /* anecdotes, au-dessus des paroles */
 .facts-box { display: flex; gap: 10px; align-items: flex-start; margin: 10px 14px 0; padding: 10px 12px; text-align: left;
              background: var(--bg-hover); border: 1px solid var(--line); border-radius: 10px; color: var(--text); font: inherit; }

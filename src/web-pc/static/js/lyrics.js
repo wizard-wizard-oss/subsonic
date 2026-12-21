@@ -18,6 +18,37 @@ function parseLrc(text) {
   return lines.sort((a, b) => a.start_ms - b.start_ms);
 }
 
+/** Durée relative de chant : groupes de voyelles et pause de ponctuation. */
+function lyricWeight(text) {
+  const vowels = text.normalize("NFD").replace(/\p{M}/gu, "").match(/[aeiouyœæ]+/gi);
+  return (vowels?.length || 1) + (/[.,;:!?…] *$/u.test(text.trimEnd()) ? 0.5 : 0);
+}
+
+/** Calcul unique au chargement. Les longs intervalles laissent une pause avant la ligne suivante. */
+function estimateLyrics(lines, duration) {
+  const measures = lines.map((line, i) => {
+    const tokens = line.text.match(/\S+\s*/gu) || [];
+    const weights = tokens.map(lyricWeight);
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const gap = (lines[i + 1]?.start_ms ?? duration * 1000) - line.start_ms;
+    return {tokens, weights, total, gap};
+  });
+  const rates = measures.filter(m => m.total && m.gap > 0).map(m => m.gap / m.total).sort((a, b) => a - b);
+  const typical = rates[Math.floor((rates.length - 1) / 2)];
+  return lines.map((line, i) => {
+    const {tokens, weights, total, gap} = measures[i];
+    if (!total || !(gap > 0)) return line;
+    const span = Math.min(gap, 2 * typical * total);
+    let elapsed = 0;
+    const words = tokens.map((text, index) => {
+      const start_ms = line.start_ms + Math.round(span * elapsed / total);
+      elapsed += weights[index];
+      return {text, start_ms};
+    });
+    return {...line, words, end_ms: line.start_ms + Math.round(span)};
+  });
+}
+
 class LyricsPanel {
   constructor(player) {
     const el = App.el;
@@ -27,7 +58,7 @@ class LyricsPanel {
     this.title = el("div.lyrics-song");
     this.factBox = this.createFacts();
     this.escapeHint = el("small.lyrics-escape", {text: App.t("lyrics.reduce_hint"), hidden: true});
-    App.append(this.root, [this.createHeader(), this.title, this.factBox, this.body, this.escapeHint]);
+    App.append(this.root, [this.createHeader(), this.title, this.createOption(), this.factBox, this.body, this.escapeHint]);
     this.facts = [];
     this.factIndex = 0;
     this.factTimer = null;
@@ -35,6 +66,16 @@ class LyricsPanel {
     this.resetLines();
     this.userScrolledAt = 0;
     this.bindEvents();
+  }
+
+  createOption() {
+    const key = "betterLyrics";
+    this.better = App.el("input.lyrics-better", {type: "checkbox", checked: App.local.get(key, false) === true,
+      onchange: () => {
+        App.local.set(key, this.better.checked);
+        if (this.player.current) this.load(this.player.current, false);
+      }});
+    return App.el("label.lyrics-option", {}, this.better, App.t("lyrics.enriched"));
   }
 
   createHeader() {
@@ -149,21 +190,29 @@ class LyricsPanel {
     this.current = -1;
   }
 
-  async load(song) {
+  async load(song, withFacts = true) {
+    const request = this.request = {};
     this.songId = song.id;
     this.resetLines();
     this.title.textContent = song.title + (song.artist ? " — " + song.artist : "");
     this.message(App.t("lyrics.searching"));
-    this.loadFacts(song);
+    if (withFacts) this.loadFacts(song);
     let found = {};
     try {
       found = await App.api.get("/api/lyrics", {artist: song.artist || "", title: song.title || "",
-                                                album: song.album || "", duration: song.duration || 0});
+                                                album: song.album || "", duration: song.duration || 0,
+                                                ...(this.better.checked ? {better: "1"} : {})});
     } catch (error) { /* rien trouvé : message ci-dessous */ }
-    if (this.songId !== song.id) return;               // le titre a changé pendant la recherche
+    if (this.request !== request || this.songId !== song.id) return;               // le titre a changé pendant la recherche
     App.clear(this.body);
     this.wordTimed = !!found.timedLines?.length;
-    const lines = this.wordTimed ? found.timedLines : parseLrc(found.synced);
+    let lines = this.wordTimed ? found.timedLines : parseLrc(found.synced);
+    let estimated = false;
+    if (this.better.checked && !this.wordTimed && lines.length) {
+      lines = estimateLyrics(lines, song.duration);
+      estimated = lines.some(line => line.words?.length);
+      this.wordTimed = estimated;
+    }
     if (lines.length) {
       this.lines = lines.map(line => this.renderLine(line));
     } else if (found.plain) {
@@ -172,8 +221,9 @@ class LyricsPanel {
       this.message(App.t("lyrics.none"));
       return;
     }
+    const timing = estimated ? App.t("lyrics.estimated") : this.lines.length ? "" : App.t("lyrics.not_synced");
     this.body.appendChild(App.el("small.lyrics-source", {
-      text: App.t("lyrics.source", {source: found.src}) + (this.lines.length ? "" : App.t("lyrics.not_synced"))}));
+      text: App.t("lyrics.source", {source: found.src}) + timing}));
     this.sync();
   }
 

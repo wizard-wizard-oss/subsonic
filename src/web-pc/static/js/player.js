@@ -9,15 +9,20 @@ class Player {
     this.playbackRevision = 0;
     this.index = -1;
     this.resumePosition = null;
+    this.videoErrors = new Set();
     this.audio.volume = App.local.get("volume", 0.8);
     this.repeat = Player.REPEAT_MODES.includes(App.local.get("repeat")) ? App.local.get("repeat") : "off";
     this.audio.addEventListener("ended", () => this.ended());
     this.audio.addEventListener("error", () => {
       if (!this.current) return;
-      if (this.audio.isYouTube) this.videoRefused(this.current);
+      if (this.audio.isYouTube) {
+        this.reportVideoError((this.audio.error || {}).code);
+        this.videoRefused(this.current);
+      }
       else if (this.audio.isSoundCloud) this.soundRefused(this.current);
       else App.toast(App.t("player.error") + " : " + this.current.title, "error");
     });
+    this.audio.addEventListener("autoplayblocked", () => this.reportVideoError("autoplay-blocked"));
     this.audio.addEventListener("play", () => this.reportVideoPlayed());
     this.audio.addEventListener("timeupdate", () => this.countListen());
     for (const kind of ["play", "pause", "timeupdate", "durationchange", "volumechange"]) {
@@ -86,6 +91,7 @@ class Player {
     this.index = index;
     this.resumePosition = null;
     this.reported = null;
+    this.videoErrors.clear();
     const song = this.current;
     this.startListen(song);
     const started = song.ext === "youtube" ? this.audio.playYouTube(song.youtubeId, position)
@@ -95,6 +101,16 @@ class Player {
     this.updateMediaSession(song);
     App.bus.emit("queue", this);
     App.bus.emit("player", this);
+  }
+
+  /** Une seule remontée par code et tentative ; le diagnostic ne bloque jamais la lecture. */
+  reportVideoError(code) {
+    const song = this.current;
+    if (!song || !this.audio.isYouTube || song.youtubeId !== this.audio.videoId) return;
+    code = String(code || "unknown");
+    if (this.videoErrors.has(code)) return;
+    this.videoErrors.add(code);
+    App.api.post("/api/ext/error", {id: song.youtubeId, code}).catch(() => {});
   }
 
   /** Écoute suivie par Subsonic (et Last.fm si la personne l'a relié) : « en cours » au démarrage, puis « écoutée » après

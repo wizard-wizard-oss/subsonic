@@ -352,6 +352,20 @@ class LyricsHttpTest(WebAppTestCase):
         self.assertEqual(len(self.sites.urls), asked)
         self.assertEqual(self.subsonic.calls["getLyrics"], 0)
 
+    def test_optional_word_source_keeps_original_on_failure(self):
+        from tests.test_betterlyrics import TTML
+        bob = self.client("bob", "pw2")
+        url = "/api/lyrics?artist=Bj%C3%B6rk&title=Army+of+Me&album=Post&duration=235"
+        with patch.object(self.app.lyrics.better.http, "get_json", return_value={"ttml": TTML}) as get:
+            original = bob.get(url).json()
+            get.assert_not_called()
+            enriched = bob.get(url + "&better=1").json()
+            self.assertEqual(enriched["src"], "Better Lyrics")
+            self.assertEqual(enriched["timedLines"][0]["text"], "Un jour")
+            self.assertEqual(bob.get(url).json(), original)
+            get.side_effect = urllib.error.HTTPError("", 401, "", {}, None)
+            self.assertEqual(bob.get(url.replace("235", "234") + "&better=1").json(), original)
+
     def test_word_timings_are_cached_and_sent_as_structured_json(self):
         self.sites.lyricsfile = """version: '1.0'
 lines:
@@ -368,6 +382,9 @@ lines:
         self.assertEqual(found["synced"], FakeLyricsSites.LRC)
         self.assertEqual([(word["text"], word["start_ms"]) for word in found["timedLines"][0]["words"]],
                          [("Première ", 1000), ("ligne", 1550)])
+        with patch.object(self.app.lyrics.better, "find") as search:
+            self.assertEqual(bob.get(url + "&better=1").json(), found)
+            search.assert_not_called()
         self.assertNotIn("lyricsfile", found)
         asked = len(self.sites.urls)
         self.assertEqual(bob.get(url).json(), found)

@@ -1,5 +1,59 @@
 # Déployer le projet
 
+## Colonne YouTube libérée · 1.48.1 publiée (15/12/2026)
+
+Correctif CSS livré sur la 1.48 : les deux dispositions n’ouvrent plus une colonne pour YouTube masqué
+quand le salon et les paroles sont fermés. Trois fichiers livrés, historique des versions inclus ; aucun
+changement du JavaScript, de la lecture, des dépendances ou du schéma.
+
+Test de régression vu en échec avant correction puis vert, avec les menus fixe, au survol et masqué,
+le salon et les paroles ouverts puis fermés, et le retour SoundCloud → YouTube. Les cinq tests des versions
+et les parcours jsdom ordinateur et mobile passent sur l’instantané exact.
+Service sain sur l’image `3c2e8831d350`, 404 fichiers exécutés conformes, version HTTPS 1.48.1
+et 110 ressources publiques vérifiées. Les logs YouTube restent accessibles ; aucun traceback au contrôle initial.
+
+Sauvegarde cohérente SQLite au schéma 35, intégrité et clés étrangères vérifiées, et archive des sources :
+`../pimedia-backups/pre-1.48.1-20261215T225217Z/`.
+Image de retour `pimedia-web:pre-1.48.1-20261215T225217Z`. Seul le service web a été recréé.
+
+## Image YouTube masquée et diagnostic · 1.48 publiée (15/12/2026)
+
+Six fichiers applicatifs livrés sur la 1.47 : CSS du lecteur, moteur et lecteur JS, contrôleur et service
+de musique externe, historique des versions. Aucune nouvelle dépendance, migration ou configuration.
+Les 28 tests Python ciblés et les parcours jsdom du lecteur, de la file et du site passent sur l’instantané livré.
+
+Le service web est sain sur l’image `059b08cbadce`, avec 404 fichiers exécutés conformes.
+HTTPS confirme la version 1.48, les 110 ressources publiques et la protection par session de `/api/ext/error`.
+Les deux règles CSS et le diagnostic JS sont présents dans les ressources servies. Les événements
+`youtube_playback_error` sont lisibles avec `docker compose logs --since 10m --timestamps web`.
+Rotation Docker `local`, trois fichiers de 10 Mo ; aucun traceback ni événement YouTube au contrôle initial.
+La lecture réelle sur téléphone reste à tester par l’utilisateur.
+
+Sauvegarde cohérente SQLite, schéma 35, intégrité et clés étrangères vérifiées, et archive des sources :
+`../pimedia-backups/pre-1.48-20261215T224444Z/`.
+Image de retour `pimedia-web:pre-1.48-20261215T224444Z`. Seul le service web a été recréé.
+
+## Karaoké estimé · 1.47 publiée (14/12/2026)
+
+Trois fichiers livrés à partir de la 1.46. Le service web est sain sur l’image `a63bbfd1ecef`, avec
+404 fichiers exécutés conformes. HTTPS annonce la 1.47, affiche la mention « Synchronisation estimée »
+et sert les 110 scripts et feuilles de style attendus. Le schéma SQLite reste à 35.
+
+Les 40 tests Python ciblés et les 14 tests du panneau passent. Avec les horodatages LRCLIB de Psycho Killer
+et une horloge simulée, la couleur progresse mot par mot et se recale après un retour en arrière.
+L’alignement avec le chant reste à vérifier.
+
+Sauvegarde SQLite et sources dans `../pimedia-backups/pre-1.47-20261214T212204Z/`.
+Image de retour `pimedia-web:pre-1.47-20261214T212204Z`.
+
+## Better Lyrics expérimental · 1.46 publiée (13/12/2026)
+
+Huit fichiers modifiés sur la 1.45. Les 462 fichiers sources correspondent au manifeste de livraison.
+Docker ciblé a validé 40 tests Python et 11 parcours jsdom du panneau. Image `bb2beb5959a4` saine,
+404 fichiers vérifiés dans le conteneur. HTTPS confirme la version et l’empreinte de lyrics.js.
+Seul le service web a été recréé. Sauvegarde SQLite vérifiée au schéma 35 dans
+`../pimedia-backups/pre-1.46-20261213T151102Z/`, image de retour `pimedia-web:pre-1.46-20261213T151102Z`.
+
 ## Paroles colorées mot par mot · 1.45 publiée (13/12/2026)
 
 Huit fichiers applicatifs livrés à partir de la 1.44 vérifiée : projection Lyricsfile et entités de paroles,

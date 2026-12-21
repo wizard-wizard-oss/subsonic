@@ -1,5 +1,27 @@
 # Paroles et anecdotes (site web)
 
+## Estimation des mots · 1.47
+
+La même case active le calcul dans le navigateur quand ni LRCLIB ni Better Lyrics ne fournissent de mots
+horodatés. Dans `lyrics.js`, `estimateLyrics` répartit chaque ligne jusqu’à la suivante selon les groupes
+de voyelles et la ponctuation. La durée du titre sert de borne finale. La cadence médiane limite les pauses
+trop longues. La mention « Synchronisation estimée » distingue ce calcul du suivi fourni par les sources.
+Aucune analyse audio. Les paroles sans horodatage restent inchangées. Décocher revient au suivi habituel.
+`tests/e2e_lyrics.js` vérifie la pondération, les silences, la priorité des vrais temps et le retour aux lignes.
+
+## Synchronisation enrichie expérimentale · 1.46
+
+La case du panneau est décochée par défaut. Le navigateur mémorise le choix et ne recharge que les paroles.
+Avec `better=1`, le service web consulte Better Lyrics si le résultat habituel ne contient aucun mot horodaté
+et si l’album et la durée sont connus. Il transmet titre, artiste, album et durée en secondes, sans audio.
+Le fournisseur `webapp/providers/betterlyrics.py` utilise PublicMetadata et un cache mémoire distinct.
+Il convertit les segments TTML en LyricCue et TimedLyricLine. Les passages complexes restent synchronisés
+à la ligne. Un refus, une panne ou un document sans mots exploitables laisse le résultat initial intact.
+La source affichée indique le résultat retenu. La disponibilité dépend de l’édition et du cache du fournisseur.
+
+Tests dans `test_betterlyrics.py`, `test_webapp_music.py` et `e2e_lyrics.js`. Les contrôles réels portent
+sur la présence de temps exploitables, sans comparaison avec l’audio.
+
 ## Ce que ça fait
 Bouton micro du lecteur ou touche L : panneau à droite **à la place du salon**. `GET /api/lyrics?artist=&title=&album=&duration=`
 interroge LRCLIB (paroles synchronisées) puis lyrics.ovh, **sans passer par Subsonic** (décision : l'externe non essentiel
