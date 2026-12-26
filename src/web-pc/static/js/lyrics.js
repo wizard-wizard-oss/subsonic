@@ -18,35 +18,33 @@ function parseLrc(text) {
   return lines.sort((a, b) => a.start_ms - b.start_ms);
 }
 
-/** Durée relative de chant : groupes de voyelles et pause de ponctuation. */
-function lyricWeight(text) {
-  const vowels = text.normalize("NFD").replace(/\p{M}/gu, "").match(/[aeiouyœæ]+/gi);
-  return (vowels?.length || 1) + (/[.,;:!?…] *$/u.test(text.trimEnd()) ? 0.5 : 0);
+function syncLyricCue(cue, end, now) {
+  const started = cue.start_ms / 1000 <= now;
+  cue.node.classList.toggle("sung", started);
+  cue.node.classList.toggle("singing", started && now < (cue.end_ms ?? end) / 1000);
+  return started;
 }
 
-/** Calcul unique au chargement. Les longs intervalles laissent une pause avant la ligne suivante. */
-function estimateLyrics(lines, duration) {
-  const measures = lines.map((line, i) => {
-    const tokens = line.text.match(/\S+\s*/gu) || [];
-    const weights = tokens.map(lyricWeight);
-    const total = weights.reduce((sum, weight) => sum + weight, 0);
-    const gap = (lines[i + 1]?.start_ms ?? duration * 1000) - line.start_ms;
-    return {tokens, weights, total, gap};
+function syncLyricWords(words, lineEnd, now) {
+  let latest;
+  words.forEach((word, i) => {
+    const end = words[i + 1]?.start_ms ?? lineEnd;
+    if (syncLyricCue(word, end, now)) latest = word.node;
+    for (const syllable of word.syllables) syncLyricCue(syllable, word.end_ms ?? end, now);
   });
-  const rates = measures.filter(m => m.total && m.gap > 0).map(m => m.gap / m.total).sort((a, b) => a - b);
-  const typical = rates[Math.floor((rates.length - 1) / 2)];
-  return lines.map((line, i) => {
-    const {tokens, weights, total, gap} = measures[i];
-    if (!total || !(gap > 0)) return line;
-    const span = Math.min(gap, 2 * typical * total);
-    let elapsed = 0;
-    const words = tokens.map((text, index) => {
-      const start_ms = line.start_ms + Math.round(span * elapsed / total);
-      elapsed += weights[index];
-      return {text, start_ms};
-    });
-    return {...line, words, end_ms: line.start_ms + Math.round(span)};
-  });
+  return latest;
+}
+
+function renderLyricWord(word) {
+  const node = App.el("span.lyric-word");
+  const syllables = (word.syllables || []).map(cue => ({
+    ...cue, node: App.el("span.lyric-syllable", {text: cue.text})
+  }));
+  if (syllables.length) {
+    node.classList.add("has-syllables");
+    App.append(node, syllables.map(cue => cue.node));
+  } else node.textContent = word.text;
+  return {...word, node, syllables};
 }
 
 class LyricsPanel {
@@ -137,7 +135,7 @@ class LyricsPanel {
   /** La mise en page change sans nouvelle ligne chantée : recentrer aussi à la fin de la transition. */
   centerCurrent() {
     if (!this.isOpen()) return;
-    const node = this.lines[this.current]?.node;
+    const node = this.scrollAnchor;
     if (node) this.scrollTo(node, 2);
     else if (this.plainNodes.length) { this.plainScrolledAt = 0; this.sync(); }
   }
@@ -188,6 +186,7 @@ class LyricsPanel {
     this.plainNodes = [];
     this.plainScrolledAt = 0;
     this.current = -1;
+    this.scrollAnchor = null;
   }
 
   async load(song, withFacts = true) {
@@ -206,13 +205,7 @@ class LyricsPanel {
     if (this.request !== request || this.songId !== song.id) return;               // le titre a changé pendant la recherche
     App.clear(this.body);
     this.wordTimed = !!found.timedLines?.length;
-    let lines = this.wordTimed ? found.timedLines : parseLrc(found.synced);
-    let estimated = false;
-    if (this.better.checked && !this.wordTimed && lines.length) {
-      lines = estimateLyrics(lines, song.duration);
-      estimated = lines.some(line => line.words?.length);
-      this.wordTimed = estimated;
-    }
+    const lines = this.wordTimed ? found.timedLines : parseLrc(found.synced);
     if (lines.length) {
       this.lines = lines.map(line => this.renderLine(line));
     } else if (found.plain) {
@@ -221,14 +214,14 @@ class LyricsPanel {
       this.message(App.t("lyrics.none"));
       return;
     }
-    const timing = estimated ? App.t("lyrics.estimated") : this.lines.length ? "" : App.t("lyrics.not_synced");
+    const timing = this.lines.length ? "" : App.t("lyrics.not_synced");
     this.body.appendChild(App.el("small.lyrics-source", {
       text: App.t("lyrics.source", {source: found.src}) + timing}));
     this.sync();
   }
 
   renderLine(line) {
-    const words = (line.words || []).map(word => ({...word, node: App.el("span.lyric-word", {text: word.text})}));
+    const words = (line.words || []).map(renderLyricWord);
     const node = App.el("p.lyric-line");
     if (words.length) App.append(node, words.map(word => word.node));
     else node.textContent = line.text || "♪";
@@ -239,7 +232,7 @@ class LyricsPanel {
   sync() {
     const audio = this.player.audio;
     if (this.lines.length) {
-      this.syncLines(audio.currentTime * 1000);
+      this.syncLines(audio.currentTime);
       this.scheduleWordSync();
     } else if (this.plainNodes.length && isFinite(audio.duration) && audio.duration > 0) {
       if (Date.now() - (this.plainScrolledAt || 0) < 1500) return;     // pas besoin de bouger plus souvent
@@ -253,25 +246,30 @@ class LyricsPanel {
   syncLines(now) {
     const active = new Set();
     let current = -1;
+    let anchor = null;
     for (const [i, line] of this.lines.entries()) {
-      if (line.start_ms > now) break;
+      if (line.start_ms / 1000 > now) break;
       const end = line.end_ms ?? this.lines[i + 1]?.start_ms ?? Infinity;
-      if (now >= end) continue;
+      if (now >= end / 1000) continue;
       active.add(i);
       current = i;
       if (!this.activeLines.has(i)) line.node.classList.add("current");
-      for (const word of line.words) word.node.classList.toggle("sung", word.start_ms <= now);
+      anchor = syncLyricWords(line.words, end, now) ?? line.node;
     }
     for (const i of this.activeLines) {
       if (!active.has(i)) {
         this.lines[i].node.classList.remove("current");
-        for (const word of this.lines[i].words) word.node.classList.remove("sung");
+        syncLyricWords(this.lines[i].words, Infinity, -Infinity);
       }
     }
     this.activeLines = active;
-    if (this.current === current) return;
+    const previous = this.scrollAnchor;
+    const newLine = this.current !== current;
     this.current = current;
-    if (current >= 0) this.scrollTo(this.lines[current].node, 2);
+    this.scrollAnchor = anchor;
+    if (anchor && (newLine || (anchor !== previous && anchor.offsetTop !== previous?.offsetTop))) {
+      this.scrollTo(anchor, 2);
+    }
   }
 
   /** Les événements du lecteur peuvent être espacés de plusieurs mots. Lire son horloge pendant la lecture. */
@@ -325,7 +323,7 @@ class LyricsPanel {
   scrollTo(node, fraction) {
     if (Date.now() - this.userScrolledAt < 8000 || !this.body.scrollTo) return;
     const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.body.scrollTo({top: node.offsetTop - this.body.clientHeight / fraction + node.clientHeight / 2,
+    this.body.scrollTo({top: node.offsetTop - this.body.clientHeight / fraction + (node.clientHeight || node.offsetHeight) / 2,
       behavior: reduced ? "instant" : "smooth"});
   }
 }

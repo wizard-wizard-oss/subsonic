@@ -21,6 +21,14 @@ class LyricCue:
 
 
 @dataclass(frozen=True)
+class TimedLyricWord(LyricCue):
+    syllables: tuple[LyricCue, ...]
+
+    def to_api(self):
+        return {**super().to_api(), "syllables": [cue.to_api() for cue in self.syllables]}
+
+
+@dataclass(frozen=True)
 class TimedLyricLine:
     cue: LyricCue
     words: tuple[LyricCue, ...]

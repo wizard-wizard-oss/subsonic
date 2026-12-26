@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 
 from ...shared.external import query_url
 from ...shared.providers.lyrics import LyricsResult
-from ...shared.providers.lyricsfile import LyricCue, TimedLyricLine, MAX_LYRICSFILE_LENGTH
+from ...shared.providers.lyricsfile import LyricCue, TimedLyricLine, TimedLyricWord, MAX_LYRICSFILE_LENGTH
 from ...shared.providers.metadata import PublicMetadata, ProviderUnavailable
 
 
@@ -28,14 +28,32 @@ def _cue(node, text):
     return LyricCue(text, start, end)
 
 
+def _word(span):
+    if not len(span):
+        if not span.text:
+            raise ValueError
+        return _cue(span, span.text + (span.tail or ""))
+    if span.text or len(span.findall("{*}span")) != len(span):
+        raise ValueError
+    cue = _cue(span, "".join(span.itertext()) + (span.tail or ""))
+    syllables = []
+    previous_end = cue.start_ms
+    for index, child in enumerate(span):
+        if len(child) or not child.text or any(key.rsplit("}", 1)[-1] == "role" for key in child.attrib):
+            raise ValueError
+        tail = (span.tail or "") if index == len(span) - 1 else ""
+        part = _cue(child, child.text + (child.tail or "") + tail)
+        if not previous_end <= part.start_ms < part.end_ms <= cue.end_ms:
+            raise ValueError
+        syllables.append(part)
+        previous_end = part.end_ms
+    return TimedLyricWord(cue.text, cue.start_ms, cue.end_ms, tuple(syllables))
+
+
 def _words(node, text):
     """Les chœurs imbriqués ou les mots incomplets gardent le suivi à la ligne."""
-    words = []
-    for span in node.findall("{*}span"):
-        if len(span) or not span.text:
-            return ()
-        words.append(_cue(span, span.text + (span.tail or "")))
-    return tuple(words) if "".join(word.text for word in words).strip() == text else ()
+    words = tuple(_word(span) for span in node.findall("{*}span"))
+    return words if "".join(word.text for word in words).strip() == text else ()
 
 
 def _line(node):
