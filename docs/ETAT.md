@@ -1,5 +1,12 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
+## Suivi des syllabes horodatées · 1.69.1 publiée
+
+Le site exploite directement les repères LRCLIB, même sans projection LRC. Il suit les repères du mot
+ou de ses syllabes sans anticipation par arrondi et recentre le mot actif quand les paroles se replient.
+Les syllabes TTML et le retour en arrière sont vérifiés avec une horloge simulée. Le calage audio de
+Psycho Killer reste à faire sur l’enregistrement exact. Voir [Paroles](features/paroles.md).
+
 ## Diagnostic YouTube sur iPhone (16/12/2026)
 
 Un premier titre fonctionne selon l’utilisateur après la 1.48.1, puis 20 vidéos distinctes renvoient `150`

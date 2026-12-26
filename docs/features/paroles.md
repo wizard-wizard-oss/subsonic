@@ -1,6 +1,17 @@
 # Paroles et anecdotes (site web)
 
-## Estimation des mots · 1.47
+## Suivi des syllabes horodatées · 1.69.1
+
+Le panneau suit les repères de début et de fin du mot ou de la syllabe sans arrondir la position du lecteur.
+Les mots horodatés de LRCLIB sont utilisés directement, même lorsque la réponse n’inclut pas de texte au
+format LRC. Le fournisseur Better Lyrics conserve
+les segments TTML imbriqués dans un mot lorsqu’ils sont horodatés, ordonnés et contenus dans ce mot.
+L’option expérimentale cherche ces repères auprès de Better Lyrics. Quand seules les lignes sont horodatées,
+le panneau suit leurs repères et n’estime plus les temps des mots. Les tests vérifient deux syllabes de
+durées différentes, les limites à la milliseconde, la pause et le retour en arrière avec une horloge simulée.
+Le site ne calcule pas ces repères à partir de la piste audio.
+
+## Estimation des mots · de la 1.47 à la 1.69
 
 La même case active le calcul dans le navigateur quand ni LRCLIB ni Better Lyrics ne fournissent de mots
 horodatés. Dans `lyrics.js`, `estimateLyrics` répartit chaque ligne jusqu’à la suivante selon les groupes

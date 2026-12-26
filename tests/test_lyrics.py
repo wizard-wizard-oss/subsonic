@@ -142,6 +142,16 @@ lines:
                 self.assertEqual(found["synced"], record["syncedLyrics"])
                 self.assertNotIn("timedLines", found)
 
+    def test_native_word_timing_works_without_a_legacy_lrc_or_plain_text(self):
+        native = dict(lyric(), syncedLyrics=None, plainLyrics=None, hasWordSync=True, lyricsfile="""
+version: '1.0'
+lines: [{text: Ici, start_ms: 6010, end_ms: 8040, words: [{text: Ici, start_ms: 6020, end_ms: 8030}]}]
+""")
+        broken = dict(lyric(), hasWordSync=True, lyricsfile="[")
+        self.sites.answer("/api/search", {"track_name": "Destinée", "artist_name": "Guy Marchand"}, [broken, native])
+        found = self.finder.find("Guy Marchand", "Destinée", duration=275).to_api()
+        self.assertEqual(found["timedLines"][0]["words"][0]["start_ms"], 6020)
+
 
 class LyricsCandidateFilterTest(unittest.TestCase):
     def test_shared_name_normalization_and_malformed_results(self):

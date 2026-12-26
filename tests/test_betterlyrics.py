@@ -32,6 +32,13 @@ class BetterLyricsTest(unittest.TestCase):
         self.http.get_json.side_effect = HTTPError("", 401, "", {}, None)
         self.assertIsNone(self.find())
 
+    def test_explicit_syllables_preserve_their_unequal_intervals(self):
+        nested = '<span begin="0.800" end="2.500"><span begin="0.800" end="0.900">jo</span><span begin="0.900" end="2.500">ur</span></span>'
+        self.http.get_json.return_value = {"ttml": TTML.replace('<span\n begin="0.800" end="2.500">jour</span>', nested)}
+        word = self.find().to_api()["timedLines"][0]["words"][1]
+        self.assertEqual(word["text"], "jour")
+        self.assertEqual([(cue["start_ms"], cue["end_ms"]) for cue in word["syllables"]], [(800, 900), (900, 2500)])
+
     def test_no_word_timing(self):
         self.http.get_json.return_value = {"ttml": '<tt><p begin="0" end="1">Un jour</p></tt>'}
         self.assertIsNone(self.find())

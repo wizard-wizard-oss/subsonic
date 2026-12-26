@@ -151,6 +151,39 @@ test("les mots se colorent à leur horodatage, y compris après un retour en arr
   seek(9); assert.equal(d.querySelector(".lyric-line.current").textContent, "Et la suite");
 });
 
+test("un mot tenu suit les syllabes horodatées et le défilement suit la ligne repliée", async t => {
+  const {d, run} = page(t, {src:"Better Lyrics", timedLines:[{
+    text:"Encore ici", start_ms:6000, end_ms:10000, words:[
+      {text:"Encore ", start_ms:6000, end_ms:9000, syllables:[
+        {text:"En", start_ms:6000, end_ms:6100},
+        {text:"core ", start_ms:6100, end_ms:9000}
+      ]}, {text:"ici", start_ms:9500}]
+  }]});
+  await wait();
+  const body = d.querySelector(".lyrics-body"), scrolls = [];
+  const [held, next] = d.querySelectorAll(".lyric-word");
+  const [first, second] = held.querySelectorAll(".lyric-syllable");
+  assert.ok(first && second);
+  assert.equal(held.textContent, "Encore ");
+  Object.defineProperty(held, "offsetTop", {value:100});
+  Object.defineProperty(next, "offsetTop", {value:140});
+  body.scrollTo = options => scrolls.push(options.top);
+  const seek = ms => run(`App.player.audio.currentTime = ${ms} / 1000; App.bus.emit("player");`);
+  seek(5999); assert.equal(first.classList.contains("sung"), false);
+  seek(6000); assert.ok(first.classList.contains("singing"));
+  seek(6099.9); assert.equal(second.classList.contains("sung"), false);
+  seek(6100); assert.ok(second.classList.contains("singing"));
+  seek(8999.9); assert.ok(second.classList.contains("singing"));
+  seek(9000); assert.equal(second.classList.contains("singing"), false);
+  assert.ok(second.classList.contains("sung"));
+  seek(9499); assert.equal(next.classList.contains("sung"), false);
+  const scrollCount = scrolls.length;
+  seek(9500); assert.ok(next.classList.contains("sung"));
+  assert.deepEqual(scrolls.slice(scrollCount), [140]);
+  seek(6099); assert.equal(second.classList.contains("sung"), false);
+  assert.equal(scrolls.at(-1), 100);
+});
+
 test("une ligne LRC seule s’allume au début indiqué et s’éteint au passage instrumental", async t => {
   const {d, run} = page(t, {synced:"[00:06.10]Première ligne\n[00:07.00]\n[00:09.00]Deuxième ligne",src:"LRCLIB"});
   await wait();
@@ -215,31 +248,13 @@ test("Better Lyrics facultatif, mémorisé et sans nouvelle demande d’anecdote
   assert.equal(w.requests.filter(url => url === "/api/facts").length, 1);
 });
 
-test("estimation pondérée, espaces conservés et silence de fin borné", t => {
-  const {run} = page(t);
-  const lines = run('estimateLyrics(parseLrc("[00:01]Un  panorama, ici!\\n[00:20]Fin du test"), 23)');
-  const words = lines[0].words;
-  assert.equal(words.map(word => word.text).join(""), "Un  panorama, ici!");
-  assert.equal(words[0].start_ms, 1000);
-  assert.ok(words[2].start_ms - words[1].start_ms > words[1].start_ms - words[0].start_ms);
-  assert.ok(lines[0].end_ms < 20000);
-  assert.ok(lines[1].words[2].start_ms < 23000);
-});
-
-test("Psycho Killer : la même case estime les mots en dernier recours et permet de revenir aux lignes", async t => {
-  const {d, run} = page(t, {src:"LRCLIB", synced:"[00:05]Un autre jour\n[00:08]Suite"});
-  run('App.player.current.title = "Psycho Killer"; App.player.current.duration = 259;');
+test("l’option enrichie garde le suivi à la ligne quand seuls ses temps sont connus", async t => {
+  const {d} = page(t, {src:"LRCLIB", synced:"[00:05]Un autre jour\n[00:08]Suite"});
   await wait();
-  const option = d.querySelector(".lyrics-better");
-  assert.equal(d.querySelectorAll(".lyric-word").length, 0);
-  option.click();
-  await wait();
-  assert.match(d.querySelector(".lyrics-source").textContent, /Synchronisation estimée/);
-  assert.equal(d.querySelectorAll(".current .lyric-word").length, 3);
-  assert.equal(d.querySelectorAll(".current .sung").length, 2);
-  option.click();
+  d.querySelector(".lyrics-better").click();
   await wait();
   assert.equal(d.querySelectorAll(".lyric-word").length, 0);
+  assert.equal(d.querySelector(".lyric-line.current").textContent, "Un autre jour");
 });
 
 test("les vrais temps restent prioritaires et les paroles simples ne sont pas estimées", async t => {

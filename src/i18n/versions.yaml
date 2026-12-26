@@ -6,6 +6,13 @@
 #   version : « majeure.mineure » ou « majeure.mineure.correction », toujours plus grande que la précédente ;
 #   date : jour de la mise en ligne.
 
+- version: "1.69.1"
+  date: 2026-12-26
+  title: "Le karaoké suit les syllabes horodatées"
+  changes:
+    - "Quand une source fournit les temps des syllabes, le surlignage suit chacune d’elles, y compris sur les mots tenus. Le défilement suit le mot en cours. Si seules les lignes sont horodatées, le karaoké les suit ligne par ligne."
+    - "Les temps des mots fournis par LRCLIB sont utilisés dès qu’ils sont disponibles pour la version retenue du morceau."
+
 - version: "1.48.1"
   date: 2026-12-15
   title: "Espace récupéré pendant la lecture YouTube"

@@ -30,6 +30,22 @@ def try_json(http, url):
         return None
 
 
+@dataclass(frozen=True)
+class LrclibMatch:
+    duration: float
+    result: LyricsResult
+
+    @classmethod
+    def from_record(cls, record):
+        lines = read_timed_lines(record.get("lyricsfile")) if record.get("hasWordSync") is True else ()
+        return cls(record.get("duration") or 0, LyricsResult(
+            "LRCLIB", record.get("syncedLyrics") or "", record.get("plainLyrics") or "", lines))
+
+    @property
+    def synchronized(self):
+        return bool(self.result.synced or self.result.timed_lines)
+
+
 class LyricsFinder:
     """LRCLIB d'abord (version synchronisée si possible), puis lyrics.ovh, puis le serveur Subsonic."""
 
@@ -44,8 +60,7 @@ class LyricsFinder:
         attempts = lyrics_search_pairs(artist, title)
         best = self._best_lrclib(self._lrclib_candidates(attempts, album, duration), duration)
         if best:
-            timed_lines = read_timed_lines(best.get("lyricsfile")) if self._has_word_sync(best) else ()
-            return LyricsResult("LRCLIB", best.get("syncedLyrics") or "", best.get("plainLyrics") or "", timed_lines)
+            return best.result
         plain = self._lyrics_ovh(attempts) or self._subsonic(artist, title)
         return plain or LyricsResult()
 
@@ -56,12 +71,12 @@ class LyricsFinder:
     def _lrclib_candidates(self, attempts, album, duration):
         candidates = []
         for title, artist in attempts:
-            candidates += self._exact_and_search(title, artist, album, duration)
-            if self._has_synced(candidates):
+            candidates.extend(map(LrclibMatch.from_record, self._exact_and_search(title, artist, album, duration)))
+            if any(match.synchronized for match in candidates):
                 return candidates
-        if not self._has_synced(candidates):
-            found = self._lrclib("search", [("q", "%s %s" % (clean_title(attempts[0][0]), first_artist(attempts[0][1])))])
-            candidates += filter_lyrics_candidates(found, attempts) if isinstance(found, list) else []
+        found = self._lrclib("search", [("q", "%s %s" % (clean_title(attempts[0][0]), first_artist(attempts[0][1])))])
+        if isinstance(found, list):
+            candidates.extend(map(LrclibMatch.from_record, filter_lyrics_candidates(found, attempts)))
         return candidates
 
     def _exact_and_search(self, title, artist, album, duration):
@@ -77,22 +92,14 @@ class LyricsFinder:
         similar = self._lrclib("search", [("track_name", title), ("artist_name", artist)])
         return filter_lyrics_candidates(found + (similar if isinstance(similar, list) else []), [(title, artist)])
 
-    @staticmethod
-    def _has_synced(candidates):
-        return any(c.get("syncedLyrics") for c in candidates)
-
-    @staticmethod
-    def _has_word_sync(candidate):
-        return candidate.get("hasWordSync") is True
-
     def _best_lrclib(self, candidates, duration):
-        usable = [c for c in candidates if c.get("syncedLyrics") or c.get("plainLyrics")]
+        usable = [c for c in candidates if c.synchronized or c.result.plain]
 
         def gap(candidate):
-            return abs((candidate.get("duration") or 0) - duration) if duration else 0
-        synced = [c for c in usable if c.get("syncedLyrics") and (not duration or gap(c) <= self.MAX_DURATION_GAP)]
+            return abs(candidate.duration - duration) if duration else 0
+        synced = [c for c in usable if c.synchronized and (not duration or gap(c) <= self.MAX_DURATION_GAP)]
         pool = synced or usable
-        return min(pool, key=lambda candidate: (gap(candidate), not self._has_word_sync(candidate))) if pool else None
+        return min(pool, key=lambda candidate: (gap(candidate), not candidate.result.timed_lines)) if pool else None
 
     # --- sources de secours ---
     def _lyrics_ovh(self, attempts):

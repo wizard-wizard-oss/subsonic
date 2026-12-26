@@ -101,9 +101,12 @@ body[data-queue="open"] .queue-toggle { color: var(--accent); }
 .lyric-line { color: var(--text-dim); transition: color .25s, transform .25s; transform-origin: left center; }
 .lyric-line.current { color: var(--text); transform: scale(1.06); }
 .lyric-line.current .lyric-word { color: var(--text-soft); }
-.lyric-line.current .lyric-word.sung {
+.lyric-line.current :is(.lyric-word.sung:not(.has-syllables), .lyric-syllable.sung) {
   color: var(--text);
   color: color-mix(in srgb, var(--star) 55%, var(--text));
+}
+.lyric-line.current :is(.lyric-word.singing:not(.has-syllables), .lyric-syllable.singing) {
+  text-decoration: underline;
 }
 .lyric-plain { color: var(--text); font-weight: 500; font-size: 17px; }
 .lyrics-message { color: var(--text-dim); text-align: center; }
