@@ -1,6 +1,6 @@
 # État du projet (à lire en premier dans une nouvelle discussion)
 
-## Suivi des syllabes horodatées · 1.69.1
+## Suivi des syllabes horodatées · 1.69.1 publiée
 
 Le site exploite directement les repères LRCLIB, même sans projection LRC. Il suit les repères du mot
 ou de ses syllabes sans anticipation par arrondi et recentre le mot actif quand les paroles se replient.

@@ -1,5 +1,13 @@
 # Déployer le projet
 
+## Paroles horodatées · 1.69.1 publiée (26/12/2026)
+
+Sept fichiers publiés sur la 1.69. Le service web est sain sur l’image `626d173fa476`.
+Les 449 fichiers exécutés sont conformes. La page publique annonce la 1.69.1 et sert les fichiers
+JavaScript et CSS du karaoké vérifiés. Sauvegarde SQLite au schéma 40 et sources dans
+`../pimedia-backups/pre-1.69.1-20261226T133333Z/`. Image de retour
+`pimedia-web:pre-1.69.1-20261226T133333Z`.
+
 ## Colonne YouTube libérée · 1.48.1 publiée (15/12/2026)
 
 Correctif CSS livré sur la 1.48 : les deux dispositions n’ouvrent plus une colonne pour YouTube masqué
